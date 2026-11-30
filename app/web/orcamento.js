@@ -1,0 +1,314 @@
+"use strict";
+// Tela 1: Orçamento anual (grade igual à planilha, edição na célula, cadastro de itens).
+const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const FORMAS_REC = { pix: "Pix", transferencia: "Transferência", deposito: "Depósito", dinheiro: "Dinheiro", outro: "Outro" };
+const numBR = (c) => (c === null || c === undefined ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
+
+let ORC = null; // último estado carregado
+
+PAGINAS.orcamento = async (el) => {
+  const ano = new URLSearchParams(location.hash.split("?")[1] || "").get("ano");
+  ORC = await api(`/api/orcamento${ano ? `?ano=${ano}` : ""}`);
+  desenharOrcamento(el);
+};
+
+function linhaTotais(rotulo, valores, total, classe = "", fmtFn = numBR) {
+  return `<tr class="${classe}"><th class="rot">${rotulo}</th>${valores.map((v) =>
+    `<td class="num ${typeof v === "number" && v < 0 && fmtFn === numBR ? "neg" : ""}">${fmtFn(v)}</td>`).join("")}
+    <td class="num tot ${typeof total === "number" && total < 0 ? "neg" : ""}">${total === null ? "" : fmtFn(total)}</td></tr>`;
+}
+
+function blocoTotais() {
+  const t = ORC.totais;
+  const pctAno = (g) => (t.ano.receita ? Math.round(t.ano[g] * 1000 / t.ano.receita) / 10 : null);
+  return `
+    ${linhaTotais("Receita", t.receita, t.ano.receita)}
+    ${linhaTotais("Gastos Total", t.gastos, t.ano.gastos)}
+    ${linhaTotais("Sobra Mensal", t.sobra, t.ano.sobra, "sobra")}
+    ${linhaTotais("Essencial / receita", t.percentual.essencial, pctAno("essencial"), "pct", pctTxt)}
+    ${linhaTotais("Estilo de vida / receita", t.percentual.estilo_vida, pctAno("estilo_vida"), "pct", pctTxt)}
+    ${linhaTotais("Investimentos / receita", t.percentual.investimentos, pctAno("investimentos"), "pct", pctTxt)}`;
+}
+
+function formaTexto(it) {
+  if (it.grupo === "receitas") return it.forma_recebimento ? FORMAS_REC[it.forma_recebimento] : "";
+  if (it.forma_pagamento === "cartao") return it.cartao_nome || "Cartão";
+  return FORMAS[it.forma_pagamento] || "";
+}
+
+function linhaItem(it) {
+  const cls = it.ativo ? "" : "desativado";
+  const celulas = it.valores.map((v, i) => it.no_periodo[i]
+    ? `<td class="cel"><input data-item="${it.id}" data-mes="${i + 1}" value="${v ? numBR(v) : ""}" inputmode="decimal"></td>`
+    : `<td class="cel fora" title="Fora do período do item">${v ? numBR(v) : ""}</td>`).join("");
+  const forma = formaTexto(it);
+  return `<tr class="item ${cls}" data-id="${it.id}">
+    <th class="rot"><div class="nome-item">
+      <span class="ordem"><button data-mover="-1" title="Subir">▲</button><button data-mover="1" title="Descer">▼</button></span>
+      <a href="#" data-editar="${it.id}">${esc(it.nome)}</a>
+      ${forma ? `<span class="etiqueta">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
+      ${it.ativo ? "" : '<span class="etiqueta">desativado</span>'}
+    </div></th>${celulas}<td class="num tot" data-total="${it.id}">${numBR(it.total)}</td></tr>`;
+}
+
+function desenharOrcamento(el) {
+  const { ano, anos, grupos } = ORC;
+  const cab = `<tr><th class="rot"></th>${MESES.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Ano</th></tr>`;
+  const corpo = grupos.map((g) => `
+    <tbody data-grupo="${g.codigo}">
+      <tr class="grupo"><th class="rot"><div class="nome-item"><span>${esc(g.nome)}</span>
+        <button class="mini" data-novo="${g.codigo}">+ item</button></div></th>
+        ${ORC.totais.grupos[g.codigo].map((v) => `<td class="num" data-gtot="${g.codigo}">${numBR(v)}</td>`).join("")}
+        <td class="num tot" data-gtot-ano="${g.codigo}">${numBR(ORC.totais.ano[g.codigo])}</td></tr>
+      ${g.itens.map(linhaItem).join("")}
+    </tbody>`).join("");
+  const s = ORC.totais.ano;
+  el.innerHTML = `
+    <div class="cabecalho">
+      <div><h1>Orçamento ${ano}</h1><p class="sub">Clique no nome do item para editar. Valores: digite e tecle Enter.</p></div>
+      <div class="acoes">
+        <select id="ano">${anos.map((a) => `<option ${a === ano ? "selected" : ""}>${a}</option>`).join("")}</select>
+        <button id="btNovoAno">Criar ${ano + 1} a partir de ${ano}</button>
+      </div>
+    </div>
+    <div class="cartoes-resumo" id="kpis">${kpis(s)}</div>
+    <div class="grade-wrap"><table class="grade" id="grade">
+      <thead>${cab}</thead>
+      <tbody id="totais">${blocoTotais()}</tbody>
+      ${corpo}
+    </table></div>
+    <dialog id="dlg"></dialog>`;
+  ligarGrade(el);
+}
+
+function kpis(s) {
+  const pct = (g) => (s.receita ? ` · ${pctTxt(Math.round(s[g] * 1000 / s.receita) / 10)}` : "");
+  return `
+    <div class="kpi"><div class="rot">Receita no ano</div><div class="val">${fmt(s.receita)}</div></div>
+    <div class="kpi"><div class="rot">Gastos no ano</div><div class="val">${fmt(s.gastos)}</div></div>
+    <div class="kpi"><div class="rot">Sobra no ano</div><div class="val ${s.sobra < 0 ? "neg" : ""}">${fmt(s.sobra)}</div></div>
+    <div class="kpi"><div class="rot">Essencial${pct("essencial")}</div><div class="val">${fmt(s.essencial)}</div></div>
+    <div class="kpi"><div class="rot">Estilo de vida${pct("estilo_vida")}</div><div class="val">${fmt(s.estilo_vida)}</div></div>
+    <div class="kpi"><div class="rot">Investimentos${pct("investimentos")}</div><div class="val">${fmt(s.investimentos)}</div></div>`;
+}
+
+// Atualiza só os totais, sem redesenhar as células (não perde o foco de digitação).
+function atualizarTotais(el, dados) {
+  ORC = dados;
+  $("#totais", el).innerHTML = blocoTotais();
+  $("#kpis", el).innerHTML = kpis(dados.totais.ano);
+  for (const g of dados.grupos) {
+    el.querySelectorAll(`[data-gtot="${g.codigo}"]`).forEach((td, i) => (td.textContent = numBR(dados.totais.grupos[g.codigo][i])));
+    $(`[data-gtot-ano="${g.codigo}"]`, el).textContent = numBR(dados.totais.ano[g.codigo]);
+    for (const it of g.itens) {
+      const td = $(`[data-total="${it.id}"]`, el);
+      if (td) td.textContent = numBR(it.total);
+      it.valores.forEach((v, i) => {
+        const inp = $(`input[data-item="${it.id}"][data-mes="${i + 1}"]`, el);
+        if (inp && inp !== document.activeElement) inp.value = v ? numBR(v) : "";
+      });
+    }
+  }
+}
+
+function itemPorId(id) {
+  for (const g of ORC.grupos) for (const it of g.itens) if (it.id === +id) return it;
+  return null;
+}
+
+function ligarGrade(el) {
+  $("#ano", el).onchange = (e) => (location.hash = `#orcamento?ano=${e.target.value}`);
+  $("#btNovoAno", el).onclick = async () => {
+    if (!confirm(`Criar o orçamento de ${ORC.ano + 1} copiando os valores de ${ORC.ano}?`)) return;
+    try {
+      const r = await api("/api/orcamento/novo_ano", { json: { ano: ORC.ano } });
+      avisar(`${r.copiados} itens copiados para ${ORC.ano + 1}.`);
+      location.hash = `#orcamento?ano=${ORC.ano + 1}`;
+    } catch (e) { avisar(e.message, true); }
+  };
+
+  const grade = $("#grade", el);
+  grade.addEventListener("focusin", (e) => { if (e.target.matches("input[data-item]")) { e.target.dataset.antes = e.target.value; e.target.select(); } });
+  grade.addEventListener("change", async (e) => {
+    const inp = e.target;
+    if (!inp.matches("input[data-item]")) return;
+    try {
+      const dados = await api("/api/orcamento/valor", { json: { item_id: +inp.dataset.item, mes: +inp.dataset.mes, ano: ORC.ano, valor: inp.value } });
+      const it = dados.grupos.flatMap((g) => g.itens).find((x) => x.id === +inp.dataset.item);
+      const v = it ? it.valores[+inp.dataset.mes - 1] : 0;
+      inp.value = v ? numBR(v) : "";
+      inp.dataset.antes = inp.value;
+      atualizarTotais(el, dados);
+    } catch (err) {
+      avisar(err.message, true);
+      inp.value = inp.dataset.antes || "";
+    }
+  });
+  grade.addEventListener("keydown", (e) => {
+    const inp = e.target;
+    if (!inp.matches("input[data-item]")) return;
+    if (e.key === "Escape") { inp.value = inp.dataset.antes || ""; inp.blur(); }
+    if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const todos = [...grade.querySelectorAll(`input[data-mes="${inp.dataset.mes}"]`)];
+      const prox = todos[todos.indexOf(inp) + (e.key === "ArrowUp" ? -1 : 1)];
+      if (prox) prox.focus(); else inp.blur();
+    }
+  });
+  grade.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-editar],[data-novo],[data-mover]");
+    if (!b) return;
+    e.preventDefault();
+    if (b.dataset.editar) return abrirEditor(el, itemPorId(b.dataset.editar));
+    if (b.dataset.novo) return abrirEditor(el, null, b.dataset.novo);
+    const id = b.closest("tr").dataset.id;
+    try {
+      await api("/api/itens/mover", { json: { id: +id, direcao: +b.dataset.mover } });
+      ORC = await api(`/api/orcamento?ano=${ORC.ano}`);
+      desenharOrcamento(el);
+    } catch (err) { avisar(err.message, true); }
+  });
+}
+
+// ------------------------------------------------------------ editor de item
+function linhaParcela(p = {}) {
+  let tipo = "restante", valor = "";
+  if (p.valor_cents !== null && p.valor_cents !== undefined) { tipo = "valor"; valor = numBR(p.valor_cents); }
+  else if (p.percentual_bp !== null && p.percentual_bp !== undefined) { tipo = "percentual"; valor = (p.percentual_bp / 100).toLocaleString("pt-BR"); }
+  return `<div class="parcela">
+    <label class="campo">Dia<input type="number" min="1" max="31" name="p_dia" value="${p.dia ?? ""}"></label>
+    <label class="campo">Quanto<select name="p_tipo">
+      <option value="valor" ${tipo === "valor" ? "selected" : ""}>valor fixo (R$)</option>
+      <option value="percentual" ${tipo === "percentual" ? "selected" : ""}>percentual (%)</option>
+      <option value="restante" ${tipo === "restante" ? "selected" : ""}>o restante do mês</option>
+    </select></label>
+    <label class="campo">Valor<input name="p_valor" value="${esc(valor)}" style="width:100px" ${tipo === "restante" ? "disabled" : ""}></label>
+    <button type="button" class="mini" data-remover>remover</button></div>`;
+}
+
+function abrirEditor(el, it, grupoNovo) {
+  const dlg = $("#dlg", el);
+  const novo = !it;
+  const g = it ? it.grupo : grupoNovo;
+  const receita = (grupo) => grupo === "receitas";
+  const cartoes = ORC.cartoes;
+  const formaAtual = it ? (it.forma_pagamento === "cartao" ? `cartao:${it.cartao_id}` : it.forma_pagamento || "") : "";
+  const parcelas = it && it.parcelas.length ? it.parcelas : [];
+  const hoje = new Date();
+  const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  dlg.innerHTML = `<form method="dialog" class="editor">
+    <h2>${novo ? "Novo item" : "Editar item"}</h2>
+    <div class="linha-campos">
+      <label class="campo largo">Nome<input name="nome" value="${esc(it ? it.nome : "")}" required></label>
+      <label class="campo">Grupo<select name="grupo">${ORC.grupos.map((x) => `<option value="${x.codigo}" ${x.codigo === g ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
+    </div>
+
+    <fieldset><legend data-rotulo-venc>${receita(g) ? "Recebimento" : "Vencimento"}</legend>
+      <div class="linha-campos">
+        <label class="campo">Dia (um só)<input type="number" min="1" max="31" name="dia_vencimento" value="${it && !parcelas.length ? it.dia_vencimento ?? "" : ""}"></label>
+        <label class="campo" data-so-gasto ${receita(g) ? "hidden" : ""}>Forma de pagamento<select name="forma">
+          <option value="">— escolher —</option>
+          ${Object.entries(FORMAS).map(([v, t]) => `<option value="${v}" ${formaAtual === v ? "selected" : ""}>${t}</option>`).join("")}
+          ${cartoes.map((c) => `<option value="cartao:${c.id}" ${formaAtual === `cartao:${c.id}` ? "selected" : ""}>Cartão: ${esc(c.nome)}</option>`).join("")}
+        </select></label>
+        <label class="campo" data-so-receita ${receita(g) ? "" : "hidden"}>Forma de recebimento<select name="forma_recebimento">
+          <option value="">— escolher —</option>
+          ${Object.entries(FORMAS_REC).map(([v, t]) => `<option value="${v}" ${it && it.forma_recebimento === v ? "selected" : ""}>${t}</option>`).join("")}
+        </select></label>
+      </div>
+      <p class="muted">Ou divida em várias datas no mês (ex.: 50% no dia 5 e o restante no dia 20). Com parcelas, o dia único é ignorado.</p>
+      <div id="parcelas">${parcelas.map(linhaParcela).join("")}</div>
+      <button type="button" class="mini" id="btParcela">+ data no mês</button>
+    </fieldset>
+
+    <fieldset><legend>Período</legend>
+      <div class="linha-campos">
+        <label class="campo">Início<input type="month" name="inicio" value="${it?.inicio || ""}"></label>
+        <label class="campo">Fim<input type="month" name="fim" value="${it?.fim || ""}"></label>
+        <label class="campo">ou nº de meses<input type="number" min="1" name="meses" placeholder="—"></label>
+      </div>
+      <p class="muted">Vazio = sem limite. Fora do período o valor não conta nos totais nem gera conta no mês.</p>
+    </fieldset>
+
+    ${novo ? "" : `
+    <fieldset><legend>Valores de ${ORC.ano}</legend>
+      <div class="linha-campos">
+        <label class="campo">Mês<select name="acao_mes">${MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>
+        <button type="button" id="btCopiar">Copiar valor para os meses seguintes</button>
+      </div>
+      <div class="linha-campos">
+        <label class="campo">Reajustar a partir do mês<select name="reaj_tipo"><option value="percentual">em %</option><option value="valor">para um valor novo (R$)</option></select></label>
+        <label class="campo">Quanto<input name="reaj_valor" placeholder="ex.: 5 ou 1.234,56" style="width:130px"></label>
+        <button type="button" id="btReajustar">Reajustar</button>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>Situação</legend>
+      <label><input type="checkbox" name="ativo" ${it.ativo ? "checked" : ""}> ativo</label>
+      <label class="campo" style="margin-left:14px">Ao desativar, a partir de<input type="month" name="desativar_a_partir" value="${mesAtual}"></label>
+      <p class="muted">Desativar não apaga o histórico: o item deixa de valer a partir do mês escolhido.</p>
+    </fieldset>`}
+
+    <div class="acoes fim">
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button class="primario" id="btSalvarItem" value="salvar">Salvar</button>
+    </div>
+  </form>`;
+  const f = $("form", dlg);
+  f.grupo.onchange = () => {
+    const r = receita(f.grupo.value);
+    dlg.querySelector("[data-so-gasto]").hidden = r;
+    dlg.querySelector("[data-so-receita]").hidden = !r;
+    dlg.querySelector("[data-rotulo-venc]").textContent = r ? "Recebimento" : "Vencimento";
+  };
+  $("#btParcela", dlg).onclick = () => {
+    const box = $("#parcelas", dlg);
+    if (!box.children.length && f.dia_vencimento.value) box.insertAdjacentHTML("beforeend", linhaParcela({ dia: f.dia_vencimento.value, percentual_bp: 5000 }));
+    box.insertAdjacentHTML("beforeend", linhaParcela({}));
+  };
+  dlg.addEventListener("click", (e) => { if (e.target.matches("[data-remover]")) e.target.closest(".parcela").remove(); });
+  dlg.addEventListener("change", (e) => {
+    if (e.target.name === "p_tipo") e.target.closest(".parcela").querySelector("[name=p_valor]").disabled = e.target.value === "restante";
+  });
+
+  const recarregar = async () => { ORC = await api(`/api/orcamento?ano=${ORC.ano}`); desenharOrcamento(el); };
+  if (!novo) {
+    $("#btCopiar", dlg).onclick = async () => {
+      try {
+        await api("/api/orcamento/copiar", { json: { item_id: it.id, ano: ORC.ano, mes: +f.acao_mes.value } });
+        avisar(`Valor de ${MESES[f.acao_mes.value - 1]} copiado para os meses seguintes.`);
+        dlg.close(); recarregar();
+      } catch (e) { avisar(e.message, true); }
+    };
+    $("#btReajustar", dlg).onclick = async () => {
+      try {
+        await api("/api/orcamento/reajustar", { json: { item_id: it.id, ano: ORC.ano, mes: +f.acao_mes.value, tipo: f.reaj_tipo.value, valor: f.reaj_valor.value } });
+        avisar(`Reajustado a partir de ${MESES[f.acao_mes.value - 1]}.`);
+        dlg.close(); recarregar();
+      } catch (e) { avisar(e.message, true); }
+    };
+  }
+  $("#btSalvarItem", dlg).onclick = async (ev) => {
+    ev.preventDefault();
+    const forma = f.forma.value;
+    const corpo = {
+      id: it ? it.id : null, nome: f.nome.value, grupo: f.grupo.value,
+      dia_vencimento: f.dia_vencimento.value,
+      parcelas: [...dlg.querySelectorAll(".parcela")].map((p) => ({
+        dia: p.querySelector("[name=p_dia]").value, tipo: p.querySelector("[name=p_tipo]").value, valor: p.querySelector("[name=p_valor]").value })),
+      inicio: f.inicio.value, fim: f.fim.value, meses: f.meses.value,
+      forma_pagamento: forma.startsWith("cartao:") ? "cartao" : forma, cartao_id: forma.startsWith("cartao:") ? +forma.slice(7) : null,
+      forma_recebimento: f.forma_recebimento.value,
+      ativo: novo ? true : f.ativo.checked, desativar_a_partir: novo ? null : f.desativar_a_partir.value,
+    };
+    try {
+      await api("/api/itens/salvar", { json: corpo });
+      avisar("Item salvo.");
+      dlg.close();
+      recarregar();
+    } catch (e) { avisar(e.message, true); }
+  };
+  dlg.showModal();
+  f.nome.focus();
+}

@@ -65,7 +65,6 @@ PAGINAS.inicio = async (el) => {
 const emBreve = (titulo, etapa) => async (el) => {
   el.innerHTML = `<h1>${titulo}</h1><div class="painel vazio">Esta tela chega na etapa ${etapa}.</div>`;
 };
-PAGINAS.orcamento = emBreve("Orçamento anual", 2);
 PAGINAS.semanal = emBreve("Controle Semanal", 3);
 PAGINAS.estilo = emBreve("Estilo de vida", 6);
 PAGINAS.config = emBreve("Configurações", 4);
@@ -133,9 +132,15 @@ function opcoesForma(cartoes, forma, cartaoId) {
   return ops.map(([v, t]) => `<option value="${v}" ${v === atual ? "selected" : ""}>${esc(t)}</option>`).join("");
 }
 
+function parcelaTexto(p) {
+  if (p.valor_cents !== null && p.valor_cents !== undefined) return fmt(p.valor_cents);
+  if (p.percentual_bp !== null && p.percentual_bp !== undefined) return `${(p.percentual_bp / 100).toLocaleString("pt-BR")}%`;
+  return "restante";
+}
+
 function vencimentoTexto(it) {
   if (it.parcelas && it.parcelas.length > 1) {
-    return it.parcelas.map((p) => `${p.valor_cents === null ? "restante" : fmt(p.valor_cents)} dia ${p.dia}`).join(" + ");
+    return it.parcelas.map((p) => `${parcelaTexto(p)} dia ${p.dia}`).join(" + ");
   }
   return it.dia_vencimento ? `dia ${it.dia_vencimento}` : `<span class="muted">—</span>`;
 }
@@ -206,7 +211,7 @@ PAGINAS.importar = async (el) => {
 
 // ------------------------------------------------------------ navegação
 async function abrir() {
-  const pag = (location.hash || "#inicio").slice(1).split("/")[0];
+  const pag = (location.hash || "#inicio").slice(1).split(/[/?]/)[0];
   document.querySelectorAll("#menu a").forEach((a) => a.classList.toggle("ativo", a.dataset.pag === pag));
   const antigo = $("#conteudo");
   const el = antigo.cloneNode(false); // descarta listeners da página anterior
@@ -219,4 +224,4 @@ async function abrir() {
   atualizarSelo();
 }
 window.addEventListener("hashchange", abrir);
-abrir();
+window.addEventListener("DOMContentLoaded", abrir); // depois de carregar os scripts das telas

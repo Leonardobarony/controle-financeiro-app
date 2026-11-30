@@ -10,7 +10,7 @@ dados ficam num banco SQLite local. A única conexão externa é a API do Organi
 | Etapa | Conteúdo | Situação |
 |---|---|---|
 | 1 | Banco e importação da planilha (com tela de revisão da forma de pagamento) | pronta |
-| 2 | Orçamento anual com itens livres | a fazer |
+| 2 | Orçamento anual com itens livres (grade, edição na célula, parcelas por valor/percentual, período, ações) | pronta |
 | 3 | Controle Semanal (contas e quinzenas) | a fazer |
 | 4 | Cartões via Organizze | a fazer |
 | 5 | Importação de fatura CSV/XLSX | a fazer |

@@ -110,7 +110,7 @@ def revisao(con, params, corpo):
         d = dict(it)
         d["grupo_nome"] = NOMES_GRUPOS[it["grupo"]]
         d["parcelas"] = _linhas(con.execute(
-            "SELECT dia, valor_cents FROM item_parcelas WHERE item_id = ? ORDER BY ordem", (it["id"],)))
+            "SELECT dia, valor_cents, percentual_bp FROM item_parcelas WHERE item_id = ? ORDER BY ordem", (it["id"],)))
         d["total_ano_cents"] = con.execute(
             "SELECT COALESCE(SUM(valor_cents), 0) FROM orcamento WHERE item_id = ? AND ano = ?",
             (it["id"], ano)).fetchone()[0] if ano else 0

@@ -70,3 +70,48 @@ details > summary { cursor: pointer; font-weight: 600; }
 .aviso { position: fixed; right: 20px; bottom: 20px; padding: 10px 16px; border-radius: 6px; background: #17241d; color: #fff;
   box-shadow: 0 4px 14px rgba(0,0,0,.2); max-width: 420px; }
 .aviso.erro { background: var(--erro); }
+
+/* ---------- Orçamento anual (grade) */
+.cabecalho { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.grade-wrap { border: 1px solid var(--linha); border-radius: var(--raio); overflow: auto; max-height: calc(100vh - 250px); background: var(--painel); }
+table.grade { width: max-content; min-width: 100%; }
+table.grade th, table.grade td { padding: 0 6px; height: 30px; border-bottom: 1px solid var(--linha); }
+table.grade thead th { position: sticky; top: 0; z-index: 3; }
+table.grade th.rot { position: sticky; left: 0; z-index: 2; background: #fff; min-width: 300px; max-width: 360px; font-weight: 500; color: var(--texto); font-size: 13px; text-align: left; }
+table.grade thead th.rot { z-index: 4; background: #fafbf9; }
+table.grade td.num { min-width: 92px; }
+table.grade td.tot { font-weight: 600; background: #fafbf9; }
+#totais tr th.rot, #totais td { background: #f3f6f3; }
+#totais tr.sobra th.rot, #totais tr.sobra td { font-weight: 700; }
+#totais tr.pct td, #totais tr.pct th.rot { color: var(--suave); font-size: 12px; }
+#totais tr:last-child td, #totais tr:last-child th { border-bottom: 2px solid #c9d3cb; }
+table.grade tr.grupo th.rot, table.grade tr.grupo td { background: #e6efe9; font-weight: 600; }
+td.cel { padding: 0 !important; }
+td.cel input { width: 92px; border: 0; border-radius: 0; background: transparent; text-align: right; padding: 0 8px; height: 29px; font-variant-numeric: tabular-nums; }
+td.cel input:hover { background: #f4f8f5; }
+td.cel input:focus { outline: 2px solid var(--destaque); outline-offset: -2px; background: #fff; }
+td.fora { background: repeating-linear-gradient(45deg, #f7f7f7, #f7f7f7 4px, #efefef 4px, #efefef 8px); color: #aaa; text-align: right; padding-right: 8px !important; }
+tr.desativado th.rot a, tr.desativado td.cel input { color: #9aa39d; }
+.nome-item { display: flex; align-items: center; gap: 6px; }
+.nome-item a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nome-item a:hover { text-decoration: underline; }
+.nome-item > span:first-child:not(.ordem) { flex: 1; }
+.ordem { display: inline-flex; flex-direction: column; visibility: hidden; }
+tr.item:hover .ordem { visibility: visible; }
+.ordem button { border: 0; background: none; padding: 0 2px; font-size: 8px; line-height: 1; color: var(--suave); }
+button.mini { padding: 1px 8px; font-size: 12px; margin-left: auto; }
+
+/* ---------- Diálogo */
+dialog { border: 1px solid var(--linha); border-radius: 10px; padding: 0; box-shadow: 0 10px 40px rgba(0,0,0,.25); width: min(720px, 94vw); }
+dialog::backdrop { background: rgba(20, 30, 25, .35); }
+.editor { padding: 18px 22px; }
+.editor h2 { margin: 0 0 12px; }
+.editor fieldset { border: 1px solid var(--linha); border-radius: 8px; margin: 12px 0; padding: 8px 12px 10px; }
+.editor legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
+.linha-campos { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0; }
+.campo.largo { flex: 1; }
+.campo.largo input { width: 100%; }
+.parcela { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 4px; }
+.parcela button.mini { margin-left: 0; margin-bottom: 4px; }
+.acoes.fim { justify-content: flex-end; margin-bottom: 0; }
+[hidden] { display: none !important; }
