@@ -108,7 +108,15 @@ function desenharAN(el) {
     `<button class="chip" data-chip="${esc(c)}" aria-pressed="${!AN.off.has(c)}"><i class="${corSerie(i)}"></i>${esc(c)}</button>`).join("") : "";
   const corpo = $("#anCorpo", el);
   if (AN.aba === "cartoes") corpo.innerHTML = abaCartoes(D);
-  else corpo.innerHTML = typeof abaGeral === "function" ? abaGeral(D) : '<div class="painel vazio">A aba Análise geral chega na próxima etapa.</div>';
+  else corpo.innerHTML = abaGeral(D);
+  if (AN.aba === "geral") {
+    corpo.querySelectorAll("[data-item]").forEach((r) => {
+      r.onclick = () => detalheItem(corpo, r.dataset.item);
+      r.onkeydown = (e) => { if (e.key === "Enter") detalheItem(corpo, r.dataset.item); };
+    });
+    const det = corpo.querySelector("details");
+    if (det) det.addEventListener("toggle", () => det.open && carregarLigacoes(corpo), { once: true });
+  }
   const busca = $("#anBusca", corpo);
   if (busca) busca.oninput = (e) => { AN.busca = e.target.value; $("#anCompras", corpo).innerHTML = tabelaCompras(D); };
 }
@@ -177,4 +185,130 @@ function tabelaCompras(D) {
   return `<table><thead><tr><th>Fatura</th><th>Data</th><th>Descrição</th><th>Cartão</th><th>Categoria</th><th>Parcela</th><th>Tipo</th><th class="num">Valor</th></tr></thead>
     <tbody>${l.slice(0, lim).map((c) => `<tr><td>${rotM(c.mes)}</td><td>${dataBR(c.data)}</td><td>${esc(c.descricao)}</td><td>${esc(c.cartao)}</td><td>${esc(c.categoria)}</td><td>${esc(c.parcela || "")}</td><td class="muted">${c.tipo}</td><td class="num ${c.valor < 0 ? "neg" : ""}">${fmt(c.valor)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="7">${l.length} compra(s)${l.length > lim ? ` (mostrando ${lim})` : ""}</td><td class="num"><b>${fmt(somaA(l, (c) => c.valor))}</b></td></tr></tfoot></table>`;
+}
+
+// ---------------------------------------------------------------- aba Análise geral
+const SERIES_DESP = [["Essencial", "g-ess", "essencial"], ["Estilo de vida", "g-est", "estilo_vida"], ["Faturas dos cartões", "g-fat", "faturas"], ["Investimentos", "g-inv", "investimentos"]];
+
+function graficoReceitaDespesa(rows) {
+  if (!rows.length) return VAZIO_AN;
+  const vals = rows.flatMap((r) => [r.receita, r.despesa, r.acumulado, 0]);
+  const f = molduraAN(rows.map((r) => r.mes), Math.min(...vals), Math.max(...vals));
+  const bw = Math.max(3, Math.min(20, f.slot * 0.32));
+  let b = "", h = "";
+  const pts = [];
+  rows.forEach((r, i) => {
+    b += `<rect class="rec" x="${f.x(i) - bw - 1}" y="${f.y(r.receita)}" width="${bw}" height="${Math.max(f.y(0) - f.y(r.receita), 0.5)}" rx="1"/>`;
+    let acc = 0;
+    SERIES_DESP.forEach(([, cls, k]) => {
+      const v = r[k]; if (v <= 0) return;
+      b += `<rect class="${cls}" x="${f.x(i) + 1}" y="${f.y(acc + v)}" width="${bw}" height="${Math.max(f.y(acc) - f.y(acc + v) - 0.8, 0.5)}" rx="1"/>`;
+      acc += v;
+    });
+    pts.push([f.x(i), f.y(r.acumulado), r.resultado < 0]);
+    h += hitAN(f, i, `${rotML(r.mes)}${r.aberto ? " (em aberto)" : ""}|Receita: ${fmt(r.receita)}|${SERIES_DESP.map(([n, , k]) => `${n}: ${fmt(r[k])}`).join("|")}|Despesa: ${fmt(r.despesa)}|Sobra do mês: ${fmt(r.resultado)}|Sobra acumulada: ${fmt(r.acumulado)}`, r.mes);
+  });
+  const ln = `<path class="linha" d="M${pts.map((p) => `${p[0]},${p[1]}`).join(" L")}"/>` + pts.map((p) => `<circle class="ponto${p[2] ? " neg" : ""}" cx="${p[0]}" cy="${p[1]}" r="4"/>`).join("");
+  return svgAN(f.s + b + ln + h, "Receita e despesa por mês");
+}
+
+function abaGeral(D) {
+  const rows = D.mensal.filter((r) => noMes(r.mes));
+  const n = rows.length;
+  const T = (k) => somaA(rows, (r) => r[k]);
+  const rec = T("receita"), desp = T("despesa"), cons = T("consumo") + T("faturas"), res = rec - desp;
+  const nNeg = rows.filter((r) => r.resultado < 0).length;
+  const abertos = rows.filter((r) => r.aberto).length;
+  const real = D.base === "realizado";
+  const kpis = `<div class="cartoes-resumo">
+    <div class="kpi"><div class="rot">Receita</div><div class="val">${fmt(rec)}</div><div class="rot">média ${fmt(n ? Math.round(rec / n) : 0)}/mês</div></div>
+    <div class="kpi"><div class="rot">Despesa</div><div class="val">${fmt(desp)}</div><div class="rot">consumo e faturas ${fmt(cons)} · investimentos ${fmt(T("investimentos"))}</div></div>
+    <div class="kpi"><div class="rot">Sobra</div><div class="val ${res < 0 ? "neg" : ""}">${fmt(res)}</div><div class="rot">${nNeg ? `${nNeg} mês(es) negativo(s)` : "nenhum mês negativo"}</div></div>
+    <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="rot">(receita − consumo − faturas) ÷ receita</div></div>
+  </div>
+  ${real && abertos ? `<p class="muted">${abertos} mês(es) ainda em aberto: o que não foi pago/recebido entra pelo previsto, e cartão sem fatura entra pelo orçado.</p>` : ""}`;
+
+  // itens: soma no filtro
+  const itens = {};
+  D.itens.filter((x) => noMes(x.mes)).forEach((x) => {
+    const k = itens[x.item_id] ||= { nome: x.nome, grupo: x.grupo_nome, origem: x.origem, orcado: 0, valor: 0, manual: 0, cartao: 0, temManual: false, temCartao: false, fontes: new Set(), meses: [] };
+    k.orcado += x.orcado; k.valor += x.valor; k.fontes.add(x.fonte); k.meses.push(x);
+    if (x.manual !== null) { k.manual += x.manual; k.temManual = true; }
+    if (x.cartao !== null) { k.cartao += x.cartao; k.temCartao = true; }
+  });
+  const lista = Object.entries(itens).map(([id, k]) => ({ id, ...k })).sort((a, b) => b.valor - a.valor);
+  const maxV = Math.max(1, ...lista.map((x) => x.valor));
+  const totalGasto = somaA(lista, (x) => x.valor);
+  const fonteTxt = { contas: "pago/previsto no Controle Semanal", manual: "lançado à mão (Estilo de vida)", estimado: "no cartão: valor orçado (a fatura real está na aba Cartões)", orcado: "orçado" };
+  const ranking = lista.length ? `<div class="rank">${lista.slice(0, 15).map((x) => `<div class="rank-row" tabindex="0" role="button" data-item="${x.id}" title="${esc([...x.fontes].map((f) => fonteTxt[f]).join("; "))}">
+      <span class="rank-lbl">${esc(x.nome)} <span class="muted">· ${esc(x.origem)}</span></span>
+      <span class="rank-bar"><i class="${x.origem === "Contas" ? "g-ess" : corSerie(Math.max(0, D.cartoes.indexOf(x.origem)))}" style="width:${100 * x.valor / maxV}%"></i></span>
+      <span class="rank-val">${fmt(x.valor)}</span></div>`).join("")}</div>` : VAZIO_AN;
+
+  const uso = (x) => (x.orcado ? x.valor * 100 / x.orcado : null);
+  const orcLinhas = lista.filter((x) => x.orcado || x.valor).sort((a, b) => (uso(b) || 0) - (uso(a) || 0));
+  const temD2 = orcLinhas.some((x) => x.temManual || x.temCartao);
+  const tabOrc = orcLinhas.length ? `<table><thead><tr><th>Item</th><th>Grupo</th><th class="num">Orçado</th><th class="num">${real ? "Realizado" : "Previsto"}</th>
+      ${temD2 ? '<th class="num" title="Lançamento manual da tela Estilo de vida">Manual</th><th class="num" title="Compras do cartão das categorias ligadas ao item">Cartão</th>' : ""}<th>Uso</th><th class="num">%</th></tr></thead>
+    <tbody>${orcLinhas.map((x) => { const u = uso(x); return `<tr><td>${esc(x.nome)}</td><td class="muted">${esc(x.grupo)}</td><td class="num">${fmt(x.orcado)}</td><td class="num">${fmt(x.valor)}</td>
+      ${temD2 ? `<td class="num">${x.temManual ? fmt(x.manual) : ""}</td><td class="num">${x.temCartao ? fmt(x.cartao) : ""}</td>` : ""}
+      <td style="width:130px">${barra(u, alertaItem(x, u, real))}</td><td class="num ${u > 100 ? "neg" : ""}">${pctBR(u)}</td></tr>`; }).join("")}</tbody>
+    <tfoot><tr><td colspan="2"><b>Total</b></td><td class="num"><b>${fmt(somaA(orcLinhas, (x) => x.orcado))}</b></td><td class="num"><b>${fmt(somaA(orcLinhas, (x) => x.valor))}</b></td>${temD2 ? "<td></td><td></td>" : ""}<td></td><td></td></tr></tfoot></table>` : VAZIO_AN;
+
+  const linhaT = (r) => `<tr><td>${rotML(r.mes)}${r.aberto ? ' <span class="etiqueta">em aberto</span>' : ""}</td><td class="num">${fmt(r.receita)}</td>${SERIES_DESP.map(([, , k]) => `<td class="num">${fmt(r[k])}</td>`).join("")}
+    <td class="num">${fmt(r.despesa)}</td><td class="num ${r.resultado < 0 ? "neg" : ""}">${fmt(r.resultado)}</td><td class="num ${r.acumulado < 0 ? "neg" : ""}">${fmt(r.acumulado)}</td><td class="num">${pctBR(r.poupanca_pct)}</td></tr>`;
+  const tabMensal = rows.length ? `<table><thead><tr><th>Mês</th><th class="num">Receita</th>${SERIES_DESP.map(([nm]) => `<th class="num">${nm}</th>`).join("")}<th class="num">Despesa</th><th class="num">Sobra</th><th class="num">Acumulada*</th><th class="num">Poupança</th></tr></thead>
+    <tbody>${rows.map(linhaT).join("")}</tbody>
+    <tfoot><tr><td><b>Total (${n})</b></td><td class="num"><b>${fmt(rec)}</b></td>${SERIES_DESP.map(([, , k]) => `<td class="num"><b>${fmt(T(k))}</b></td>`).join("")}<td class="num"><b>${fmt(desp)}</b></td><td class="num"><b>${fmt(res)}</b></td><td></td><td class="num"><b>${pctBR(rec ? (rec - cons) * 100 / rec : null)}</b></td></tr></tfoot></table>` : VAZIO_AN;
+
+  const alertas = D.alertas.filter((a) => a.mes === null || noMes(a.mes));
+  return `${kpis}
+    <section class="painel"><h2>Receita × despesa por mês</h2><p class="sub">Despesa = contas (Essencial, Estilo de vida, Investimentos) + faturas dos cartões; compras de cartão não somam de novo. A linha é a sobra acumulada (ponto vermelho = mês negativo). Clique num mês para filtrar.</p>
+      ${legenda([["Receita", "rec"], ...SERIES_DESP.map(([nm, cls]) => [nm, cls])])}${graficoReceitaDespesa(rows)}</section>
+    <div>
+      <section class="painel"><h2>Maiores gastos</h2><p class="sub">Por item do orçamento no filtro. Clique para ver mês a mês.</p>${ranking}</section>
+      <section class="painel"><h2>Orçamento × ${real ? "realizado" : "previsto"}</h2><p class="sub">Por item, somando os meses do filtro. "Manual" e "Cartão" aparecem lado a lado para Estilo de vida.</p><div class="rolagem">${tabOrc}</div>
+        <details><summary>Ligar categorias do cartão aos itens (coluna "Cartão")</summary><div id="anLig"><p class="muted">Carregando…</p></div></details></section>
+    </div>
+    <section class="painel" id="anItemDet" hidden></section>
+    <section class="painel"><h2>Tabela mensal</h2><div class="rolagem">${tabMensal}</div><p class="muted">* Acumulada desde o primeiro mês do período.</p></section>
+    <section class="painel"><h2>Alertas do período</h2>${alertas.length ? `<ul class="lista">${alertas.map((a) => `<li>${esc(a.texto)}</li>`).join("")}</ul>` : '<p class="muted">Nenhum alerta.</p>'}</section>`;
+}
+
+// Alerta só onde há gasto de verdade: acima do orçado (contas pagas ou lançamento manual) ou 80% no manual.
+function alertaItem(x, u, real) {
+  if (!real || u === null) return null;
+  const temReal = x.fontes.has("contas") || x.fontes.has("manual");
+  if (temReal && u > 100) return "100";
+  if (x.fontes.has("manual") && u >= 80) return "80";
+  return null;
+}
+
+function detalheItem(el, id) {
+  const D = AN.dados;
+  const l = D.itens.filter((x) => String(x.item_id) === String(id) && noMes(x.mes));
+  const box = $("#anItemDet", el);
+  if (!l.length) { box.hidden = true; return; }
+  const fonte = { contas: "Controle Semanal", manual: "manual", estimado: "orçado (cartão)", orcado: "orçado" };
+  box.hidden = false;
+  box.innerHTML = `<div class="cabecalho"><h2>${esc(l[0].nome)} mês a mês</h2><button id="anFecharDet">Fechar</button></div>
+    <table><thead><tr><th>Mês</th><th class="num">Orçado</th><th class="num">${D.base === "realizado" ? "Realizado" : "Previsto"}</th><th>Fonte</th><th class="num">Manual</th><th class="num">Cartão</th></tr></thead>
+    <tbody>${l.map((x) => `<tr><td>${rotML(x.mes)}</td><td class="num">${fmt(x.orcado)}</td><td class="num">${fmt(x.valor)}</td><td class="muted">${fonte[x.fonte]}</td><td class="num">${x.manual !== null ? fmt(x.manual) : ""}</td><td class="num">${x.cartao !== null ? fmt(x.cartao) : ""}</td></tr>`).join("")}</tbody></table>`;
+  $("#anFecharDet", box).onclick = () => (box.hidden = true);
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function carregarLigacoes(el) {
+  const box = $("#anLig", el);
+  if (!box) return;
+  const lig = await api("/api/ligacoes");
+  if (!lig.categorias.length) { box.innerHTML = '<p class="muted">Ainda não há compras de cartão.</p>'; return; }
+  const ops = (atual) => `<option value="">—</option>${lig.itens.map((i) => `<option value="${i.id}" ${i.id === atual ? "selected" : ""}>${esc(i.nome)}</option>`).join("")}`;
+  box.innerHTML = `<table><thead><tr><th>Categoria</th><th class="num">Total</th><th>Item de Estilo de vida</th><th>Ignorar</th></tr></thead><tbody>
+    ${lig.categorias.map((c) => `<tr data-cat="${esc(c.categoria)}"><td>${esc(c.categoria)}</td><td class="num">${fmt(c.total)}</td><td><select name="item">${ops(c.item_id)}</select></td><td><input type="checkbox" name="ignorar" ${c.ignorar ? "checked" : ""}></td></tr>`).join("")}
+    </tbody></table><div class="acoes"><button class="primario" id="anLigSalvar">Salvar ligações</button></div>`;
+  $("#anLigSalvar", box).onclick = async () => {
+    const ligacoes = [...box.querySelectorAll("tr[data-cat]")].map((tr) => ({ categoria: tr.dataset.cat, item_id: tr.querySelector("[name=item]").value || null, ignorar: tr.querySelector("[name=ignorar]").checked }));
+    try { await api("/api/ligacoes/salvar", { json: { ligacoes } }); avisar("Ligações salvas."); abrir(); } catch (e) { avisar(e.message, true); }
+  };
 }

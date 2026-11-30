@@ -200,3 +200,10 @@ svg.graf .ponto { fill: #fff; stroke: #1f2a24; stroke-width: 2; } svg.graf .pont
 .rolagem { max-height: 440px; overflow: auto; }
 .mini-info { font-size: 11px; color: var(--suave); white-space: nowrap; }
 .painel h2 { margin-top: 0; }
+
+.rank { display: grid; gap: 4px; }
+.rank-row { display: grid; grid-template-columns: minmax(140px, 240px) 1fr auto; gap: 12px; align-items: center; font-size: 13px; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+.rank-row:hover, .rank-row:focus { background: #eef3ef; outline: none; }
+.rank-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-bar { height: 14px; } .rank-bar i { display: block; height: 100%; border-radius: 2px; }
+.rank-val { font-variant-numeric: tabular-nums; min-width: 100px; text-align: right; }
