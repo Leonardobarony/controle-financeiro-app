@@ -40,7 +40,8 @@ def gerar_mes(con: sqlite3.Connection, ano: int, mes: int) -> None:
         for it in con.execute("SELECT * FROM itens").fetchall():
             receita = it["grupo"] == "receitas"
             esperado: dict[int, tuple[int | None, int]] = {}
-            if receita or it["forma_pagamento"] != "cartao":
+            # cartão: entra só na fatura; "aparece no Controle Semanal = não": fica de fora
+            if it["aparece_semanal"] and (receita or it["forma_pagamento"] != "cartao"):
                 valor = orc.valor(con, it["id"], ano, mes) if orc.no_periodo(it, ano, mes) else 0
                 esperado = dict(enumerate(_parcelas_do_item(con, it, ano, mes, valor)))
             existentes = {r["parcela"]: r for r in con.execute(

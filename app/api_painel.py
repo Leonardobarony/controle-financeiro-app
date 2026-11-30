@@ -16,6 +16,21 @@ def ver_estilo(con, params, c):
     return painel.estilo_de_vida(con, _int(p.get("ano") or hoje.year, "Ano"), _mes(p.get("mes") or hoje.month))
 
 
+@rota("POST", "/api/estilo/gasto")
+def lancar_gasto(con, params, c):
+    from app.api_orcamento import _centavos
+    item = con.execute("SELECT * FROM itens WHERE id = ? AND grupo = 'estilo_vida'", (_int(c.get("item_id"), "Item"),)).fetchone()
+    if item is None:
+        raise ErroUsuario("Item de Estilo de vida não encontrado.")
+    semana = _int(c.get("semana"), "Semana")
+    if not 1 <= semana <= 5:
+        raise ErroUsuario("Semana inválida.")
+    ano, mes = _int(c.get("ano"), "Ano"), _mes(c.get("mes"))
+    with Transacao(con):
+        painel.lancar_gasto(con, item["id"], ano, mes, semana, _centavos(c.get("valor"), "Gasto"))
+    return painel.estilo_de_vida(con, ano, mes)
+
+
 @rota("GET", "/api/ligacoes")
 def ver_ligacoes(con, params, c):
     return painel.ligacoes(con)

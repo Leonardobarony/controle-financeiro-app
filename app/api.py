@@ -57,6 +57,12 @@ def listar_cartoes(con, params, corpo):
     return _linhas(con.execute("SELECT * FROM cartoes ORDER BY ativo DESC, ordem, id"))
 
 
+@rota("GET", "/api/cartoes/organizze")
+def listar_cartoes_organizze(con, params, corpo):
+    from app import faturas
+    return faturas.cartoes_remotos(con)
+
+
 @rota("POST", "/api/cartoes/salvar")
 def salvar_cartao(con, params, c):
     nome = (c.get("nome") or "").strip()
@@ -67,11 +73,18 @@ def salvar_cartao(con, params, c):
         raise ErroUsuario("Fonte inválida.")
     valores = (nome, _dia(c.get("dia_fechamento"), "Dia de fechamento"),
                _dia(c.get("dia_vencimento"), "Dia de vencimento"), fonte, 1 if c.get("ativo", True) else 0)
+    org = c.get("organizze_id")
+    org = int(org) if org not in (None, "") else None
     try:
         with Transacao(con):
             if c.get("id"):
-                con.execute("UPDATE cartoes SET nome=?, dia_fechamento=?, dia_vencimento=?, fonte=?, ativo=? "
-                            "WHERE id=?", (*valores, int(c["id"])))
+                antes = con.execute("SELECT organizze_id FROM cartoes WHERE id = ?", (int(c["id"]),)).fetchone()
+                con.execute("UPDATE cartoes SET nome=?, dia_fechamento=?, dia_vencimento=?, fonte=?, ativo=?, "
+                            "organizze_id=? WHERE id=?", (*valores, org, int(c["id"])))
+                if antes is not None and antes["organizze_id"] != org:
+                    # vínculo trocado: as faturas antigas eram de outro cartão; voltam na próxima atualização
+                    con.execute("DELETE FROM faturas WHERE cartao_id = ? AND fonte = 'organizze'", (int(c["id"]),))
+                    con.execute("DELETE FROM config WHERE chave = 'organizze_ultima'")
             else:
                 ordem = con.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM cartoes").fetchone()[0]
                 con.execute("INSERT INTO cartoes (nome, dia_fechamento, dia_vencimento, fonte, ativo, ordem) "

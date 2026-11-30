@@ -6,61 +6,98 @@ function barra(pct, alerta) {
   return `<div class="barra"><div class="barra-in ${alerta === "100" ? "b100" : alerta === "80" ? "b80" : ""}" style="width:${w}%"></div></div>`;
 }
 
-// ---------- Estilo de vida
+// ---------- Estilo de vida (lançamento manual por semana; não usa os dados do cartão)
+function pctTexto(l) {
+  return l.pct === null ? (l.gasto > 0 ? "sem limite" : "—") : `${l.pct.toLocaleString("pt-BR")}%`;
+}
+function alertaTxt(l) {
+  return l.alerta === "100" ? '<span class="etiqueta erro">estourou</span>' : l.alerta === "80" ? '<span class="etiqueta sug">80%</span>' : "";
+}
+function barraItem(l) {
+  return `<div class="pct-linha">${barra(l.pct === null && l.gasto > 0 ? 100 : l.pct, l.alerta)}<span>${pctTexto(l)}</span></div>`;
+}
+
 PAGINAS.estilo = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
   const h = new Date();
   const ano = +(q.get("ano") || h.getFullYear());
   const mes = +(q.get("mes") || h.getMonth() + 1);
-  const [e, lig] = await Promise.all([api(`/api/estilo?ano=${ano}&mes=${mes}`), api("/api/ligacoes")]);
   const ir = (a, m) => { if (m < 1) { a--; m = 12; } if (m > 12) { a++; m = 1; } location.hash = `#estilo?ano=${a}&mes=${m}`; };
-  const semanas = e.semanas;
-  const semTxt = (s) => { const d = new Date(s + "T12:00"); const f = new Date(d); f.setDate(d.getDate() + 6);
-    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}–${String(f.getDate()).padStart(2, "0")}/${String(f.getMonth() + 1).padStart(2, "0")}`; };
-  const opcoesItens = (atual) => `<option value="">— escolher —</option>${lig.itens.map((i) => `<option value="${i.id}" ${i.id === atual ? "selected" : ""}>${esc(i.nome)}${i.ativo ? "" : " (desativado)"}</option>`).join("")}`;
+  let e = await api(`/api/estilo?ano=${ano}&mes=${mes}`);
+  const mm = String(mes).padStart(2, "0");
+  const dd = (n) => String(n).padStart(2, "0");
+  const linha = (l) => `<tr data-item="${l.item_id}">
+    <th class="rot">${esc(l.nome)} <span data-alerta>${alertaTxt(l)}</span></th>
+    <td class="num">${fmt(l.limite)}</td>
+    ${e.semanas.map((s) => `<td class="cel"><input data-semana="${s.semana}" value="${l.semanas[s.semana] ? numBR(l.semanas[s.semana]) : ""}" inputmode="decimal"></td>`).join("")}
+    <td class="num" data-gasto></td><td class="num" data-saldo></td><td data-pct></td></tr>`;
   el.innerHTML = `
     <div class="cabecalho">
-      <div><h1>Estilo de vida</h1><p class="sub">Gasto pelo mês da fatura. Compras entram pelo item ligado à categoria; itens pagos fora do cartão contam o que foi pago no Controle Semanal.</p></div>
+      <div><h1>Estilo de vida</h1><p class="sub">Lance quanto gastou em cada item, semana a semana. O limite vem do orçamento do mês.</p></div>
       <div class="acoes"><button id="ant">◀</button><b>${NOMES_MES[mes - 1]} ${ano}</b><button id="prox">▶</button></div>
     </div>
-    ${lig.novas ? `<div class="painel alerta"><b>${lig.novas} categoria(s) nova(s) sem ligação.</b> Classifique abaixo para o gasto entrar no item certo.</div>` : ""}
-    <div class="cartoes-resumo">
-      <div class="kpi"><div class="rot">Limite do mês</div><div class="val">${fmt(e.total_limite)}</div></div>
-      <div class="kpi"><div class="rot">Gasto</div><div class="val">${fmt(e.total_gasto)}</div></div>
-      <div class="kpi"><div class="rot">Saldo</div><div class="val ${e.total_limite - e.total_gasto < 0 ? "neg" : ""}">${fmt(e.total_limite - e.total_gasto)}</div></div>
-      <div class="kpi"><div class="rot">Compras sem ligação</div><div class="val">${fmt(e.sem_ligacao.total)}</div></div>
-    </div>
-    <div class="tabela"><table>
-      <thead><tr><th>Item</th><th class="num">Limite</th><th class="num">Gasto</th><th class="num">Saldo</th><th style="width:180px">% usado</th>
-        ${semanas.map((s) => `<th class="num">Semana ${semTxt(s)}</th>`).join("")}</tr></thead>
-      <tbody>${e.itens.map((l) => `<tr>
-        <td>${esc(l.nome)} ${l.alerta === "100" ? '<span class="etiqueta erro">estourou</span>' : l.alerta === "80" ? '<span class="etiqueta sug">80%</span>' : ""}</td>
-        <td class="num">${fmt(l.limite)}</td><td class="num">${fmt(l.gasto)}</td>
-        <td class="num ${l.saldo < 0 ? "neg" : ""}">${fmt(l.saldo)}</td>
-        <td><div class="pct-linha">${barra(l.pct === null && l.gasto > 0 ? 100 : l.pct, l.alerta)}<span>${l.pct === null ? (l.gasto > 0 ? "sem limite" : "—") : `${l.pct.toLocaleString("pt-BR")}%`}</span></div></td>
-        ${semanas.map((s) => `<td class="num">${l.semanas[s] ? fmt(l.semanas[s]) : ""}</td>`).join("")}</tr>`).join("")}</tbody>
+    <div class="cartoes-resumo" id="kpisEstilo"></div>
+    <div class="grade-wrap"><table class="grade estilo">
+      <thead><tr><th class="rot">Item</th><th class="num">Limite</th>
+        ${e.semanas.map((s) => `<th class="num">Semana ${s.semana}<br><span class="muted">${dd(s.inicio)}–${dd(s.fim)}/${mm}</span></th>`).join("")}
+        <th class="num">Gasto</th><th class="num">Saldo</th><th style="width:170px">% usado</th></tr></thead>
+      <tbody>${e.itens.map(linha).join("") || `<tr><td colspan="9" class="muted">Nenhum item de Estilo de vida neste mês.</td></tr>`}
+        <tr class="grupo"><th class="rot">Total</th><td class="num" id="totLim"></td>
+        ${e.semanas.map((s) => `<td class="num" data-tot-semana="${s.semana}"></td>`).join("")}<td class="num" id="totGasto"></td><td class="num" id="totSaldo"></td><td></td></tr>
+      </tbody>
     </table></div>
-    ${Object.keys(e.sem_ligacao.categorias).length ? `<p class="muted">Sem ligação neste mês: ${Object.entries(e.sem_ligacao.categorias).map(([c, v]) => `${esc(c)} ${fmt(v)}`).join(" · ")}</p>` : ""}
+    <p class="muted">Digite o valor e tecle Enter (Enter desce para o próximo item). Semana 1 = dias 1 a 7, semana 2 = 8 a 14, e assim por diante.</p>`;
 
-    <h2>Ligação: categoria → item do orçamento</h2>
-    <p class="muted">Categorias do Organizze ou dos arquivos importados. "Ignorar" tira a categoria do Estilo de vida (ex.: tarifas, parcelas de itens do Essencial).</p>
-    ${lig.categorias.length ? `<div class="acoes"><button class="primario" id="btLig">Salvar ligações</button></div>
-    <div class="tabela"><table>
-      <thead><tr><th>Categoria</th><th class="num">Compras</th><th class="num">Total (todas as faturas)</th><th>Item de Estilo de vida</th><th>Ignorar</th></tr></thead>
-      <tbody>${lig.categorias.map((c) => `<tr class="${c.nova ? "nova" : ""}" data-cat="${esc(c.categoria)}">
-        <td>${esc(c.categoria)} ${c.nova ? '<span class="etiqueta sug">nova</span>' : ""}</td><td class="num">${c.compras}</td><td class="num">${fmt(c.total)}</td>
-        <td><select name="item">${opcoesItens(c.item_id)}</select></td>
-        <td><input type="checkbox" name="ignorar" ${c.ignorar ? "checked" : ""}></td></tr>`).join("")}</tbody>
-    </table></div>` : '<div class="painel vazio">Ainda não há compras. Atualize do Organizze ou importe uma fatura.</div>'}`;
+  function totais() {
+    const s = e.total_limite - e.total_gasto;
+    $("#kpisEstilo", el).innerHTML = `
+      <div class="kpi"><div class="rot">Limite do mês</div><div class="val">${fmt(e.total_limite)}</div></div>
+      <div class="kpi"><div class="rot">Gasto lançado</div><div class="val">${fmt(e.total_gasto)}</div></div>
+      <div class="kpi"><div class="rot">Saldo</div><div class="val ${s < 0 ? "neg" : ""}">${fmt(s)}</div></div>
+      <div class="kpi"><div class="rot">Itens acima de 80%</div><div class="val">${e.itens.filter((l) => l.alerta).length}</div></div>`;
+    $("#totLim", el).textContent = fmt(e.total_limite);
+    $("#totGasto", el).textContent = fmt(e.total_gasto);
+    $("#totSaldo", el).textContent = fmt(s);
+    $("#totSaldo", el).className = `num ${s < 0 ? "neg" : ""}`;
+    e.semanas.forEach((x) => ($(`[data-tot-semana="${x.semana}"]`, el).textContent = fmt(e.por_semana[x.semana])));
+    for (const l of e.itens) {
+      const tr = $(`tr[data-item="${l.item_id}"]`, el);
+      if (!tr) continue;
+      $("[data-gasto]", tr).textContent = fmt(l.gasto);
+      $("[data-saldo]", tr).textContent = fmt(l.saldo);
+      $("[data-saldo]", tr).className = `num ${l.saldo < 0 ? "neg" : ""}`;
+      $("[data-pct]", tr).innerHTML = barraItem(l);
+      $("[data-alerta]", tr).innerHTML = alertaTxt(l);
+    }
+  }
+  totais();
   $("#ant", el).onclick = () => ir(ano, mes - 1);
   $("#prox", el).onclick = () => ir(ano, mes + 1);
-  const bt = $("#btLig", el);
-  if (bt) bt.onclick = async () => {
-    const ligacoes = [...el.querySelectorAll("tr[data-cat]")].map((tr) => ({
-      categoria: tr.dataset.cat, item_id: tr.querySelector("[name=item]").value || null, ignorar: tr.querySelector("[name=ignorar]").checked }));
-    try { await api("/api/ligacoes/salvar", { json: { ligacoes } }); avisar("Ligações salvas."); abrir(); }
-    catch (err) { avisar(err.message, true); }
-  };
+  const tab = $("table.estilo", el);
+  tab.addEventListener("focusin", (ev) => { if (ev.target.matches("input[data-semana]")) { ev.target.dataset.antes = ev.target.value; ev.target.select(); } });
+  tab.addEventListener("change", async (ev) => {
+    const inp = ev.target;
+    if (!inp.matches("input[data-semana]")) return;
+    const id = +inp.closest("tr").dataset.item;
+    try {
+      e = await api("/api/estilo/gasto", { json: { item_id: id, ano, mes, semana: +inp.dataset.semana, valor: inp.value } });
+      const l = e.itens.find((x) => x.item_id === id);
+      const v = l ? l.semanas[inp.dataset.semana] : 0;
+      inp.value = v ? numBR(v) : "";
+      totais();
+    } catch (err) { avisar(err.message, true); inp.value = inp.dataset.antes || ""; }
+  });
+  tab.addEventListener("keydown", (ev) => {
+    const inp = ev.target;
+    if (!inp.matches("input[data-semana]")) return;
+    if (ev.key === "Escape") { inp.value = inp.dataset.antes || ""; inp.blur(); }
+    if (ev.key === "Enter" || ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const todos = [...tab.querySelectorAll(`input[data-semana="${inp.dataset.semana}"]`)];
+      const prox = todos[todos.indexOf(inp) + (ev.key === "ArrowUp" ? -1 : 1)];
+      if (prox) prox.focus(); else inp.blur();
+    }
+  });
 };
 
 // ---------- Início
@@ -82,7 +119,7 @@ PAGINAS.inicio = async (el) => {
   const lista = (xs, vazio) => xs.length ? `<table><tbody>${xs.map((x) => `<tr><td>${dataBR(x.vencimento)}</td><td>${esc(x.nome)}${x.grupo === "cartao" ? ' <span class="etiqueta">fatura</span>' : ""}</td><td class="num">${fmt(x.valor_previsto_cents)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">${vazio}</p>`;
   const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
   el.innerHTML = `
-    <h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${e.formas_pendentes} itens sem forma de pagamento</a>` : ""}${d.categorias_novas ? ` · <a href="#estilo">${d.categorias_novas} categoria(s) nova(s) para classificar</a>` : ""}</p>
+    <h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${e.formas_pendentes} itens sem forma de pagamento</a>` : ""}</p>
     <div class="cartoes-resumo">
       <div class="kpi"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmt(d.sobra_prevista)}</div></div>
       <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${d.sobra_realizada < 0 ? "neg" : ""}">${fmt(d.sobra_realizada)}</div><div class="rot">recebido ${fmt(d.receitas_recebidas)} de ${fmt(d.receitas_previstas)}</div></div>

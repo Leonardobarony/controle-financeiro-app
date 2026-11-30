@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import calendar
+import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
@@ -63,6 +64,7 @@ def sincronizar(con: sqlite3.Connection, api, hoje: date | None = None) -> dict:
     """Busca cartões, categorias, faturas e compras. Substitui as faturas dos cartões com fonte Organizze."""
     rel = {"cartoes": [], "sem_par": [], "faturas": 0, "compras": 0, "avisos": []}
     remotos = api.cartoes() or []
+    guardar_cartoes_remotos(con, remotos)
     cats = {c["id"]: c for c in (api.categorias() or [])}
     inicio, fim = periodo_sincronizacao(con, hoje)
     rel["periodo"] = [inicio, fim]
@@ -126,6 +128,18 @@ def sincronizar(con: sqlite3.Connection, api, hoje: date | None = None) -> dict:
                     "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
                     (datetime.now().isoformat(timespec="seconds"),))
     return rel
+
+
+def guardar_cartoes_remotos(con, remotos: list[dict]) -> None:
+    lista = [{"id": r["id"], "nome": r["name"], "fechamento": r.get("closing_day"), "vencimento": r.get("due_day")}
+             for r in remotos if not r.get("archived")]
+    con.execute("INSERT INTO config (chave, valor) VALUES ('organizze_cartoes', ?) "
+                "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor", (json.dumps(lista, ensure_ascii=False),))
+
+
+def cartoes_remotos(con) -> list[dict]:
+    r = con.execute("SELECT valor FROM config WHERE chave = 'organizze_cartoes'").fetchone()
+    return json.loads(r[0]) if r else []
 
 
 def ultima_atualizacao(con) -> str | None:

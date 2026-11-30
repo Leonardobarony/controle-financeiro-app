@@ -165,6 +165,8 @@ def salvar_item(con, params, c):
                 raise ErroUsuario("Escolha o cartão.")
             cartao = int(cartao)
 
+    aparece = 0 if c.get("aparece_semanal") is False else 1
+
     # Desativar não apaga nada: o item some dos meses a partir da data escolhida.
     ativo = bool(c.get("ativo", True))
     if not ativo and c.get("desativar_a_partir"):
@@ -180,8 +182,8 @@ def salvar_item(con, params, c):
                                 (grupo,)).fetchone()[0]
             item_id = con.execute(
                 "INSERT INTO itens (nome, grupo, ordem, ativo, dia_vencimento, forma_pagamento, cartao_id, "
-                "forma_recebimento, inicio, fim, origem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'app')",
-                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim)).lastrowid
+                "forma_recebimento, inicio, fim, origem, aparece_semanal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'app', ?)",
+                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece)).lastrowid
         else:
             ordem = atual["ordem"]
             if grupo != atual["grupo"]:
@@ -189,8 +191,8 @@ def salvar_item(con, params, c):
                                     (grupo,)).fetchone()[0]
             con.execute(
                 "UPDATE itens SET nome=?, grupo=?, ordem=?, ativo=?, dia_vencimento=?, forma_pagamento=?, "
-                "cartao_id=?, forma_recebimento=?, inicio=?, fim=? WHERE id=?",
-                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, int(item_id)))
+                "cartao_id=?, forma_recebimento=?, inicio=?, fim=?, aparece_semanal=? WHERE id=?",
+                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece, int(item_id)))
         con.execute("DELETE FROM item_parcelas WHERE item_id = ?", (int(item_id),))
         for i, (dia, v, pct) in enumerate(parcelas):
             con.execute("INSERT INTO item_parcelas (item_id, ordem, dia, valor_cents, percentual_bp) "

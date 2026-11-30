@@ -165,3 +165,6 @@ tr.nova td { background: var(--alerta-claro); }
 
 ol.passos { margin: 0; padding-left: 20px; }
 ol.passos li { margin: 8px 0; line-height: 1.5; }
+
+label.aparece { display: inline-flex; gap: 6px; align-items: center; margin: 8px 12px 0 0; font-weight: 500; }
+table.estilo td.cel input { width: 100px; }

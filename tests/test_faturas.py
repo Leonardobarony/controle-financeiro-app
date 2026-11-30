@@ -119,3 +119,18 @@ def test_fatura_fechada():
 def test_periodo_de_sincronizacao(con):
     novo_item(con, "X", "essencial", ["1"], ano=2027)
     assert faturas.periodo_sincronizacao(con, date(2026, 11, 30)) == ("2026-01-01", "2027-11-30")
+
+
+def test_vinculo_com_cartao_do_organizze(con, cartoes):
+    from app import api
+    api_falsa = APIFalsa()
+    faturas.sincronizar(con, api_falsa, hoje=date(2030, 3, 2))
+    assert [r["nome"] for r in faturas.cartoes_remotos(con)] == ["Banco Alfa Platinum"]   # arquivado fica de fora
+    # renomear não troca o vínculo
+    api.salvar_cartao(con, {}, {"id": cartoes["alfa"], "nome": "Outro nome", "fonte": "organizze", "organizze_id": 101})
+    assert con.execute("SELECT COUNT(*) FROM faturas WHERE cartao_id = ?", (cartoes["alfa"],)).fetchone()[0] == 2
+    # trocar o vínculo apaga as faturas antigas desse cartão (voltam na próxima atualização)
+    api.salvar_cartao(con, {}, {"id": cartoes["alfa"], "nome": "Outro nome", "fonte": "organizze", "organizze_id": 202})
+    assert con.execute("SELECT COUNT(*) FROM faturas WHERE cartao_id = ?", (cartoes["alfa"],)).fetchone()[0] == 0
+    faturas.sincronizar(con, api_falsa, hoje=date(2030, 3, 2))
+    assert con.execute("SELECT organizze_id FROM cartoes WHERE id = ?", (cartoes["alfa"],)).fetchone()[0] == 202

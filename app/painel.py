@@ -1,6 +1,7 @@
 """Tela 3 (Estilo de vida) e Tela 4 (Início)."""
 from __future__ import annotations
 
+import calendar
 import sqlite3
 from datetime import date, timedelta
 
@@ -37,47 +38,24 @@ def _semana(d: date) -> date:
     return d - timedelta(days=d.weekday())  # segunda-feira
 
 
+SEMANAS = ((1, 1, 7), (2, 8, 14), (3, 15, 21), (4, 22, 28), (5, 29, 31))
+
+
 def estilo_de_vida(con: sqlite3.Connection, ano: int, mes: int) -> dict:
-    """Por item: limite (orçamento do mês), gasto (compras da fatura deste mês ligadas ao item +
-    contas pagas do item fora do cartão), saldo, % usado, alerta e gasto por semana da compra."""
-    mapa = {r["categoria"]: r for r in con.execute("SELECT * FROM categoria_item")}
+    """Por item de Estilo de vida: limite (orçamento do mês), gasto lançado à mão por semana,
+    saldo, % usado e alerta (80% e 100%). Não usa os dados do cartão."""
     itens = [it for it in con.execute("SELECT * FROM itens WHERE grupo = 'estilo_vida' ORDER BY ordem, id").fetchall()
-             if orc.no_periodo(it, ano, mes)]
-    linhas = {it["id"]: {"item_id": it["id"], "nome": it["nome"], "forma_pagamento": it["forma_pagamento"],
-                         "limite": orc.valor(con, it["id"], ano, mes), "gasto": 0, "semanas": {}, "compras": 0}
-              for it in itens}
-    sem_ligacao = {"total": 0, "categorias": {}}
-    semanas: set[date] = set()
-    for c in con.execute("SELECT c.* FROM compras c JOIN faturas f ON f.id = c.fatura_id WHERE f.ano = ? AND f.mes = ?",
-                         (ano, mes)):
-        cat = c["categoria"] or SEM_CATEGORIA
-        lig = mapa.get(cat)
-        if lig is not None and lig["ignorar"]:
-            continue
-        if lig is None or lig["item_id"] not in linhas:
-            sem_ligacao["total"] += c["valor_cents"]
-            sem_ligacao["categorias"][cat] = sem_ligacao["categorias"].get(cat, 0) + c["valor_cents"]
-            continue
-        l = linhas[lig["item_id"]]
-        l["gasto"] += c["valor_cents"]
-        l["compras"] += 1
-        s = _semana(date.fromisoformat(c["data"]))
-        semanas.add(s)
-        l["semanas"][s.isoformat()] = l["semanas"].get(s.isoformat(), 0) + c["valor_cents"]
-    # itens pagos fora do cartão (ex.: Pix): o gasto é o que foi pago no Controle Semanal
-    m.gerar_mes(con, ano, mes)
-    for r in con.execute("SELECT item_id, status, valor_previsto_cents, valor_pago_cents, data_pagamento FROM contas_mes "
-                         "WHERE ano = ? AND mes = ? AND tipo = 'conta' AND status = 'pago'", (ano, mes)):
-        if r["item_id"] in linhas:
-            v = m.valor_efetivo(r["status"], r["valor_previsto_cents"], r["valor_pago_cents"])
-            l = linhas[r["item_id"]]
-            l["gasto"] += v
-            if r["data_pagamento"]:
-                s = _semana(date.fromisoformat(r["data_pagamento"]))
-                semanas.add(s)
-                l["semanas"][s.isoformat()] = l["semanas"].get(s.isoformat(), 0) + v
+             if orc.no_periodo(it, ano, mes) and (it["ativo"] or orc.valor(con, it["id"], ano, mes))]
+    lanc: dict[int, dict[int, int]] = {}
+    for r in con.execute("SELECT * FROM gastos_semana WHERE ano = ? AND mes = ?", (ano, mes)):
+        lanc.setdefault(r["item_id"], {})[r["semana"]] = r["valor_cents"]
+    ultimo = calendar.monthrange(ano, mes)[1]
+    semanas = [{"semana": n, "inicio": ini, "fim": min(fim, ultimo)} for n, ini, fim in SEMANAS if ini <= ultimo]
     saida = []
-    for l in linhas.values():
+    for it in itens:
+        vals = {s["semana"]: lanc.get(it["id"], {}).get(s["semana"], 0) for s in semanas}
+        l = {"item_id": it["id"], "nome": it["nome"], "forma_pagamento": it["forma_pagamento"],
+             "limite": orc.valor(con, it["id"], ano, mes), "semanas": vals, "gasto": sum(vals.values())}
         l["saldo"] = l["limite"] - l["gasto"]
         l["pct"] = round(l["gasto"] * 100 / l["limite"], 1) if l["limite"] > 0 else None
         if l["pct"] is None:
@@ -85,11 +63,15 @@ def estilo_de_vida(con: sqlite3.Connection, ano: int, mes: int) -> dict:
         else:
             l["alerta"] = "100" if l["pct"] >= 100 else "80" if l["pct"] >= 80 else None
         saida.append(l)
-    tot_lim = sum(l["limite"] for l in saida)
-    tot_gasto = sum(l["gasto"] for l in saida)
-    return {"ano": ano, "mes": mes, "itens": saida, "semanas": sorted(s.isoformat() for s in semanas),
-            "sem_ligacao": sem_ligacao, "total_limite": tot_lim, "total_gasto": tot_gasto,
-            "categorias_novas": ligacoes(con)["novas"]}
+    por_semana = {s["semana"]: sum(l["semanas"][s["semana"]] for l in saida) for s in semanas}
+    return {"ano": ano, "mes": mes, "itens": saida, "semanas": semanas, "por_semana": por_semana,
+            "total_limite": sum(l["limite"] for l in saida), "total_gasto": sum(l["gasto"] for l in saida)}
+
+
+def lancar_gasto(con, item_id: int, ano: int, mes: int, semana: int, valor_cents: int) -> None:
+    con.execute("INSERT INTO gastos_semana (item_id, ano, mes, semana, valor_cents) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT (item_id, ano, mes, semana) DO UPDATE SET valor_cents = excluded.valor_cents",
+                (item_id, ano, mes, semana, valor_cents))
 
 
 # ---------------------------------------------------------------- Início
@@ -132,4 +114,4 @@ def inicio(con: sqlite3.Connection, hoje: date | None = None) -> dict:
             "total_em_aberto": atual["resumo"]["total_em_aberto"],
             "proximas": proximas, "atrasadas": atrasadas, "cartoes": atual["cartoes"],
             "estilo_acima": acima, "investido_ano": investido, "investimentos_orcados_ano": orcado_inv,
-            "categorias_novas": estilo["categorias_novas"]}
+            }

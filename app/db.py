@@ -168,6 +168,20 @@ MIGRACOES: list[str] = [
         ignorar INTEGER NOT NULL DEFAULT 0
     );
     """,
+    # 6: item pode ficar fora do Controle Semanal; gasto de Estilo de vida lançado à mão por semana
+    """
+    ALTER TABLE itens ADD COLUMN aparece_semanal INTEGER NOT NULL DEFAULT 1;
+
+    -- Semana 1 = dias 1 a 7, 2 = 8 a 14, 3 = 15 a 21, 4 = 22 a 28, 5 = 29 em diante.
+    CREATE TABLE gastos_semana (
+        item_id INTEGER NOT NULL REFERENCES itens(id) ON DELETE CASCADE,
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        semana INTEGER NOT NULL CHECK (semana BETWEEN 1 AND 5),
+        valor_cents INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (item_id, ano, mes, semana)
+    );
+    """,
 ]
 
 

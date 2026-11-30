@@ -45,23 +45,32 @@ def test_categorias_novas_aparecem_para_classificar(con, base):
         api_painel.salvar_ligacoes(con, {}, {"ligacoes": [{"categoria": "Saude", "item_id": base["renda"]}]})
 
 
-def test_limite_gasto_alertas_e_semanas(con, base):
-    api_painel.salvar_ligacoes(con, {}, {"ligacoes": [
-        {"categoria": "Mercado", "item_id": base["mercado"]},
-        {"categoria": "Restaurantes", "item_id": base["lazer"]},
-        {"categoria": "Tarifas", "ignorar": True}]})
-    v = m.ver_mes(con, 2030, 3)
-    fut = next(c for c in v["contas"] if c["nome"] == "Futebol")
-    m.atualizar_linha(con, fut["id"], "pago", "2030-03-20", 5000)
+def test_estilo_manual_por_semana(con, base):
+    e = painel.estilo_de_vida(con, 2030, 3)
+    assert [x["semana"] for x in e["semanas"]] == [1, 2, 3, 4, 5]
+    assert e["semanas"][-1] == {"semana": 5, "inicio": 29, "fim": 31}
+    assert all(l["gasto"] == 0 for l in e["itens"])           # não puxa nada do cartão
+    api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 1, "valor": "250"})
+    api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 2, "valor": "170,00"})
+    api_painel.lancar_gasto(con, {}, {"item_id": base["lazer"], "ano": 2030, "mes": 3, "semana": 4, "valor": "115"})
+    api_painel.lancar_gasto(con, {}, {"item_id": base["futebol"], "ano": 2030, "mes": 3, "semana": 3, "valor": "50"})
     e = painel.estilo_de_vida(con, 2030, 3)
     it = {l["nome"]: l for l in e["itens"]}
     assert (it["Mercado"]["limite"], it["Mercado"]["gasto"], it["Mercado"]["saldo"]) == (50000, 42000, 8000)
     assert (it["Mercado"]["pct"], it["Mercado"]["alerta"]) == (84.0, "80")
-    assert (it["Lazer"]["gasto"], it["Lazer"]["pct"], it["Lazer"]["alerta"]) == (11500, 115.0, "100")
-    assert (it["Futebol"]["gasto"], it["Futebol"]["alerta"]) == (5000, "80")       # 83,3%: pago por Pix
-    assert it["Mercado"]["semanas"] == {"2030-02-04": 30000, "2030-02-11": 12000}  # segunda-feira da semana da compra
-    assert e["sem_ligacao"]["categorias"] == {"Saude": 4000}                        # Tarifas foi ignorada
-    assert e["total_limite"] == 66000
+    assert it["Mercado"]["semanas"] == {1: 25000, 2: 17000, 3: 0, 4: 0, 5: 0}
+    assert (it["Lazer"]["pct"], it["Lazer"]["alerta"]) == (115.0, "100")
+    assert (it["Futebol"]["gasto"], it["Futebol"]["alerta"]) == (5000, "80")
+    assert e["por_semana"][1] == 25000 and e["total_gasto"] == 42000 + 11500 + 5000
+    # editar a mesma semana troca o valor
+    api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 1, "valor": "100"})
+    assert painel.estilo_de_vida(con, 2030, 3)["itens"][0]["gasto"] == 27000
+    # fevereiro tem só 4 semanas
+    assert len(painel.estilo_de_vida(con, 2030, 2)["semanas"]) == 4
+    with pytest.raises(ErroUsuario):
+        api_painel.lancar_gasto(con, {}, {"item_id": base["renda"], "ano": 2030, "mes": 3, "semana": 1, "valor": "1"})
+    with pytest.raises(ErroUsuario):
+        api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 6, "valor": "1"})
 
 
 def test_inicio(con, base):
@@ -83,7 +92,7 @@ def test_inicio(con, base):
 def test_gasto_sem_limite_no_mes(con, base):
     from app import orcamento as orc
     orc.gravar_valor(con, base["mercado"], 2030, 3, 0)
-    api_painel.salvar_ligacoes(con, {}, {"ligacoes": [{"categoria": "Mercado", "item_id": base["mercado"]}]})
+    painel.lancar_gasto(con, base["mercado"], 2030, 3, 1, 1000)
     it = {l["nome"]: l for l in painel.estilo_de_vida(con, 2030, 3)["itens"]}
     assert (it["Mercado"]["pct"], it["Mercado"]["alerta"]) == (None, "100")
     assert (it["Lazer"]["pct"], it["Lazer"]["alerta"]) == (0.0, None)

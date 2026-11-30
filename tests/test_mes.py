@@ -157,3 +157,17 @@ def test_validacoes_da_api(con, base):
         api_mes.salvar_conta(con, {}, {"id": v["contas"][0]["id"], "status": "quitado"})
     with pytest.raises(ErroUsuario):
         api_mes.salvar_conta(con, {}, {"id": v["contas"][0]["id"], "status": "pago", "data_pagamento": "31/02"})
+
+
+def test_aparece_no_controle_semanal(con, base):
+    from app import api_orcamento as ao
+    ao.salvar_item(con, {}, {"id": base["reserva"], "nome": "Reserva", "grupo": "investimentos", "dia_vencimento": 21,
+                             "forma_pagamento": "debito", "aparece_semanal": False})
+    ao.salvar_item(con, {}, {"id": base["extra"], "nome": "Receber de terceiro", "grupo": "receitas",
+                             "dia_vencimento": 11, "aparece_semanal": False})
+    v = m.ver_mes(con, 2030, 3)
+    assert "Reserva" not in nomes(v["contas"])
+    assert "Receber de terceiro" not in nomes(v["receitas"])
+    ao.salvar_item(con, {}, {"id": base["reserva"], "nome": "Reserva", "grupo": "investimentos", "dia_vencimento": 21,
+                             "forma_pagamento": "debito"})
+    assert "Reserva" in nomes(m.ver_mes(con, 2030, 3)["contas"])   # padrão: aparece

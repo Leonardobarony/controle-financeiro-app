@@ -53,7 +53,12 @@ const emBreve = (titulo, etapa) => async (el) => {
 
 // ---------- Cartões
 PAGINAS.cartoes = async (el) => {
-  const cartoes = await api("/api/cartoes");
+  const [cartoes, remotos] = await Promise.all([api("/api/cartoes"), api("/api/cartoes/organizze")]);
+  const selOrg = (c) => `<select name="organizze_id" ${c.fonte === "importacao" ? "disabled" : ""}>
+      <option value="">${remotos.length ? "— automático pelo nome —" : "— atualize do Organizze —"}</option>
+      ${remotos.map((r) => `<option value="${r.id}" ${r.id === c.organizze_id ? "selected" : ""}>${esc(r.nome)} (vence dia ${r.vencimento ?? "?"})</option>`).join("")}
+      ${c.organizze_id && !remotos.some((r) => r.id === c.organizze_id) ? `<option value="${c.organizze_id}" selected>vinculado (id ${c.organizze_id})</option>` : ""}
+    </select>`;
   const linha = (c) => `
     <tr data-id="${c.id ?? ""}">
       <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" style="width:240px"></td>
@@ -63,6 +68,7 @@ PAGINAS.cartoes = async (el) => {
         <option value="organizze" ${c.fonte !== "importacao" ? "selected" : ""}>Organizze</option>
         <option value="importacao" ${c.fonte === "importacao" ? "selected" : ""}>Importação de fatura</option>
       </select></td>
+      <td>${selOrg(c)}</td>
       <td><label><input name="ativo" type="checkbox" ${c.ativo !== 0 ? "checked" : ""}> ativo</label></td>
       <td><button data-salvar>Salvar</button></td>
       <td>${c.id ? `<button data-importar="${c.id}" data-nome="${esc(c.nome)}">Importar fatura (CSV ou XLSX)</button>` : ""}</td>
@@ -70,10 +76,11 @@ PAGINAS.cartoes = async (el) => {
   el.innerHTML = `<h1>Cartões</h1>
     <p class="sub">Os cartões entram no orçamento e na sobra do mês. Dia de fechamento e vencimento definem o mês da fatura.</p>
     <div class="tabela"><table>
-      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th></th><th></th><th></th></tr></thead>
+      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th>Cartão no Organizze</th><th></th><th></th><th></th></tr></thead>
       <tbody>${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}</tbody>
     </table></div>
-    <p class="muted">A última linha em branco serve para cadastrar um cartão novo.</p>`;
+    <p class="muted">A última linha em branco serve para cadastrar um cartão novo. "Cartão no Organizze" diz de qual cartão vêm as faturas:
+      mudar o nome aqui não muda esse vínculo. Depois de trocar o vínculo, clique em Atualizar do Organizze.</p>`;
   el.addEventListener("click", async (ev) => {
     if (ev.target.matches("[data-importar]")) return abrirImportacao(+ev.target.dataset.importar, ev.target.dataset.nome);
     if (!ev.target.matches("[data-salvar]")) return;
@@ -82,7 +89,8 @@ PAGINAS.cartoes = async (el) => {
     try {
       await api("/api/cartoes/salvar", { json: {
         id: tr.dataset.id || null, nome: v("nome").value, dia_fechamento: v("dia_fechamento").value,
-        dia_vencimento: v("dia_vencimento").value, fonte: v("fonte").value, ativo: v("ativo").checked } });
+        dia_vencimento: v("dia_vencimento").value, fonte: v("fonte").value, ativo: v("ativo").checked,
+        organizze_id: v("organizze_id").value || null } });
       avisar("Cartão salvo.");
       abrir();
     } catch (e) { avisar(e.message, true); }

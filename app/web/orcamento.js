@@ -49,6 +49,7 @@ function linhaItem(it) {
       <a href="#" data-editar="${it.id}">${esc(it.nome)}</a>
       ${forma ? `<span class="etiqueta">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
       ${it.ativo ? "" : '<span class="etiqueta">desativado</span>'}
+      ${!it.aparece_semanal && it.forma_pagamento !== "cartao" ? '<span class="etiqueta" title="Não aparece no Controle Semanal">fora do semanal</span>' : ""}
     </div></th>${celulas}<td class="num tot" data-total="${it.id}">${numBR(it.total)}</td></tr>`;
 }
 
@@ -217,6 +218,9 @@ function abrirEditor(el, it, grupoNovo) {
           ${Object.entries(FORMAS_REC).map(([v, t]) => `<option value="${v}" ${it && it.forma_recebimento === v ? "selected" : ""}>${t}</option>`).join("")}
         </select></label>
       </div>
+      <label class="aparece"><input type="checkbox" name="aparece_semanal" ${!it || it.aparece_semanal ? "checked" : ""}>
+        Aparece no Controle Semanal</label>
+      <span class="muted" data-aviso-cartao hidden>Pago no cartão: entra só na fatura do cartão, nunca como conta separada.</span>
       <p class="muted">Ou divida em várias datas no mês (ex.: 50% no dia 5 e o restante no dia 20). Com parcelas, o dia único é ignorado.</p>
       <div id="parcelas">${parcelas.map(linhaParcela).join("")}</div>
       <button type="button" class="mini" id="btParcela">+ data no mês</button>
@@ -273,6 +277,15 @@ function abrirEditor(el, it, grupoNovo) {
     dlg.querySelector("[data-so-receita]").hidden = !r;
     dlg.querySelector("[data-rotulo-venc]").textContent = r ? "Recebimento" : "Vencimento";
   };
+  const ajustarAparece = () => {
+    const cartao = !receita(f.grupo.value) && f.forma.value.startsWith("cartao:");
+    f.aparece_semanal.disabled = cartao;
+    if (cartao) f.aparece_semanal.checked = false;
+    dlg.querySelector("[data-aviso-cartao]").hidden = !cartao;
+  };
+  f.forma.addEventListener("change", ajustarAparece);
+  f.grupo.addEventListener("change", ajustarAparece);
+  ajustarAparece();
   $("#btParcela", dlg).onclick = () => {
     const box = $("#parcelas", dlg);
     if (!box.children.length && f.dia_vencimento.value) box.insertAdjacentHTML("beforeend", linhaParcela({ dia: f.dia_vencimento.value, percentual_bp: 5000 }));
@@ -326,6 +339,7 @@ function abrirEditor(el, it, grupoNovo) {
       inicio: f.inicio.value, fim: f.fim.value, meses: f.meses.value,
       forma_pagamento: forma.startsWith("cartao:") ? "cartao" : forma, cartao_id: forma.startsWith("cartao:") ? +forma.slice(7) : null,
       forma_recebimento: f.forma_recebimento.value,
+      aparece_semanal: f.aparece_semanal.checked,
       ativo: novo ? true : f.ativo.checked, desativar_a_partir: novo ? null : f.desativar_a_partir.value,
     };
     try {
