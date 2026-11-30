@@ -47,25 +47,9 @@ async function atualizarSelo() {
 // ------------------------------------------------------------ páginas
 const PAGINAS = {};
 
-PAGINAS.inicio = async (el) => {
-  const e = await api("/api/estado");
-  if (!e.itens) {
-    el.innerHTML = `<h1>Bem-vindo</h1><p class="sub">Comece cadastrando os cartões e importando a sua planilha.</p>
-      <div class="acoes"><a class="botao" href="#cartoes">Cadastrar cartões</a><a class="botao" href="#importar">Importar planilha</a></div>`;
-    return;
-  }
-  el.innerHTML = `<h1>Início</h1><p class="sub">Painel do mês chega na etapa 6.</p>
-    <div class="cartoes-resumo">
-      <div class="kpi"><div class="rot">Itens no orçamento</div><div class="val">${e.itens}</div></div>
-      <div class="kpi"><div class="rot">Anos</div><div class="val">${e.anos.join(", ") || "-"}</div></div>
-      <div class="kpi"><div class="rot">Sem forma de pagamento</div><div class="val">${e.formas_pendentes}</div></div>
-    </div>`;
-};
-
 const emBreve = (titulo, etapa) => async (el) => {
   el.innerHTML = `<h1>${titulo}</h1><div class="painel vazio">Esta tela chega na etapa ${etapa}.</div>`;
 };
-PAGINAS.estilo = emBreve("Estilo de vida", 6);
 
 // ---------- Cartões
 PAGINAS.cartoes = async (el) => {

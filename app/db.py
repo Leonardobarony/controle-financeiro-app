@@ -160,6 +160,14 @@ MIGRACOES: list[str] = [
     );
     CREATE INDEX compras_fatura ON compras(fatura_id);
     """,
+    # 5: ligação categoria (Organizze ou arquivo importado) -> item de Estilo de vida
+    """
+    CREATE TABLE categoria_item (
+        categoria TEXT PRIMARY KEY,
+        item_id INTEGER REFERENCES itens(id) ON DELETE SET NULL,
+        ignorar INTEGER NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 

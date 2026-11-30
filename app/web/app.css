@@ -149,3 +149,16 @@ dialog .importacao { width: min(1000px, 94vw); }
 dialog:has(.importacao) { width: min(1040px, 96vw); }
 .importacao h3 { margin: 14px 0 6px; font-size: 15px; }
 .importacao td, .importacao th { font-size: 13px; padding: 4px 8px; }
+
+/* ---------- Estilo de vida e Início */
+.barra { height: 8px; background: #edf0ed; border-radius: 4px; overflow: hidden; flex: 1; }
+.barra-in { height: 100%; background: var(--destaque); }
+.barra-in.b80 { background: var(--alerta); }
+.barra-in.b100 { background: var(--erro); }
+.pct-linha { display: flex; align-items: center; gap: 8px; }
+.pct-linha span { width: 52px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+tr.nova td { background: var(--alerta-claro); }
+.grade-inicio { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.grade-inicio .painel { margin: 0; }
+.grade-inicio h2 { margin: 0 0 8px; }
+.grade-inicio table td, .grade-inicio table th { padding: 5px 6px; }
