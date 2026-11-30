@@ -1,0 +1,19 @@
+# Ambiente
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.spec.bak
+
+# Dados reais: nunca no Git
+*.xlsx
+*.xls
+*.csv
+*.db
+*.db-*
+dados/
+backups/
+.playwright-mcp/
+.env

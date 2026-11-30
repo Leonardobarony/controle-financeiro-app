@@ -1,0 +1,142 @@
+"""Rotas da API JSON. Cada função recebe (con, params, corpo) e devolve algo serializável."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import tempfile
+from pathlib import Path
+
+from app import importar_planilha as imp
+from app.db import FORMAS, GRUPOS, NOMES_GRUPOS, Transacao
+
+
+class ErroUsuario(Exception):
+    """Erro explicável ao usuário (vira HTTP 400 com a mensagem)."""
+
+
+ROTAS: dict = {}
+
+
+def rota(metodo: str, caminho: str):
+    def reg(f):
+        ROTAS[(metodo, caminho)] = f
+        return f
+    return reg
+
+
+def _linhas(cur) -> list[dict]:
+    return [dict(r) for r in cur.fetchall()]
+
+
+def _dia(v, campo: str) -> int | None:
+    if v in (None, ""):
+        return None
+    try:
+        d = int(v)
+    except (TypeError, ValueError):
+        raise ErroUsuario(f"{campo}: informe um dia entre 1 e 31.")
+    if not 1 <= d <= 31:
+        raise ErroUsuario(f"{campo}: informe um dia entre 1 e 31.")
+    return d
+
+
+# ---------------------------------------------------------------- estado geral
+@rota("GET", "/api/estado")
+def estado(con, params, corpo):
+    n_itens = con.execute("SELECT COUNT(*) FROM itens").fetchone()[0]
+    anos = [r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento ORDER BY ano")]
+    pendentes = con.execute(
+        "SELECT COUNT(*) FROM itens WHERE ativo = 1 AND grupo != 'receitas' AND forma_pagamento IS NULL").fetchone()[0]
+    return {"itens": n_itens, "anos": anos, "formas_pendentes": pendentes,
+            "grupos": [{"codigo": g, "nome": NOMES_GRUPOS[g]} for g in GRUPOS]}
+
+
+# ---------------------------------------------------------------- cartões
+@rota("GET", "/api/cartoes")
+def listar_cartoes(con, params, corpo):
+    return _linhas(con.execute("SELECT * FROM cartoes ORDER BY ativo DESC, ordem, id"))
+
+
+@rota("POST", "/api/cartoes/salvar")
+def salvar_cartao(con, params, c):
+    nome = (c.get("nome") or "").strip()
+    if not nome:
+        raise ErroUsuario("Informe o nome do cartão.")
+    fonte = c.get("fonte") or "organizze"
+    if fonte not in ("organizze", "importacao"):
+        raise ErroUsuario("Fonte inválida.")
+    valores = (nome, _dia(c.get("dia_fechamento"), "Dia de fechamento"),
+               _dia(c.get("dia_vencimento"), "Dia de vencimento"), fonte, 1 if c.get("ativo", True) else 0)
+    try:
+        with Transacao(con):
+            if c.get("id"):
+                con.execute("UPDATE cartoes SET nome=?, dia_fechamento=?, dia_vencimento=?, fonte=?, ativo=? "
+                            "WHERE id=?", (*valores, int(c["id"])))
+            else:
+                ordem = con.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM cartoes").fetchone()[0]
+                con.execute("INSERT INTO cartoes (nome, dia_fechamento, dia_vencimento, fonte, ativo, ordem) "
+                            "VALUES (?, ?, ?, ?, ?, ?)", (*valores, ordem))
+    except sqlite3.IntegrityError:
+        raise ErroUsuario(f"Já existe um cartão chamado {nome!r}.")
+    return listar_cartoes(con, None, None)
+
+
+# ---------------------------------------------------------------- importação da planilha
+@rota("POST", "/api/importar/planilha")
+def importar_planilha(con, params, corpo):
+    dados = (corpo or {}).get("bytes") or b""
+    if not dados:
+        raise ErroUsuario("Escolha o arquivo .xlsx da planilha.")
+    nome = Path((corpo or {}).get("nome") or "planilha.xlsx").name
+    with tempfile.TemporaryDirectory() as tmp:
+        arq = Path(tmp) / nome
+        arq.write_bytes(dados)
+        try:
+            return imp.importar(con, arq)
+        except imp.ErroImportacao as e:
+            raise ErroUsuario(str(e))
+
+
+# ---------------------------------------------------------------- revisão (forma de pagamento)
+@rota("GET", "/api/revisao")
+def revisao(con, params, corpo):
+    ult = con.execute("SELECT * FROM importacoes WHERE tipo = 'planilha' ORDER BY id DESC LIMIT 1").fetchone()
+    relatorio = json.loads(ult["relatorio"]) if ult else None
+    ano = relatorio["ano"] if relatorio else None
+    cartoes = con.execute("SELECT * FROM cartoes WHERE ativo = 1 ORDER BY ordem, id").fetchall()
+    itens = []
+    for it in con.execute("SELECT * FROM itens ORDER BY CASE grupo WHEN 'receitas' THEN 0 WHEN 'essencial' THEN 1 "
+                          "WHEN 'estilo_vida' THEN 2 ELSE 3 END, ordem, id"):
+        d = dict(it)
+        d["grupo_nome"] = NOMES_GRUPOS[it["grupo"]]
+        d["parcelas"] = _linhas(con.execute(
+            "SELECT dia, valor_cents FROM item_parcelas WHERE item_id = ? ORDER BY ordem", (it["id"],)))
+        d["total_ano_cents"] = con.execute(
+            "SELECT COALESCE(SUM(valor_cents), 0) FROM orcamento WHERE item_id = ? AND ano = ?",
+            (it["id"], ano)).fetchone()[0] if ano else 0
+        sf, sc = imp.sugestao_forma(it, cartoes)
+        d["sugestao_forma"], d["sugestao_cartao_id"] = sf, sc
+        itens.append(d)
+    return {"relatorio": relatorio, "importado_em": ult["feito_em"] if ult else None,
+            "itens": itens, "cartoes": [dict(c) for c in cartoes]}
+
+
+@rota("POST", "/api/revisao/salvar")
+def salvar_revisao(con, params, corpo):
+    itens = (corpo or {}).get("itens") or []
+    cartoes = {r[0] for r in con.execute("SELECT id FROM cartoes")}
+    with Transacao(con):
+        for x in itens:
+            forma = x.get("forma") or None
+            cartao = x.get("cartao_id") or None
+            if forma is not None and forma not in FORMAS:
+                raise ErroUsuario(f"Forma de pagamento inválida: {forma}")
+            if forma == "cartao":
+                if cartao is None or int(cartao) not in cartoes:
+                    raise ErroUsuario("Escolha o cartão de cada item pago no cartão.")
+                cartao = int(cartao)
+            else:
+                cartao = None
+            con.execute("UPDATE itens SET forma_pagamento = ?, cartao_id = ? WHERE id = ?",
+                        (forma, cartao, int(x["id"])))
+    return {"ok": True, "salvos": len(itens)}

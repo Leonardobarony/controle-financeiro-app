@@ -1,0 +1,61 @@
+# Controle Financeiro
+
+App para Windows, em português, que substitui a planilha "Controle Financeiro"
+(abas Orçamento_AAAA e Controle Semanal). Roda no seu PC, em janela própria; os
+dados ficam num banco SQLite local. A única conexão externa é a API do Organizze
+(opcional, só leitura).
+
+## Situação
+
+| Etapa | Conteúdo | Situação |
+|---|---|---|
+| 1 | Banco e importação da planilha (com tela de revisão da forma de pagamento) | pronta |
+| 2 | Orçamento anual com itens livres | a fazer |
+| 3 | Controle Semanal (contas e quinzenas) | a fazer |
+| 4 | Cartões via Organizze | a fazer |
+| 5 | Importação de fatura CSV/XLSX | a fazer |
+| 6 | Estilo de vida e Início | a fazer |
+| 7 | Instalador Windows (atalho na área de trabalho e no menu Iniciar) | a fazer |
+
+## Instalação (desenvolvimento)
+
+Requer Python 3.14.
+
+```powershell
+cd C:\dev\Controle_Financeiro
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+## Uso
+
+```powershell
+.venv\Scripts\python -m app.principal              # janela própria
+.venv\Scripts\python -m app.principal --navegador  # no navegador
+```
+
+Ou duplo clique em `abrir_app.bat`.
+
+Primeiro uso: menu **Cartões** (cadastre os cartões), depois **Importar planilha**
+(escolha o .xlsx) e, na mesma tela, indique a forma de pagamento de cada item e
+clique em **Salvar formas de pagamento**. A importação pode ser repetida: itens
+existentes são atualizados, não duplicados.
+
+Importação pela linha de comando:
+
+```powershell
+.venv\Scripts\python -m app.importar_planilha "C:\caminho\planilha.xlsx" --cartoes "Cartão A;Cartão B"
+```
+
+## Onde ficam os dados
+
+`%LOCALAPPDATA%\ControleFinanceiro\controle_financeiro.db` (fora da pasta do
+código e do Git). A variável de ambiente `CF_DADOS` muda a pasta (usada nos testes).
+
+## Testes
+
+```powershell
+.venv\Scripts\python -m pytest -q
+```
+
+Os testes usam uma planilha fictícia gerada na hora: nenhum nome ou valor real.

@@ -1,0 +1,139 @@
+"""Banco SQLite local: conexão e migrações (PRAGMA user_version)."""
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from app.caminhos import arquivo_banco
+
+GRUPOS = ("receitas", "essencial", "estilo_vida", "investimentos")
+NOMES_GRUPOS = {
+    "receitas": "Receitas",
+    "essencial": "Essencial",
+    "estilo_vida": "Estilo de vida",
+    "investimentos": "Investimentos",
+}
+FORMAS = ("boleto", "pix", "debito", "cartao")
+FORMAS_RECEBIMENTO = ("pix", "transferencia", "deposito", "dinheiro", "outro")
+
+MIGRACOES: list[str] = [
+    # 1: estrutura do orçamento
+    """
+    CREATE TABLE config (
+        chave TEXT PRIMARY KEY,
+        valor TEXT
+    );
+
+    CREATE TABLE cartoes (
+        id INTEGER PRIMARY KEY,
+        nome TEXT NOT NULL UNIQUE,
+        dia_fechamento INTEGER CHECK (dia_fechamento IS NULL OR dia_fechamento BETWEEN 1 AND 31),
+        dia_vencimento INTEGER CHECK (dia_vencimento IS NULL OR dia_vencimento BETWEEN 1 AND 31),
+        fonte TEXT NOT NULL DEFAULT 'organizze' CHECK (fonte IN ('organizze', 'importacao')),
+        organizze_id INTEGER,
+        ativo INTEGER NOT NULL DEFAULT 1,
+        ordem INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE itens (
+        id INTEGER PRIMARY KEY,
+        nome TEXT NOT NULL,
+        grupo TEXT NOT NULL CHECK (grupo IN ('receitas', 'essencial', 'estilo_vida', 'investimentos')),
+        ordem INTEGER NOT NULL DEFAULT 0,
+        ativo INTEGER NOT NULL DEFAULT 1,
+        dia_vencimento INTEGER CHECK (dia_vencimento IS NULL OR dia_vencimento BETWEEN 1 AND 31),
+        forma_pagamento TEXT CHECK (forma_pagamento IS NULL OR forma_pagamento IN ('boleto', 'pix', 'debito', 'cartao')),
+        cartao_id INTEGER REFERENCES cartoes(id),
+        inicio TEXT CHECK (inicio IS NULL OR inicio GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
+        fim TEXT CHECK (fim IS NULL OR fim GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
+        origem TEXT,
+        criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        CHECK ((forma_pagamento IS 'cartao' AND cartao_id IS NOT NULL)
+            OR (forma_pagamento IS NOT 'cartao' AND cartao_id IS NULL))
+    );
+    CREATE INDEX itens_grupo ON itens(grupo, ordem);
+
+    -- Divisão do item em parcelas dentro do mês (ex.: 650 no dia 5 + restante no dia 20).
+    -- valor_cents NULL = o que sobrar do valor do mês.
+    CREATE TABLE item_parcelas (
+        id INTEGER PRIMARY KEY,
+        item_id INTEGER NOT NULL REFERENCES itens(id) ON DELETE CASCADE,
+        ordem INTEGER NOT NULL,
+        dia INTEGER NOT NULL CHECK (dia BETWEEN 1 AND 31),
+        valor_cents INTEGER CHECK (valor_cents IS NULL OR valor_cents >= 0),
+        UNIQUE (item_id, ordem)
+    );
+
+    CREATE TABLE orcamento (
+        item_id INTEGER NOT NULL REFERENCES itens(id) ON DELETE CASCADE,
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        valor_cents INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (item_id, ano, mes)
+    );
+
+    CREATE TABLE importacoes (
+        id INTEGER PRIMARY KEY,
+        tipo TEXT NOT NULL,
+        arquivo TEXT,
+        feito_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        relatorio TEXT
+    );
+    """,
+    # 2: parcelas em percentual (ex.: salário 50% dia 5 + restante dia 20) e forma de recebimento das receitas
+    """
+    ALTER TABLE item_parcelas ADD COLUMN percentual_bp INTEGER
+        CHECK (percentual_bp IS NULL OR percentual_bp BETWEEN 0 AND 10000);
+    ALTER TABLE itens ADD COLUMN forma_recebimento TEXT
+        CHECK (forma_recebimento IS NULL OR forma_recebimento IN ('pix', 'transferencia', 'deposito', 'dinheiro', 'outro'));
+    """,
+]
+
+
+def conectar(caminho: Path | str | None = None) -> sqlite3.Connection:
+    con = sqlite3.connect(str(caminho or arquivo_banco()), timeout=10, isolation_level=None)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    con.execute("PRAGMA journal_mode = WAL")
+    migrar(con)
+    return con
+
+
+def migrar(con: sqlite3.Connection) -> None:
+    versao = con.execute("PRAGMA user_version").fetchone()[0]
+    for numero, sql in enumerate(MIGRACOES[versao:], start=versao + 1):
+        con.execute("BEGIN")
+        try:
+            for comando in _comandos(sql):
+                con.execute(comando)
+            con.execute(f"PRAGMA user_version = {numero}")
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+
+
+def _comandos(sql: str) -> list[str]:
+    """Separa o script em comandos (os scripts de migração não têm ';' dentro de textos)."""
+    partes = []
+    for bruto in sql.split(";"):
+        linhas = [l for l in bruto.splitlines() if not l.strip().startswith("--")]
+        cmd = "\n".join(linhas).strip()
+        if cmd:
+            partes.append(cmd)
+    return partes
+
+
+class Transacao:
+    """with Transacao(con): ...  -> BEGIN/COMMIT ou ROLLBACK."""
+
+    def __init__(self, con: sqlite3.Connection):
+        self.con = con
+
+    def __enter__(self):
+        self.con.execute("BEGIN IMMEDIATE")
+        return self.con
+
+    def __exit__(self, tipo, *_):
+        self.con.execute("ROLLBACK" if tipo else "COMMIT")
+        return False

@@ -1,0 +1,222 @@
+"use strict";
+// ------------------------------------------------------------ utilidades
+const $ = (sel, raiz = document) => raiz.querySelector(sel);
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const fmt = (c) => (c === null || c === undefined ? "" : brl.format(c / 100).replace(/ /g, " "));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const FORMAS = { boleto: "Boleto", pix: "Pix", debito: "Débito" };
+
+async function api(caminho, { json, arquivo } = {}) {
+  const opc = { headers: { "X-Token": window.CF_TOKEN } };
+  if (json !== undefined) {
+    opc.method = "POST";
+    opc.headers["Content-Type"] = "application/json";
+    opc.body = JSON.stringify(json);
+  } else if (arquivo) {
+    opc.method = "POST";
+    opc.headers["Content-Type"] = "application/octet-stream";
+    opc.headers["X-Arquivo"] = encodeURIComponent(arquivo.name);
+    opc.body = await arquivo.arrayBuffer();
+  }
+  const r = await fetch(caminho, opc);
+  const dados = await r.json().catch(() => ({ erro: `Erro ${r.status}` }));
+  if (!r.ok) throw new Error(dados.erro || `Erro ${r.status}`);
+  return dados;
+}
+
+let tempoAviso;
+function avisar(msg, erro = false) {
+  const el = $("#aviso");
+  el.textContent = msg;
+  el.className = "aviso" + (erro ? " erro" : "");
+  el.hidden = false;
+  clearTimeout(tempoAviso);
+  tempoAviso = setTimeout(() => (el.hidden = true), erro ? 7000 : 3500);
+}
+
+async function atualizarSelo() {
+  try {
+    const e = await api("/api/estado");
+    const s = $("#pendentes");
+    s.hidden = !e.formas_pendentes;
+    s.textContent = e.formas_pendentes;
+    s.title = `${e.formas_pendentes} itens sem forma de pagamento`;
+  } catch { /* sem servidor */ }
+}
+
+// ------------------------------------------------------------ páginas
+const PAGINAS = {};
+
+PAGINAS.inicio = async (el) => {
+  const e = await api("/api/estado");
+  if (!e.itens) {
+    el.innerHTML = `<h1>Bem-vindo</h1><p class="sub">Comece cadastrando os cartões e importando a sua planilha.</p>
+      <div class="acoes"><a class="botao" href="#cartoes">Cadastrar cartões</a><a class="botao" href="#importar">Importar planilha</a></div>`;
+    return;
+  }
+  el.innerHTML = `<h1>Início</h1><p class="sub">Painel do mês chega na etapa 6.</p>
+    <div class="cartoes-resumo">
+      <div class="kpi"><div class="rot">Itens no orçamento</div><div class="val">${e.itens}</div></div>
+      <div class="kpi"><div class="rot">Anos</div><div class="val">${e.anos.join(", ") || "-"}</div></div>
+      <div class="kpi"><div class="rot">Sem forma de pagamento</div><div class="val">${e.formas_pendentes}</div></div>
+    </div>`;
+};
+
+const emBreve = (titulo, etapa) => async (el) => {
+  el.innerHTML = `<h1>${titulo}</h1><div class="painel vazio">Esta tela chega na etapa ${etapa}.</div>`;
+};
+PAGINAS.orcamento = emBreve("Orçamento anual", 2);
+PAGINAS.semanal = emBreve("Controle Semanal", 3);
+PAGINAS.estilo = emBreve("Estilo de vida", 6);
+PAGINAS.config = emBreve("Configurações", 4);
+
+// ---------- Cartões
+PAGINAS.cartoes = async (el) => {
+  const cartoes = await api("/api/cartoes");
+  const linha = (c) => `
+    <tr data-id="${c.id ?? ""}">
+      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" style="width:240px"></td>
+      <td><input name="dia_fechamento" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
+      <td><input name="dia_vencimento" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
+      <td><select name="fonte">
+        <option value="organizze" ${c.fonte !== "importacao" ? "selected" : ""}>Organizze</option>
+        <option value="importacao" ${c.fonte === "importacao" ? "selected" : ""}>Importação de fatura</option>
+      </select></td>
+      <td><label><input name="ativo" type="checkbox" ${c.ativo !== 0 ? "checked" : ""}> ativo</label></td>
+      <td><button data-salvar>Salvar</button></td>
+    </tr>`;
+  el.innerHTML = `<h1>Cartões</h1>
+    <p class="sub">Os cartões entram no orçamento e na sobra do mês. Dia de fechamento e vencimento definem o mês da fatura.</p>
+    <div class="tabela"><table>
+      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th></th><th></th></tr></thead>
+      <tbody>${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}</tbody>
+    </table></div>
+    <p class="muted">A última linha em branco serve para cadastrar um cartão novo.</p>`;
+  el.addEventListener("click", async (ev) => {
+    if (!ev.target.matches("[data-salvar]")) return;
+    const tr = ev.target.closest("tr");
+    const v = (n) => tr.querySelector(`[name=${n}]`);
+    try {
+      await api("/api/cartoes/salvar", { json: {
+        id: tr.dataset.id || null, nome: v("nome").value, dia_fechamento: v("dia_fechamento").value,
+        dia_vencimento: v("dia_vencimento").value, fonte: v("fonte").value, ativo: v("ativo").checked } });
+      avisar("Cartão salvo.");
+      abrir();
+    } catch (e) { avisar(e.message, true); }
+  });
+};
+
+// ---------- Importar planilha + revisão
+function relatorioHTML(r, quando) {
+  if (!r) return "";
+  const lista = (titulo, xs, aberto = false) => xs && xs.length
+    ? `<details ${aberto ? "open" : ""}><summary>${titulo} (${xs.length})</summary><ul class="lista">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
+  const grupos = Object.entries(r.resumo || {}).map(([g, v]) =>
+    `<div class="kpi"><div class="rot">${esc({ receitas: "Receitas", essencial: "Essencial", estilo_vida: "Estilo de vida", investimentos: "Investimentos" }[g])} · ${v.itens} itens</div><div class="val">${fmt(v.total_ano_cents)}</div><div class="rot">total em ${r.ano}</div></div>`).join("");
+  return `<div class="painel">
+    <b>Última importação:</b> ${esc(r.arquivo)} · orçamento ${r.ano} <span class="muted">(${esc(quando || "")})</span>
+    <div class="cartoes-resumo" style="margin-top:12px">${grupos}</div>
+    <p>${r.criados.length} itens novos, ${r.atualizados.length} atualizados.</p>
+    ${lista("Fórmulas convertidas", r.formulas, true)}
+    ${lista("Vencimentos e parcelas lidos da aba semanal", r.vencimentos)}
+    ${lista("Itens sem dia de vencimento", r.sem_vencimento)}
+    ${lista("Linhas de cartão da aba semanal", r.cartoes_semanal, true)}
+    ${lista("Linhas da aba semanal sem item correspondente", r.nao_encontrados, true)}
+    ${lista("Diferenças entre a aba semanal e o orçamento", r.diferencas, true)}
+    ${lista("Avisos", r.avisos, true)}
+  </div>`;
+}
+
+function opcoesForma(cartoes, forma, cartaoId) {
+  const atual = forma === "cartao" ? `cartao:${cartaoId}` : forma || "";
+  const ops = [["", "— escolher —"], ...Object.entries(FORMAS), ...cartoes.map((c) => [`cartao:${c.id}`, `Cartão: ${c.nome}`])];
+  return ops.map(([v, t]) => `<option value="${v}" ${v === atual ? "selected" : ""}>${esc(t)}</option>`).join("");
+}
+
+function vencimentoTexto(it) {
+  if (it.parcelas && it.parcelas.length > 1) {
+    return it.parcelas.map((p) => `${p.valor_cents === null ? "restante" : fmt(p.valor_cents)} dia ${p.dia}`).join(" + ");
+  }
+  return it.dia_vencimento ? `dia ${it.dia_vencimento}` : `<span class="muted">—</span>`;
+}
+
+PAGINAS.importar = async (el) => {
+  const rv = await api("/api/revisao");
+  const semCartao = !rv.cartoes.length;
+  let grupoAtual = null;
+  const linhas = rv.itens.map((it) => {
+    let cab = "";
+    if (it.grupo !== grupoAtual) {
+      grupoAtual = it.grupo;
+      cab = `<tr class="grupo"><td colspan="5">${esc(it.grupo_nome)}</td></tr>`;
+    }
+    if (it.grupo === "receitas") {
+      return cab + `<tr><td>${esc(it.nome)}</td><td>${vencimentoTexto(it)}</td><td class="num">${fmt(it.total_ano_cents)}</td><td class="muted">recebimento (não se aplica)</td><td></td></tr>`;
+    }
+    const salvo = !!it.forma_pagamento;
+    const forma = salvo ? it.forma_pagamento : it.sugestao_forma;
+    const cartao = salvo ? it.cartao_id : it.sugestao_cartao_id;
+    return cab + `<tr data-id="${it.id}" data-salvo="${salvo ? 1 : 0}">
+      <td>${esc(it.nome)}</td><td>${vencimentoTexto(it)}</td><td class="num">${fmt(it.total_ano_cents)}</td>
+      <td><select name="forma">${opcoesForma(rv.cartoes, forma, cartao)}</select></td>
+      <td>${salvo ? '<span class="etiqueta ok">salvo</span>' : '<span class="etiqueta sug">sugestão</span>'}</td></tr>`;
+  }).join("");
+
+  el.innerHTML = `<h1>Importar planilha</h1>
+    <p class="sub">Lê as abas Orçamento_AAAA e Controle Semanal. Pode importar de novo: itens já existentes são atualizados, não duplicados, e as formas de pagamento salvas são mantidas.</p>
+    ${semCartao ? '<div class="painel">Cadastre os cartões antes (menu <a href="#cartoes">Cartões</a>) para poder escolhê-los como forma de pagamento.</div>' : ""}
+    <div class="painel acoes" style="margin:0 0 16px">
+      <input type="file" id="arq" accept=".xlsx,.xlsm">
+      <button class="primario" id="btImportar">Importar</button>
+    </div>
+    ${relatorioHTML(rv.relatorio, rv.importado_em)}
+    ${rv.itens.length ? `
+      <h2>Revisão: forma de pagamento de cada item</h2>
+      <p class="muted">Itens pagos no cartão entram no ORÇADO desse cartão e não viram conta separada no Controle Semanal.
+        As linhas marcadas como <span class="etiqueta sug">sugestão</span> ainda não foram salvas.</p>
+      <div class="acoes"><button class="primario" id="btSalvar">Salvar formas de pagamento</button></div>
+      <div class="tabela"><table>
+        <thead><tr><th>Item</th><th>Vencimento</th><th class="num">Total no ano</th><th>Forma de pagamento</th><th></th></tr></thead>
+        <tbody>${linhas}</tbody>
+      </table></div>` : ""}`;
+
+  $("#btImportar", el).onclick = async () => {
+    const f = $("#arq", el).files[0];
+    if (!f) return avisar("Escolha o arquivo .xlsx.", true);
+    try {
+      await api("/api/importar/planilha", { arquivo: f });
+      avisar("Planilha importada.");
+      abrir();
+    } catch (e) { avisar(e.message, true); }
+  };
+  const bt = $("#btSalvar", el);
+  if (bt) bt.onclick = async () => {
+    const itens = [...el.querySelectorAll("tr[data-id]")].map((tr) => {
+      const v = tr.querySelector("select").value;
+      return v.startsWith("cartao:") ? { id: +tr.dataset.id, forma: "cartao", cartao_id: +v.slice(7) }
+                                     : { id: +tr.dataset.id, forma: v || null, cartao_id: null };
+    });
+    try {
+      const r = await api("/api/revisao/salvar", { json: { itens } });
+      avisar(`${r.salvos} itens salvos.`);
+      abrir();
+    } catch (e) { avisar(e.message, true); }
+  };
+};
+
+// ------------------------------------------------------------ navegação
+async function abrir() {
+  const pag = (location.hash || "#inicio").slice(1).split("/")[0];
+  document.querySelectorAll("#menu a").forEach((a) => a.classList.toggle("ativo", a.dataset.pag === pag));
+  const antigo = $("#conteudo");
+  const el = antigo.cloneNode(false); // descarta listeners da página anterior
+  antigo.replaceWith(el);
+  try {
+    await (PAGINAS[pag] || PAGINAS.inicio)(el);
+  } catch (e) {
+    el.innerHTML = `<div class="painel vazio">Não consegui carregar: ${esc(e.message)}</div>`;
+  }
+  atualizarSelo();
+}
+window.addEventListener("hashchange", abrir);
+abrir();
