@@ -237,3 +237,14 @@ details.painel > summary { cursor: pointer; }
 .filtro-global { color: #dfe9e3; font-size: 12px; margin-top: 8px; padding: 0 2px; }
 .filtro-global button { font-size: 11px; padding: 0 6px; margin-left: 4px; background: #2b4537; color: #fff; border-color: #3a5a48; }
 .legenda i.leg-linha { height: 2px; width: 16px; background: #1f2a24; border-radius: 0; }
+
+#anTip { position: fixed; z-index: 50; display: none; pointer-events: none; max-width: 460px; background: #fff; color: var(--texto);
+  border: 1px solid var(--linha); border-radius: 6px; padding: 10px 12px; font-size: 12px; box-shadow: 0 8px 28px rgba(16, 22, 28, .22); }
+#anTip b { display: block; font-size: 13px; margin-bottom: 2px; }
+#anTip .tip-mut { color: var(--suave); }
+#anTip .tip-origens { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; padding-bottom: 6px; border-bottom: 1px solid var(--linha); }
+#anTip .tip-origens span { display: inline-flex; align-items: center; gap: 5px; }
+#anTip .tip-tab { width: 100%; border-collapse: collapse; }
+#anTip .tip-tab td { padding: 2px 0; border: 0; }
+#anTip .tip-tab td:last-child { text-align: right; font-weight: 600; white-space: nowrap; padding-left: 12px; font-variant-numeric: tabular-nums; }
+#anTip i.sw { margin-right: 6px; border-radius: 50%; }

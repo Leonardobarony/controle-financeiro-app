@@ -118,7 +118,8 @@ def test_fatura_fechada():
 
 def test_periodo_de_sincronizacao(con):
     novo_item(con, "X", "essencial", ["1"], ano=2027)
-    assert faturas.periodo_sincronizacao(con, date(2026, 11, 30)) == ("2026-01-01", "2027-11-30")
+    assert faturas.periodo_sincronizacao(con, date(2026, 11, 30)) == ("2026-01-01", "2027-12-31")
+    assert faturas.periodo_sincronizacao(con, date(2027, 6, 10)) == ("2027-01-01", "2028-06-30")
 
 
 def test_vinculo_com_cartao_do_organizze(con, cartoes):

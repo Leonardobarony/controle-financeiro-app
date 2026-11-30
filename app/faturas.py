@@ -50,13 +50,15 @@ def _nome_categoria(cats: dict[int, dict], cid) -> str:
 
 
 def periodo_sincronizacao(con: sqlite3.Connection, hoje: date | None = None) -> tuple[str, str]:
-    """Do início do ano mais antigo do orçamento (ou do ano atual) até 12 meses à frente."""
+    """Do início do ano mais antigo do orçamento (ou do ano atual) até o fim do último ano do
+    orçamento, e no mínimo 12 meses à frente (as faturas futuras trazem as parcelas)."""
     hoje = hoje or date.today()
     anos = [r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento")] or [hoje.year]
     ini = date(min(min(anos), hoje.year), 1, 1)
     fim_total = hoje.year * 12 + hoje.month - 1 + 12
     fim = date(fim_total // 12, fim_total % 12 + 1, 1)
     fim = date(fim.year, fim.month, calendar.monthrange(fim.year, fim.month)[1])
+    fim = max(fim, date(max(anos), 12, 31))
     return ini.isoformat(), fim.isoformat()
 
 

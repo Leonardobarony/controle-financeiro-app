@@ -152,7 +152,8 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
                                     "categoria": cp["categoria"] or "Sem categoria", "valor": cp["valor_cents"],
                                     "parcela": cp["parcela"], "tipo": tipo})
             fatura = f["total_cents"] if f is not None else None
-            valor = fatura if fatura is not None else (c["orcado"] if base == "previsto" else c["efetivo"])
+            # Previsto: fatura real quando existe, senão o orçado. Realizado: só a fatura real (sem fatura = 0).
+            valor = fatura if fatura is not None else (c["orcado"] if base == "previsto" else 0)
             lim = next((x["limite_cents"] for x in cartoes if x["id"] == cid), None)
             uso = round(valor * 100 / lim, 1) if lim and valor is not None else None
             div = fatura is not None and soma_compras is not None and abs(fatura - soma_compras) > TOL_DIVERGENCIA

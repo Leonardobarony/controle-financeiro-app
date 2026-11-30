@@ -185,7 +185,7 @@ function abaCartoes(D) {
     <tbody>${catLinhas.map(([cat, v]) => `<tr><td>${esc(cat)}</td>${on.map((c) => `<td class="num">${v[c] ? fmt(v[c]) : ""}</td>`).join("")}<td class="num"><b>${fmt(v.total)}</b></td><td class="num">${pctBR(totCompras ? v.total * 100 / totCompras : null)}</td></tr>`).join("")}</tbody></table>` : VAZIO_AN;
 
   return `${kpis}
-    <section class="painel"><h2>Faturas por cartão</h2><p class="sub">Fatura real quando existe; senão, o orçado. Clique num mês para filtrar.</p>
+    <section class="painel"><h2>Faturas por cartão</h2><p class="sub">${D.base === "realizado" ? "Só as faturas reais (Organizze ou importadas). Mês sem fatura fica zerado." : "Fatura real quando existe; senão, o orçado."} Clique num mês para filtrar.</p>
       ${legenda(series.map((s) => [s.nome, s.cls]))}${graficoEmpilhado(meses, series, "Faturas por cartão e mês")}</section>
     <section class="painel"><h2>Composição das faturas</h2><p class="sub">Quanto das compras já está comprometido com recorrências/assinaturas e parcelados.</p>
       ${legenda(tiposSeries.map((s) => [s.nome, s.cls]))}${graficoEmpilhado(meses, tiposSeries, "Composição das faturas")}</section>
@@ -227,7 +227,7 @@ function graficoReceitaDespesa(rows) {
       acc += v;
     });
     pts.push([f.x(i), f.y(r.resultado), r.resultado < 0]);
-    h += hitAN(f, i, `${rotML(r.mes)}${r.aberto ? " (em aberto)" : ""}|Receita: ${fmt(r.receita)}|${SERIES_DESP.map(([n, , k]) => `${n}: ${fmt(r[k])}`).join("|")}|Despesa: ${fmt(r.despesa)}|Sobra do mês: ${fmt(r.resultado)}|Sobra acumulada: ${fmt(r.acumulado)}`, r.mes);
+    h += hitAN(f, i, `${rotML(r.mes)}${r.aberto ? " (em aberto)" : ""}|Receita: ${fmt(r.receita)}|${SERIES_DESP.map(([n, , k]) => `${n}: ${fmt(r[k])}`).join("|")}|Despesa: ${fmt(r.despesa)}|Sobra do mês: ${fmt(r.resultado)}`, r.mes);
   });
   const ln = `<path class="linha" d="M${pts.map((p) => `${p[0]},${p[1]}`).join(" L")}"/>` + pts.map((p) => `<circle class="ponto${p[2] ? " neg" : ""}" cx="${p[0]}" cy="${p[1]}" r="4"/>`).join("");
   return svgAN(f.s + b + ln + h, "Receita e despesa por mês");
@@ -386,6 +386,44 @@ function agruparCategorias(D) {
   return Object.values(r).filter((c) => c.valor > 0).sort((a, b) => b.valor - a.valor);
 }
 
+// Dica rica igual à do dashboard original: total, % do consumo, origens e principais lançamentos.
+const TIPS_CAT = {};
+function tipCategoria(D, c, totalConsumo) {
+  const MAX = 25;
+  const desc = {};
+  c.itens.forEach((x) => { const k = x.descricao + "\u0000" + x.origem; const d = desc[k] ||= { descricao: x.descricao, origem: x.origem, v: 0, n: 0 }; d.v += x.valor; d.n++; });
+  const ds = Object.values(desc).sort((a, b) => b.v - a.v);
+  const origens = [ORIGEM_CONTA, ...D.cartoes].filter((o) => c.origem[o]);
+  const resto = ds.length > MAX ? `<tr><td class="muted" colspan="2">+${ds.length - MAX} descrições (${fmt(somaA(ds.slice(MAX), (d) => d.v))}); clique para ver todas</td></tr>` : "";
+  return `<b>${esc(c.nome)}: ${fmt(c.valor)}</b>
+    <div class="tip-mut">${pctBR(totalConsumo ? c.valor * 100 / totalConsumo : null)} do consumo, ${c.itens.length} lançamentos</div>
+    <div class="tip-origens">${origens.map((o) => `<span><i class="sw ${corOrigem(D, o)}"></i>${esc(o)} ${fmt(c.origem[o])}</span>`).join("")}</div>
+    <table class="tip-tab">${ds.slice(0, MAX).map((d) => `<tr><td><i class="sw ${corOrigem(D, d.origem)}"></i>${esc(d.descricao)}${d.n > 1 ? ` <span class="tip-mut">×${d.n}</span>` : ""}</td><td>${fmt(d.v)}</td></tr>`).join("")}${resto}</table>`;
+}
+
+function mostrarTip(alvo, html) {
+  let t = document.getElementById("anTip");
+  if (!t) { t = document.createElement("div"); t.id = "anTip"; t.setAttribute("role", "tooltip"); document.body.appendChild(t); }
+  if (!html) { t.style.display = "none"; return; }
+  t.innerHTML = html;
+  t.style.display = "block";
+  const r = alvo.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
+  let x = r.left + r.width * 0.45, y = r.bottom + 6;
+  if (x + w > innerWidth - 8) x = innerWidth - w - 8;
+  if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
+  t.style.left = `${x}px`; t.style.top = `${y}px`;
+}
+document.addEventListener("mouseover", (e) => {
+  const r = e.target.closest("[data-tipcat]");
+  mostrarTip(r, r ? TIPS_CAT[r.dataset.tipcat] : null);
+});
+document.addEventListener("focusin", (e) => {
+  const r = e.target.closest("[data-tipcat]");
+  if (r) mostrarTip(r, TIPS_CAT[r.dataset.tipcat]);
+});
+document.addEventListener("focusout", () => mostrarTip(null, null));
+window.addEventListener("hashchange", () => mostrarTip(null, null));
+
 function rankingCategorias(D) {
   const cats = agruparCategorias(D);
   if (!cats.length) return VAZIO_AN;
@@ -395,7 +433,8 @@ function rankingCategorias(D) {
     <div class="rank">${cats.slice(0, 12).map((c) => {
       const dica = `${c.nome}: ${fmt(c.valor)} (${pctBR(c.valor * 100 / total)} do consumo, ${c.itens.length} lançamentos)\n` +
         origens.filter((o) => c.origem[o]).map((o) => `${o}: ${fmt(c.origem[o])}`).join("\n");
-      return `<div class="rank-row" tabindex="0" role="button" data-cat="${esc(c.nome)}" title="${esc(dica)}">
+      TIPS_CAT[c.nome] = tipCategoria(D, c, total);
+      return `<div class="rank-row" tabindex="0" role="button" data-cat="${esc(c.nome)}" data-tipcat="${esc(c.nome)}" aria-label="${esc(dica)}">
         <span class="rank-lbl">${esc(c.nome)}</span>
         <span class="rank-bar rank-multi">${origens.filter((o) => c.origem[o]).map((o) => `<i class="${corOrigem(D, o)}" style="width:${100 * c.origem[o] / max}%"></i>`).join("")}</span>
         <span class="rank-val">${fmt(c.valor)}</span></div>`;
