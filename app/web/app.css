@@ -248,3 +248,5 @@ details.painel > summary { cursor: pointer; }
 #anTip .tip-tab td { padding: 2px 0; border: 0; }
 #anTip .tip-tab td:last-child { text-align: right; font-weight: 600; white-space: nowrap; padding-left: 12px; font-variant-numeric: tabular-nums; }
 #anTip i.sw { margin-right: 6px; border-radius: 50%; }
+
+.desp { fill: #98a3ae; background: #98a3ae; }
