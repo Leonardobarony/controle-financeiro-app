@@ -72,10 +72,7 @@ function desenharMes(el, d) {
     <div class="cabecalho">
       <div><h1>Controle Semanal</h1><p class="sub">Gerado do orçamento. Itens pagos no cartão entram só na linha do cartão.</p></div>
       <div class="acoes">
-        <button id="mesAnt" title="Mês anterior">◀</button>
-        <select id="selMes">${NOMES_MES.map((n, i) => `<option value="${i + 1}" ${i + 1 === d.mes ? "selected" : ""}>${n}</option>`).join("")}</select>
-        <select id="selAno">${anos.map((a) => `<option ${a === d.ano ? "selected" : ""}>${a}</option>`).join("")}</select>
-        <button id="mesProx" title="Próximo mês">▶</button>
+        ${navMes(d.ano, d.mes, { id: "semanal" })}
       </div>
     </div>
     ${r.sem_forma ? `<div class="painel alerta">${r.sem_forma} conta(s) sem forma de pagamento. Defina em <a href="#importar">Importar planilha</a> ou no <a href="#orcamento">Orçamento</a>: itens de cartão não devem aparecer aqui.</div>` : ""}
@@ -118,10 +115,10 @@ function desenharMes(el, d) {
       ${Object.entries(r.por_cartao).map(([n, v]) => `<div class="kpi"><div class="rot">Cartão · ${esc(n)}</div><div class="val">${fmt(v)}</div></div>`).join("")}
     </div>`;
 
-  $("#mesAnt", el).onclick = () => irMes(d.ano, d.mes - 1);
-  $("#mesProx", el).onclick = () => irMes(d.ano, d.mes + 1);
-  $("#selMes", el).onchange = (e) => irMes(d.ano, +e.target.value);
-  $("#selAno", el).onchange = (e) => irMes(+e.target.value, d.mes);
+  if (!el._navLigado) {
+    el._navLigado = true;
+    el.addEventListener("mudames", (e) => e.detail.id === "semanal" && irMes(e.detail.ano, e.detail.mes));
+  }
 
   el.onclick = (e) => {
     const imp = e.target.closest("[data-importar]");

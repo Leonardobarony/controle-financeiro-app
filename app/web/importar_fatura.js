@@ -24,6 +24,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   </div>`;
   dlg.showModal();
   $("#impFechar", dlg).onclick = () => dlg.close();
+  dlg.addEventListener("mudames", () => { $("#impOk", dlg).disabled = true; });
 
   const sel = (nome, atual, opcional) => `<select name="${nome}">${opcional ? '<option value="">— nenhuma —</option>' : '<option value="">— escolher —</option>'}
     ${st.leitura.cabecalho.map((c) => `<option ${c === atual ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
@@ -59,8 +60,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
           <label class="campo">Datas<select name="formato_data">
             <option value="auto" ${mapa.formato_data === "auto" ? "selected" : ""}>automático (dd/mm/aaaa ou aaaa-mm-dd)</option>
             <option value="mdy" ${mapa.formato_data === "mdy" ? "selected" : ""}>mm/dd/aaaa</option></select></label>
-          <label class="campo">Fatura que vence em<select name="mes">${NOMES_MES.map((n, i) => `<option value="${i + 1}" ${i + 1 === L.mes ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-          <label class="campo">Ano<input type="number" name="ano" value="${L.ano}" style="width:80px"></label>
+          <label class="campo">Fatura que vence em${navMes(L.ano, L.mes, { id: "fatura", nome: "fatura_mes" })}</label>
         </div>
         <p class="muted">Sem coluna de parcela, o app procura "3/10" na descrição. Compras já importadas (mesma data, descrição, valor e parcela) não se repetem.</p>
       </fieldset>
@@ -79,8 +79,9 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
 
   function corpo(extra = {}) {
     const f = $("#impMapa", dlg);
-    return { cartao_id: cartaoId, arquivo: st.arquivo, mapa: mapaAtual(), ano: +f.querySelector("[name=ano]").value,
-      mes: +f.querySelector("[name=mes]").value, excluir: [...st.excluir], auto_excluir: st.primeiraPrevia, ...extra };
+    const [fa, fm] = f.querySelector("[name=fatura_mes]").value.split("-");
+    return { cartao_id: cartaoId, arquivo: st.arquivo, mapa: mapaAtual(), ano: +fa,
+      mes: +fm, excluir: [...st.excluir], auto_excluir: st.primeiraPrevia, ...extra };
   }
 
   async function ler(aba) {

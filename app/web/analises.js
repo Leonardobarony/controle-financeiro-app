@@ -67,7 +67,7 @@ PAGINAS.analises = async (el) => {
     <div class="cabecalho">
       <div><h1>Análises</h1><p class="sub">De ${rotML(AN.dados.periodo.inicio)} a ${rotML(AN.dados.periodo.fim)} · base <b>${base === "previsto" ? "Previsto (orçamento)" : "Realizado"}</b></p></div>
       <div class="acoes">
-        <label class="campo">Início<input type="month" id="anIni" value="${inicio}"></label>
+        <label class="campo">Início${navMes(+inicio.slice(0, 4), +inicio.slice(5, 7), { id: "anIni" })}</label>
         <label class="campo">Meses<select id="anMeses">${[6, 12, 13, 18, 24].map((n) => `<option ${n === meses ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <div class="seg" role="group" aria-label="Base dos números">
           <button data-base="previsto" aria-pressed="${base === "previsto"}">Previsto</button>
@@ -87,7 +87,7 @@ PAGINAS.analises = async (el) => {
     </div>
     <section class="regua-box"><div class="regua-cab"><b id="reguaTit"></b> <span class="muted" id="reguaSub"></span></div><div class="regua" id="anRegua"></div></section>
     <div id="anCorpo"></div>`;
-  $("#anIni", el).onchange = (e) => e.target.value && ir({ inicio: e.target.value });
+  el.addEventListener("mudames", (e) => e.detail.id === "anIni" && ir({ inicio: e.detail.valor }));
   $("#anMeses", el).onchange = (e) => ir({ meses: e.target.value });
   el.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => ir({ base: b.dataset.base })));
   el.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => { AN.aba = b.dataset.aba; ir({ aba: AN.aba }); }));

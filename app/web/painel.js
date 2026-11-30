@@ -34,7 +34,7 @@ PAGINAS.estilo = async (el) => {
   el.innerHTML = `
     <div class="cabecalho">
       <div><h1>Estilo de vida</h1><p class="sub">Lance quanto gastou em cada item, semana a semana. O limite vem do orçamento do mês.</p></div>
-      <div class="acoes"><button id="ant">◀</button><b>${NOMES_MES[mes - 1]} ${ano}</b><button id="prox">▶</button></div>
+      <div class="acoes">${navMes(ano, mes, { id: "estilo" })}</div>
     </div>
     <div class="cartoes-resumo" id="kpisEstilo"></div>
     <div class="grade-wrap"><table class="grade estilo">
@@ -71,8 +71,7 @@ PAGINAS.estilo = async (el) => {
     }
   }
   totais();
-  $("#ant", el).onclick = () => ir(ano, mes - 1);
-  $("#prox", el).onclick = () => ir(ano, mes + 1);
+  el.addEventListener("mudames", (ev) => ev.detail.id === "estilo" && ir(ev.detail.ano, ev.detail.mes));
   const tab = $("table.estilo", el);
   tab.addEventListener("focusin", (ev) => { if (ev.target.matches("input[data-semana]")) { ev.target.dataset.antes = ev.target.value; ev.target.select(); } });
   tab.addEventListener("change", async (ev) => {

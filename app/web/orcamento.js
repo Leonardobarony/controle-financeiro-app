@@ -69,7 +69,7 @@ function desenharOrcamento(el) {
     <div class="cabecalho">
       <div><h1>Orçamento ${ano}</h1><p class="sub">Clique no nome do item para editar. Valores: digite e tecle Enter.</p></div>
       <div class="acoes">
-        <select id="ano">${anos.map((a) => `<option ${a === ano ? "selected" : ""}>${a}</option>`).join("")}</select>
+        ${navMes(ano, 1, { id: "orcAno", soAno: true })}
         <button id="btNovoAno">Criar ${ano + 1} a partir de ${ano}</button>
       </div>
     </div>
@@ -119,7 +119,10 @@ function itemPorId(id) {
 }
 
 function ligarGrade(el) {
-  $("#ano", el).onchange = (e) => (location.hash = `#orcamento?ano=${e.target.value}`);
+  if (!el._navLigado) {
+    el._navLigado = true;
+    el.addEventListener("mudames", (e) => e.detail.id === "orcAno" && (location.hash = `#orcamento?ano=${e.detail.ano}`));
+  }
   $("#btNovoAno", el).onclick = async () => {
     if (!confirm(`Criar o orçamento de ${ORC.ano + 1} copiando os valores de ${ORC.ano}?`)) return;
     try {
@@ -230,7 +233,7 @@ function abrirEditor(el, it, grupoNovo) {
         <ul class="lista" id="listaExc">${(it.excecoes || []).map((x) => `<li>${MESES[x.mes - 1]}/${x.ano}: tudo no dia ${x.dia}
           <button type="button" class="mini" data-rem-exc="${x.ano}-${x.mes}">remover</button></li>`).join("") || '<li class="muted">nenhuma</li>'}</ul>
         <div class="linha-campos">
-          <label class="campo">Mês de ${ORC.ano}<select name="exc_mes">${MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>
+          <label class="campo">Mês${navMes(ORC.ano, 1, { id: "excecao", nome: "exc_mes" })}</label>
           <label class="campo">Dia<input type="number" min="1" max="31" name="exc_dia"></label>
           <button type="button" id="btExc">Adicionar exceção</button>
         </div>
@@ -239,8 +242,8 @@ function abrirEditor(el, it, grupoNovo) {
 
     <fieldset><legend>Período</legend>
       <div class="linha-campos">
-        <label class="campo">Início<input type="month" name="inicio" value="${it?.inicio || ""}"></label>
-        <label class="campo">Fim<input type="month" name="fim" value="${it?.fim || ""}"></label>
+        <label class="campo">Início${navMes(it?.inicio ? +it.inicio.slice(0, 4) : null, it?.inicio ? +it.inicio.slice(5) : null, { id: "inicio", opcional: true, nome: "inicio" })}</label>
+        <label class="campo">Fim${navMes(it?.fim ? +it.fim.slice(0, 4) : null, it?.fim ? +it.fim.slice(5) : null, { id: "fim", opcional: true, nome: "fim" })}</label>
         <label class="campo">ou nº de meses<input type="number" min="1" name="meses" placeholder="—"></label>
       </div>
       <p class="muted">Vazio = sem limite. Fora do período o valor não conta nos totais nem gera conta no mês.</p>
@@ -261,7 +264,7 @@ function abrirEditor(el, it, grupoNovo) {
 
     <fieldset><legend>Situação</legend>
       <label><input type="checkbox" name="ativo" ${it.ativo ? "checked" : ""}> ativo</label>
-      <label class="campo" style="margin-left:14px">Ao desativar, a partir de<input type="month" name="desativar_a_partir" value="${mesAtual}"></label>
+      <label class="campo" style="margin-left:14px">Ao desativar, a partir de${navMes(hoje.getFullYear(), hoje.getMonth() + 1, { id: "desativar", nome: "desativar_a_partir" })}</label>
       <p class="muted">Desativar não apaga o histórico: o item deixa de valer a partir do mês escolhido.</p>
     </fieldset>`}
 
@@ -307,7 +310,8 @@ function abrirEditor(el, it, grupoNovo) {
     };
     $("#btExc", dlg).onclick = () => {
       if (!f.exc_dia.value) return avisar("Informe o dia da exceção.", true);
-      excecao(ORC.ano, +f.exc_mes.value, +f.exc_dia.value);
+      const [ea, em] = f.exc_mes.value.split("-");
+      excecao(+ea, +em, +f.exc_dia.value);
     };
     dlg.querySelectorAll("[data-rem-exc]").forEach((b) => (b.onclick = () => {
       const [a, m] = b.dataset.remExc.split("-");
