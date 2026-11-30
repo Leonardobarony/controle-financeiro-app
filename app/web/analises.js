@@ -213,7 +213,7 @@ const SERIES_DESP = [["Essencial", "g-ess", "essencial"], ["Estilo de vida", "g-
 
 function graficoReceitaDespesa(rows) {
   if (!rows.length) return VAZIO_AN;
-  const vals = rows.flatMap((r) => [r.receita, r.despesa, r.acumulado, 0]);
+  const vals = rows.flatMap((r) => [r.receita, r.despesa, r.resultado, 0]);
   const f = molduraAN(rows.map((r) => r.mes), Math.min(...vals), Math.max(...vals));
   const bw = Math.max(3, Math.min(20, f.slot * 0.32));
   let b = "", h = "";
@@ -226,7 +226,7 @@ function graficoReceitaDespesa(rows) {
       b += `<rect class="${cls}" x="${f.x(i) + 1}" y="${f.y(acc + v)}" width="${bw}" height="${Math.max(f.y(acc) - f.y(acc + v) - 0.8, 0.5)}" rx="1"/>`;
       acc += v;
     });
-    pts.push([f.x(i), f.y(r.acumulado), r.resultado < 0]);
+    pts.push([f.x(i), f.y(r.resultado), r.resultado < 0]);
     h += hitAN(f, i, `${rotML(r.mes)}${r.aberto ? " (em aberto)" : ""}|Receita: ${fmt(r.receita)}|${SERIES_DESP.map(([n, , k]) => `${n}: ${fmt(r[k])}`).join("|")}|Despesa: ${fmt(r.despesa)}|Sobra do mês: ${fmt(r.resultado)}|Sobra acumulada: ${fmt(r.acumulado)}`, r.mes);
   });
   const ln = `<path class="linha" d="M${pts.map((p) => `${p[0]},${p[1]}`).join(" L")}"/>` + pts.map((p) => `<circle class="ponto${p[2] ? " neg" : ""}" cx="${p[0]}" cy="${p[1]}" r="4"/>`).join("");
@@ -284,8 +284,8 @@ function abaGeral(D) {
 
   const alertas = D.alertas.filter((a) => a.mes === null || noMes(a.mes));
   return `${kpis}
-    <section class="painel"><h2>Receita × despesa por mês</h2><p class="sub">Despesa = contas (Essencial, Estilo de vida, Investimentos) + faturas dos cartões; compras de cartão não somam de novo. A linha é a sobra acumulada (ponto vermelho = mês negativo). Clique num mês para filtrar.</p>
-      ${legenda([["Receita", "rec"], ...SERIES_DESP.map(([nm, cls]) => [nm, cls])])}${graficoReceitaDespesa(rows)}</section>
+    <section class="painel"><h2>Receita × despesa por mês</h2><p class="sub">Despesa = contas (Essencial, Estilo de vida, Investimentos) + faturas dos cartões; compras de cartão não somam de novo. A linha é a sobra do mês (ponto vermelho = mês negativo). Clique num mês para filtrar.</p>
+      ${legenda([["Receita", "rec"], ...SERIES_DESP.map(([nm, cls]) => [nm, cls]), ["Sobra do mês (linha)", "leg-linha"]])}${graficoReceitaDespesa(rows)}</section>
     ${D.tem_organizze ? `<div class="grade-inicio">
       <section class="painel"><h2>Maiores categorias de consumo</h2><p class="sub">Conta corrente e compras de cartão no filtro, sem investimentos (Organizze). Passe o mouse para ver; clique para listar os lançamentos.</p>${rankingCategorias(D)}</section>
       <section class="painel"><h2>Orçamento × planejado</h2><p class="sub">Orçamento da categoria no Organizze × planejado (conta + compras de cartão da categoria), somando os meses do filtro.</p><div class="rolagem">${tabelaOrcOrg(D)}</div></section>
