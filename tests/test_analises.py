@@ -134,3 +134,14 @@ def test_limite_do_cartao_manual_e_organizze(con):
     assert con.execute("SELECT limite_cents FROM cartoes WHERE id = ?", (cid,)).fetchone()[0] == 700000
     with pytest.raises(ErroUsuario):
         api.salvar_cartao(con, {}, {"id": cid, "nome": "Cartao Alfa", "fonte": "organizze", "limite": "abc"})
+
+
+def test_exportar_excel_das_analises(con, base, tmp_path):
+    import openpyxl
+    dados = an.calcular(con, "2030-03", 2, "realizado")
+    arq = tmp_path / "a.xlsx"
+    an.exportar_excel(dados, arq)
+    wb = openpyxl.load_workbook(arq)
+    assert wb.sheetnames == ["Mensal (Realizado)", "Itens", "Cartão x mês", "Compras", "Alertas"]
+    assert wb["Mensal (Realizado)"]["B2"].value == 2000.0
+    assert wb["Compras"].max_row == 4

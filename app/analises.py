@@ -208,3 +208,53 @@ def _rot(k: str) -> str:
 def _brl(c: int) -> str:
     from app.dinheiro import formatar
     return formatar(c)
+
+
+# ---------------------------------------------------------------- Excel
+def exportar_excel(dados: dict, destino) -> None:
+    import openpyxl
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    moeda = '"R$" #,##0.00;[Red]-"R$" #,##0.00'
+
+    def aba(nome, cab, linhas, moedas):
+        ws = wb.create_sheet(nome)
+        ws.append(cab)
+        for c in ws[1]:
+            c.font = Font(bold=True)
+        for l in linhas:
+            ws.append(list(l))
+        for j in moedas:
+            for (c,) in ws.iter_rows(min_row=2, min_col=j, max_col=j):
+                c.number_format = moeda
+        for j in range(1, len(cab) + 1):
+            ws.column_dimensions[get_column_letter(j)].width = 18 if j > 1 else 22
+        ws.freeze_panes = "A2"
+
+    base = "Previsto" if dados["base"] == "previsto" else "Realizado"
+    aba(f"Mensal ({base})", ["Mês", "Receita", "Essencial", "Estilo de vida", "Investimentos", "Faturas", "Despesa",
+                             "Sobra", "Sobra acumulada", "Poupança %", "Em aberto"],
+        ((r["mes"], r["receita"] / 100, r["essencial"] / 100, r["estilo_vida"] / 100, r["investimentos"] / 100,
+          r["faturas"] / 100, r["despesa"] / 100, r["resultado"] / 100, r["acumulado"] / 100, r["poupanca_pct"],
+          "sim" if r["aberto"] else "") for r in dados["mensal"]), range(2, 10))
+    aba("Itens", ["Mês", "Item", "Grupo", "Origem", "Orçado", base, "Fonte", "Manual", "Cartão"],
+        ((x["mes"], x["nome"], x["grupo_nome"], x["origem"], x["orcado"] / 100, x["valor"] / 100, x["fonte"],
+          None if x["manual"] is None else x["manual"] / 100, None if x["cartao"] is None else x["cartao"] / 100)
+         for x in dados["itens"]), (5, 6, 8, 9))
+    linhas = []
+    for l in dados["tabela_cartoes"]:
+        for nome, c in l["cartoes"].items():
+            linhas.append((l["mes"], nome, None if c["fatura"] is None else c["fatura"] / 100,
+                           None if c["compras"] is None else c["compras"] / 100, c["orcado"] / 100,
+                           None if c["limite"] is None else c["limite"] / 100, c["uso_pct"],
+                           "sim" if c["divergente"] else "", "sim" if c["previa"] else ""))
+    aba("Cartão x mês", ["Mês", "Cartão", "Fatura", "Soma das compras", "Orçado", "Limite", "Uso do limite %",
+                         "Divergência", "Prévia"], linhas, (3, 4, 5, 6))
+    aba("Compras", ["Fatura", "Cartão", "Data", "Descrição", "Categoria", "Parcela", "Tipo", "Valor"],
+        ((c["mes"], c["cartao"], c["data"], c["descricao"], c["categoria"], c["parcela"], c["tipo"], c["valor"] / 100)
+         for c in dados["compras"]), (8,))
+    aba("Alertas", ["Mês", "Tipo", "Alerta"], ((a["mes"], a["tipo"], a["texto"]) for a in dados["alertas"]), ())
+    wb.save(destino)

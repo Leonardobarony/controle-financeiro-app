@@ -109,3 +109,14 @@ def ver_analises(con, params, c):
         return analises.calcular(con, inicio, n, p.get("base") or "previsto")
     except ValueError as e:
         raise ErroUsuario(str(e))
+
+
+@rota("POST", "/api/analises/exportar")
+def exportar_analises(con, params, c):
+    from datetime import datetime
+    from app import analises, backup
+    dados = ver_analises(con, {k: str(v) for k, v in (c or {}).items() if v is not None}, None)
+    destino = backup._pasta_saida() / f"Análises {dados['periodo']['inicio']} a {dados['periodo']['fim']} {datetime.now():%Y-%m-%d %H%M}.xlsx"
+    analises.exportar_excel(dados, destino)
+    _ULTIMA_EXPORTACAO["pasta"] = str(destino.parent)
+    return {"arquivo": str(destino)}

@@ -83,17 +83,28 @@ PAGINAS.analises = async (el) => {
       <label>Mês <select id="anMes"><option value="">todos os meses</option>${AN.dados.periodo.meses.map((m) => `<option value="${m}" ${m === AN.mes ? "selected" : ""}>${rotML(m)}</option>`).join("")}</select></label>
       <div class="chips" id="anChips"></div>
       <button id="anLimpar">Limpar filtros</button>
+      <button id="anExportar" style="margin-left:auto">Exportar para Excel</button>
     </div>
+    <section class="regua-box"><div class="regua-cab"><b id="reguaTit"></b> <span class="muted" id="reguaSub"></span></div><div class="regua" id="anRegua"></div></section>
     <div id="anCorpo"></div>`;
   $("#anIni", el).onchange = (e) => e.target.value && ir({ inicio: e.target.value });
   $("#anMeses", el).onchange = (e) => ir({ meses: e.target.value });
   el.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => ir({ base: b.dataset.base })));
   el.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => { AN.aba = b.dataset.aba; ir({ aba: AN.aba }); }));
   $("#anMes", el).onchange = (e) => { AN.mes = e.target.value; desenharAN(el); };
+  $("#anExportar", el).onclick = async () => {
+    try {
+      const r = await api("/api/analises/exportar", { json: { inicio, meses, base } });
+      avisar(`Excel salvo em ${r.arquivo}`);
+      api("/api/abrir_pasta", { json: { qual: "exportacao" } }).catch(() => {});
+    } catch (err) { avisar(err.message, true); }
+  };
   $("#anLimpar", el).onclick = () => { AN.mes = ""; AN.off.clear(); AN.busca = ""; $("#anMes", el).value = ""; desenharAN(el); };
   el.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-chip]");
     if (chip) { const c = chip.dataset.chip; AN.off.has(c) ? AN.off.delete(c) : AN.off.add(c); desenharAN(el); return; }
+    const rg = e.target.closest("[data-rmes]");
+    if (rg) { AN.mes = AN.mes === rg.dataset.rmes ? "" : rg.dataset.rmes; $("#anMes", el).value = AN.mes; desenharAN(el); return; }
     const r = e.target.closest("[data-mes]");
     if (r && r.closest("svg")) { AN.mes = AN.mes === r.dataset.mes ? "" : r.dataset.mes; $("#anMes", el).value = AN.mes; desenharAN(el); }
   });
@@ -106,6 +117,7 @@ function desenharAN(el) {
   const D = AN.dados;
   $("#anChips", el).innerHTML = AN.aba === "cartoes" ? D.cartoes.map((c, i) =>
     `<button class="chip" data-chip="${esc(c)}" aria-pressed="${!AN.off.has(c)}"><i class="${corSerie(i)}"></i>${esc(c)}</button>`).join("") : "";
+  regua(el, D);
   const corpo = $("#anCorpo", el);
   if (AN.aba === "cartoes") corpo.innerHTML = abaCartoes(D);
   else corpo.innerHTML = abaGeral(D);
@@ -311,4 +323,35 @@ async function carregarLigacoes(el) {
     const ligacoes = [...box.querySelectorAll("tr[data-cat]")].map((tr) => ({ categoria: tr.dataset.cat, item_id: tr.querySelector("[name=item]").value || null, ignorar: tr.querySelector("[name=ignorar]").checked }));
     try { await api("/api/ligacoes/salvar", { json: { ligacoes } }); avisar("Ligações salvas."); abrir(); } catch (e) { avisar(e.message, true); }
   };
+}
+
+
+// ---------------------------------------------------------------- régua de meses
+function regua(el, D) {
+  const geral = AN.aba === "geral";
+  const on = D.cartoes.filter((c) => !AN.off.has(c));
+  const pontos = D.periodo.meses.map((m) => {
+    if (geral) {
+      const r = D.mensal.find((x) => x.mes === m);
+      const v = r ? r.resultado : 0;
+      return { m, v, alerta: v < 0, txt: v < 0 ? "sobra negativa" : "" };
+    }
+    const l = D.tabela_cartoes.find((x) => x.mes === m);
+    const v = l ? somaA(on, (c) => l.cartoes[c]?.valor || 0) : 0;
+    const altos = l ? on.filter((c) => (l.cartoes[c]?.uso_pct || 0) >= 90) : [];
+    return { m, v, alerta: altos.length > 0, txt: altos.length ? `≥ 90% do limite: ${altos.join(", ")}` : "" };
+  });
+  $("#reguaTit", el).textContent = geral ? "Sobra mês a mês" : "Faturas mês a mês";
+  $("#reguaSub", el).textContent = geral ? "vermelho = mês negativo. Clique num mês para filtrar; de novo para ver todos."
+    : "vermelho = cartão a partir de 90% do limite. Clique num mês para filtrar.";
+  const lo = Math.min(0, ...pontos.map((p) => p.v)), hi = Math.max(0, ...pontos.map((p) => p.v)), amp = (hi - lo) || 1;
+  const zero = 100 * hi / amp;
+  $("#anRegua", el).innerHTML = pontos.map((p) => {
+    const topo = p.v >= 0 ? 100 * (hi - p.v) / amp : zero, alt = Math.max(100 * Math.abs(p.v) / amp, p.v ? 2 : 0);
+    return `<button class="rg${p.alerta ? " alerta" : ""}${AN.mes && AN.mes !== p.m ? " fora" : ""}" data-rmes="${p.m}" aria-pressed="${AN.mes === p.m}"
+      title="${esc(rotML(p.m))}: ${esc(fmt(p.v))}${p.txt ? ` (${esc(p.txt)})` : ""}">
+      <span class="rg-mes">${rotM(p.m)}</span>
+      <span class="rg-area"><span class="rg-zero" style="top:${zero}%"></span><span class="rg-bar${p.v < 0 ? " neg" : ""}" style="top:${topo}%;height:${alt}%"></span></span>
+      <span class="rg-val">${esc(curtoBR(p.v))}</span></button>`;
+  }).join("");
 }
