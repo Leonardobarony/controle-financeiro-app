@@ -73,6 +73,14 @@ def salvar_cartao(con, params, c):
         raise ErroUsuario("Fonte inválida.")
     valores = (nome, _dia(c.get("dia_fechamento"), "Dia de fechamento"),
                _dia(c.get("dia_vencimento"), "Dia de vencimento"), fonte, 1 if c.get("ativo", True) else 0)
+    lim_txt = c.get("limite")
+    limite = None
+    if lim_txt not in (None, ""):
+        from app.dinheiro import para_centavos
+        try:
+            limite = para_centavos(lim_txt)
+        except ValueError:
+            raise ErroUsuario("Limite inválido. Ex.: 5.000,00")
     org = c.get("organizze_id")
     org = int(org) if org not in (None, "") else None
     try:
@@ -83,14 +91,18 @@ def salvar_cartao(con, params, c):
                     org = antes["organizze_id"]  # "automático"/lista vazia: mantém a ligação que já existe
                 con.execute("UPDATE cartoes SET nome=?, dia_fechamento=?, dia_vencimento=?, fonte=?, ativo=?, "
                             "organizze_id=? WHERE id=?", (*valores, org, int(c["id"])))
+                if "limite" in c:  # digitado: manual; vazio: volta a vir do Organizze
+                    con.execute("UPDATE cartoes SET limite_cents = COALESCE(?, limite_cents), limite_manual = ? "
+                                "WHERE id = ?", (limite, 1 if limite is not None else 0, int(c["id"])))
                 if antes is not None and antes["organizze_id"] != org:
                     # vínculo trocado: as faturas antigas eram de outro cartão; voltam na próxima atualização
                     con.execute("DELETE FROM faturas WHERE cartao_id = ? AND fonte = 'organizze'", (int(c["id"]),))
                     con.execute("DELETE FROM config WHERE chave = 'organizze_ultima'")
             else:
                 ordem = con.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM cartoes").fetchone()[0]
-                con.execute("INSERT INTO cartoes (nome, dia_fechamento, dia_vencimento, fonte, ativo, ordem) "
-                            "VALUES (?, ?, ?, ?, ?, ?)", (*valores, ordem))
+                con.execute("INSERT INTO cartoes (nome, dia_fechamento, dia_vencimento, fonte, ativo, ordem, "
+                            "limite_cents, limite_manual) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            (*valores, ordem, limite, 1 if limite is not None else 0))
     except sqlite3.IntegrityError:
         raise ErroUsuario(f"Já existe um cartão chamado {nome!r}.")
     return listar_cartoes(con, None, None)

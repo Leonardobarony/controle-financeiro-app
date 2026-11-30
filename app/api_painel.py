@@ -91,3 +91,21 @@ def abrir_pasta(con, params, c):
         raise ErroUsuario("Pasta desconhecida.")
     os.startfile(str(pastas[qual]))  # noqa: S606 (só Windows)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- Análises
+@rota("GET", "/api/analises")
+def ver_analises(con, params, c):
+    from app import analises
+    p = params or {}
+    hoje = date.today()
+    inicio = p.get("inicio") or f"{hoje.year:04d}-{hoje.month:02d}"
+    if len(inicio) != 7 or inicio[4] != "-":
+        raise ErroUsuario("Início inválido (AAAA-MM).")
+    n = _int(p.get("meses") or 13, "Meses")
+    if not 1 <= n <= 36:
+        raise ErroUsuario("Escolha de 1 a 36 meses.")
+    try:
+        return analises.calcular(con, inicio, n, p.get("base") or "previsto")
+    except ValueError as e:
+        raise ErroUsuario(str(e))

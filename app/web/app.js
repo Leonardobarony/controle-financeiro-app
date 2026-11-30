@@ -69,6 +69,7 @@ PAGINAS.cartoes = async (el) => {
         <option value="importacao" ${c.fonte === "importacao" ? "selected" : ""}>Importação de fatura</option>
       </select></td>
       <td>${selOrg(c)}</td>
+      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="${c.fonte === "importacao" ? "digite" : "do Organizze"}" style="width:110px" title="${c.limite_manual ? "Digitado por você" : "Vem do Organizze (deixe vazio para manter)"}"></td>
       <td><label><input name="ativo" type="checkbox" ${c.ativo !== 0 ? "checked" : ""}> ativo</label></td>
       <td><button data-salvar>Salvar</button></td>
       <td>${c.id ? `<button data-importar="${c.id}" data-nome="${esc(c.nome)}">Importar fatura (CSV ou XLSX)</button>` : ""}</td>
@@ -76,7 +77,7 @@ PAGINAS.cartoes = async (el) => {
   el.innerHTML = `<h1>Cartões</h1>
     <p class="sub">Os cartões entram no orçamento e na sobra do mês. Dia de fechamento e vencimento definem o mês da fatura.</p>
     <div class="tabela"><table>
-      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th>Cartão no Organizze</th><th></th><th></th><th></th></tr></thead>
+      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th>Cartão no Organizze</th><th>Limite (R$)</th><th></th><th></th><th></th></tr></thead>
       <tbody>${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}</tbody>
     </table></div>
     <p class="muted">A última linha em branco serve para cadastrar um cartão novo. "Cartão no Organizze" diz de qual cartão vêm as faturas:
@@ -90,7 +91,7 @@ PAGINAS.cartoes = async (el) => {
       await api("/api/cartoes/salvar", { json: {
         id: tr.dataset.id || null, nome: v("nome").value, dia_fechamento: v("dia_fechamento").value,
         dia_vencimento: v("dia_vencimento").value, fonte: v("fonte").value, ativo: v("ativo").checked,
-        organizze_id: v("organizze_id").value || null } });
+        organizze_id: v("organizze_id").value || null, limite: v("limite").value } });
       avisar("Cartão salvo.");
       abrir();
     } catch (e) { avisar(e.message, true); }

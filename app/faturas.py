@@ -93,8 +93,9 @@ def sincronizar(con: sqlite3.Connection, api, hoje: date | None = None) -> dict:
     with Transacao(con):
         for c, r, faturas in resultados:
             con.execute("UPDATE cartoes SET organizze_id = ?, dia_fechamento = COALESCE(dia_fechamento, ?), "
-                        "dia_vencimento = COALESCE(dia_vencimento, ?) WHERE id = ?",
-                        (r["id"], r.get("closing_day"), r.get("due_day"), c["id"]))
+                        "dia_vencimento = COALESCE(dia_vencimento, ?), "
+                        "limite_cents = CASE WHEN limite_manual = 1 THEN limite_cents ELSE ? END WHERE id = ?",
+                        (r["id"], r.get("closing_day"), r.get("due_day"), r.get("limit_cents") or None, c["id"]))
             rel["cartoes"].append(f"{c['nome']} = {r['name']} ({len(faturas)} faturas)")
             for f, transacoes in faturas:
                 venc = f["date"]

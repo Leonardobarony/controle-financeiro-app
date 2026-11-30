@@ -182,6 +182,11 @@ MIGRACOES: list[str] = [
         PRIMARY KEY (item_id, ano, mes, semana)
     );
     """,
+    # 7: limite do cartão (vem do Organizze; se digitado à mão, fica o manual)
+    """
+    ALTER TABLE cartoes ADD COLUMN limite_cents INTEGER;
+    ALTER TABLE cartoes ADD COLUMN limite_manual INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

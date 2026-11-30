@@ -168,3 +168,35 @@ ol.passos li { margin: 8px 0; line-height: 1.5; }
 
 label.aparece { display: inline-flex; gap: 6px; align-items: center; margin: 8px 12px 0 0; font-weight: 500; }
 table.estilo td.cel input { width: 100px; }
+
+/* ---------- Análises */
+.abas { display: flex; gap: 2px; border-bottom: 1px solid #c9d3cb; margin: 4px 0 0; }
+.abas button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 9px 16px; font-weight: 600; color: var(--suave); }
+.abas button[aria-selected="true"] { color: var(--texto); border-bottom-color: var(--destaque); }
+.filtros-an { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; padding: 10px 0; margin-bottom: 14px; border-bottom: 1px solid var(--linha);
+  position: sticky; top: -24px; background: var(--fundo); z-index: 4; }
+.filtros-an label { color: var(--suave); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; padding: 3px 11px; border-radius: 999px; display: flex; gap: 6px; align-items: center; }
+.chip i, .legenda i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.chip[aria-pressed="false"] { color: var(--suave); text-decoration: line-through; background: transparent; }
+.chip[aria-pressed="false"] i { opacity: .25; }
+.seg { display: inline-flex; border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.seg button[aria-pressed="true"] { background: var(--destaque); color: #fff; }
+.legenda { display: flex; gap: 6px 16px; flex-wrap: wrap; color: var(--suave); font-size: 12px; margin: 4px 0 8px; }
+.legenda span { display: inline-flex; gap: 6px; align-items: center; }
+svg.graf { width: 100%; height: auto; display: block; overflow: visible; }
+svg.graf .gr { stroke: #e3e7e2; } svg.graf .base { stroke: #b9c4bc; stroke-width: 1.5; }
+svg.graf .tk { fill: var(--suave); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg.graf .hit { fill: transparent; cursor: pointer; } svg.graf .hit:hover { fill: rgba(31, 122, 90, .07); }
+svg.graf .linha { fill: none; stroke: #1f2a24; stroke-width: 2; }
+svg.graf .ponto { fill: #fff; stroke: #1f2a24; stroke-width: 2; } svg.graf .ponto.neg { fill: var(--erro); stroke: var(--erro); }
+.s1 { fill: #2f6fb0; background: #2f6fb0; } .s2 { fill: #1f8a8a; background: #1f8a8a; } .s3 { fill: #d08a1c; background: #d08a1c; }
+.s4 { fill: #7a5bc2; background: #7a5bc2; } .s5 { fill: #b0568f; background: #b0568f; } .s6 { fill: #7f9a3a; background: #7f9a3a; }
+.t1 { fill: #263445; background: #263445; } .t2 { fill: #6f8197; background: #6f8197; } .t3 { fill: #bcc7d2; background: #bcc7d2; }
+.rec { fill: #2f6fb0; background: #2f6fb0; } .g-ess { fill: #6f8197; background: #6f8197; } .g-est { fill: #d08a1c; background: #d08a1c; }
+.g-fat { fill: #b0568f; background: #b0568f; } .g-inv { fill: #1f8a8a; background: #1f8a8a; }
+.rolagem { max-height: 440px; overflow: auto; }
+.mini-info { font-size: 11px; color: var(--suave); white-space: nowrap; }
+.painel h2 { margin-top: 0; }
