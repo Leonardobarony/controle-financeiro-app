@@ -134,3 +134,11 @@ def test_vinculo_com_cartao_do_organizze(con, cartoes):
     assert con.execute("SELECT COUNT(*) FROM faturas WHERE cartao_id = ?", (cartoes["alfa"],)).fetchone()[0] == 0
     faturas.sincronizar(con, api_falsa, hoje=date(2030, 3, 2))
     assert con.execute("SELECT organizze_id FROM cartoes WHERE id = ?", (cartoes["alfa"],)).fetchone()[0] == 202
+
+
+def test_salvar_cartao_sem_escolher_mantem_ligacao(con, cartoes):
+    from app import api
+    faturas.sincronizar(con, APIFalsa(), hoje=date(2030, 3, 2))
+    api.salvar_cartao(con, {}, {"id": cartoes["alfa"], "nome": "Novo nome", "fonte": "organizze", "organizze_id": ""})
+    assert con.execute("SELECT organizze_id FROM cartoes WHERE id = ?", (cartoes["alfa"],)).fetchone()[0] == 101
+    assert con.execute("SELECT COUNT(*) FROM faturas WHERE cartao_id = ?", (cartoes["alfa"],)).fetchone()[0] == 2

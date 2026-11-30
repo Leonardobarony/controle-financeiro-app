@@ -79,6 +79,8 @@ def salvar_cartao(con, params, c):
         with Transacao(con):
             if c.get("id"):
                 antes = con.execute("SELECT organizze_id FROM cartoes WHERE id = ?", (int(c["id"]),)).fetchone()
+                if org is None and antes is not None:
+                    org = antes["organizze_id"]  # "automático"/lista vazia: mantém a ligação que já existe
                 con.execute("UPDATE cartoes SET nome=?, dia_fechamento=?, dia_vencimento=?, fonte=?, ativo=?, "
                             "organizze_id=? WHERE id=?", (*valores, org, int(c["id"])))
                 if antes is not None and antes["organizze_id"] != org:
