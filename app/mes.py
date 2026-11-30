@@ -76,9 +76,18 @@ def fatura_realizada(con, cartao_id: int, ano: int, mes: int) -> tuple[int | Non
     tem = con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'faturas'").fetchone()
     if not tem:
         return None, False
-    r = con.execute("SELECT total_cents, fechada FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?",
+    r = con.execute("SELECT total_cents, fechamento FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?",
                     (cartao_id, ano, mes)).fetchone()
-    return (None, False) if r is None else (r["total_cents"], not r["fechada"])
+    if r is None:
+        return None, False
+    return r["total_cents"], not fatura_fechada(r["fechamento"])
+
+
+def fatura_fechada(fechamento: str | None, hoje: date | None = None) -> bool:
+    """A fatura fecha no dia do fechamento (compras desse dia ainda entram); depois dele está fechada."""
+    if not fechamento:
+        return False
+    return (hoje or date.today()).isoformat() > fechamento
 
 
 def orcado_cartao(con, cartao_id: int, ano: int, mes: int) -> int:

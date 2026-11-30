@@ -20,11 +20,17 @@
     <a href="#importar" data-pag="importar">Importar planilha <span id="pendentes" class="selo" hidden></span></a>
     <a href="#config" data-pag="config">Configurações</a>
   </nav>
+  <div class="sync">
+    <button id="btSync" title="Busca faturas e compras dos cartões no Organizze (só leitura)">Atualizar do Organizze</button>
+    <div id="syncInfo" class="muted"></div>
+  </div>
 </aside>
 <main id="conteudo"></main>
 <div id="aviso" class="aviso" hidden></div>
+<dialog id="dlgGlobal"></dialog>
 <script src="/app.js"></script>
 <script src="/orcamento.js"></script>
 <script src="/semanal.js"></script>
+<script src="/organizze.js"></script>
 </body>
 </html>

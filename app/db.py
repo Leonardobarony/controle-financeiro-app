@@ -127,6 +127,39 @@ MIGRACOES: list[str] = [
         PRIMARY KEY (cartao_id, ano, mes)
     );
     """,
+    # 4: faturas e compras dos cartões (Organizze ou importação de arquivo)
+    """
+    -- Uma fatura por cartão e mês de VENCIMENTO. total_cents positivo = valor a pagar.
+    CREATE TABLE faturas (
+        id INTEGER PRIMARY KEY,
+        cartao_id INTEGER NOT NULL REFERENCES cartoes(id) ON DELETE CASCADE,
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        vencimento TEXT,
+        inicio TEXT,
+        fechamento TEXT,
+        total_cents INTEGER NOT NULL DEFAULT 0,
+        fonte TEXT NOT NULL CHECK (fonte IN ('organizze', 'importacao')),
+        organizze_id INTEGER,
+        atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        UNIQUE (cartao_id, ano, mes)
+    );
+
+    -- Compras de cada fatura. valor_cents positivo = gasto, negativo = estorno ou crédito.
+    CREATE TABLE compras (
+        id INTEGER PRIMARY KEY,
+        fatura_id INTEGER NOT NULL REFERENCES faturas(id) ON DELETE CASCADE,
+        cartao_id INTEGER NOT NULL REFERENCES cartoes(id) ON DELETE CASCADE,
+        data TEXT NOT NULL,
+        descricao TEXT NOT NULL,
+        valor_cents INTEGER NOT NULL,
+        parcela TEXT,
+        categoria TEXT,
+        origem_id TEXT NOT NULL,
+        UNIQUE (cartao_id, origem_id)
+    );
+    CREATE INDEX compras_fatura ON compras(fatura_id);
+    """,
 ]
 
 
@@ -155,13 +188,8 @@ def migrar(con: sqlite3.Connection) -> None:
 
 def _comandos(sql: str) -> list[str]:
     """Separa o script em comandos (os scripts de migração não têm ';' dentro de textos)."""
-    partes = []
-    for bruto in sql.split(";"):
-        linhas = [l for l in bruto.splitlines() if not l.strip().startswith("--")]
-        cmd = "\n".join(linhas).strip()
-        if cmd:
-            partes.append(cmd)
-    return partes
+    sem_comentarios = "\n".join(l for l in sql.splitlines() if not l.strip().startswith("--"))
+    return [c.strip() for c in sem_comentarios.split(";") if c.strip()]
 
 
 class Transacao:

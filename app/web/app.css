@@ -132,3 +132,15 @@ select.st-nao_se_aplica { background: #f1f1f1; color: var(--suave); }
 select.st-a_pagar { background: var(--alerta-claro); color: var(--alerta); border-color: #f0d9a8; }
 .excecoes { border-top: 1px dashed var(--linha); margin-top: 10px; padding-top: 6px; }
 .excecoes p { margin: 4px 0; }
+
+/* ---------- Organizze */
+.sync { position: absolute; left: 12px; right: 12px; bottom: 18px; }
+.sync button { width: 100%; background: #2b4537; color: #fff; border-color: #3a5a48; }
+.sync button:hover { background: #335343; }
+.sync .muted { color: #8fa89a; font-size: 12px; margin-top: 6px; padding: 0 2px; }
+.lateral { position: sticky; }
+.compras-cat { margin-bottom: 10px; }
+.compras-cat summary { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px solid var(--linha); }
+.compras-cat table td { padding: 4px 8px; font-size: 13px; }
+.dlg-corpo { padding: 18px 22px; max-height: 80vh; overflow: auto; }
+.compras-cat td:nth-child(2) { width: 100%; text-align: left; }

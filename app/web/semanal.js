@@ -126,7 +126,7 @@ function desenharMes(el, d) {
     const a = e.target.closest("[data-compras]");
     if (!a) return;
     e.preventDefault();
-    avisar("As compras da fatura aparecem aqui a partir da etapa 4 (Organizze) e 5 (importação).");
+    abrirCompras(+a.dataset.compras, d.ano, d.mes, a.textContent);
   };
   el.onchange = async (e) => {
     const tr = e.target.closest("tr[data-linha],tr[data-cartao]");
