@@ -9,6 +9,9 @@ Set-Location $raiz
 & (Join-Path $PSScriptRoot "construir.ps1")
 
 $programa = Join-Path $raiz "dist\ControleFinanceiro"
+# Guia de uso junto com o instalador (e em docs\ para consulta)
+Copy-Item -Force (Join-Path $raiz "app\web\guia.html") (Join-Path $raiz "dist\Como usar - Controle Financeiro.html")
+Copy-Item -Force (Join-Path $raiz "app\web\guia.html") (Join-Path $raiz "docs\guia.html")
 # Conferência: nada de dados pessoais no pacote
 $proibidos = Get-ChildItem -Recurse $programa -Include *.db, *.db-wal, *.db-shm, *.xlsx, *.xls, *.csv, *.log, .env -File
 if ($proibidos) { throw "Arquivos de dados encontrados no pacote: $($proibidos.FullName -join ', ')" }

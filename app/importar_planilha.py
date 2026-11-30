@@ -24,6 +24,7 @@ import openpyxl
 
 from app.db import GRUPOS, NOMES_GRUPOS, Transacao, conectar
 from app.dinheiro import formatar, para_centavos
+from app.modelo_planilha import aplicar_extras, chave_extra, importar_cartoes
 from app.texto import normalizar, palavras
 
 ROTULO_GRUPO = {normalizar(v): k for k, v in NOMES_GRUPOS.items()}
@@ -73,6 +74,7 @@ class ItemLido:
     nome: str
     linha: int
     valores: dict[int, int] = field(default_factory=dict)  # mês -> centavos
+    extras: dict[str, object] = field(default_factory=dict)  # colunas do modelo padrão (vencimento, forma...)
 
 
 @dataclass
@@ -121,12 +123,13 @@ def ler_orcamento(wb_f, wb_v, rel: dict) -> tuple[int, list[ItemLido]]:
     wsv = wb_v[ws.title]
 
     # Linha de cabeçalho: a primeira com pelo menos 6 datas.
-    cab_linha, col_mes, ano = None, {}, None
+    cab_linha, col_mes, ano, col_extra = None, {}, None, {}
     for row in ws.iter_rows(min_row=1, max_row=30):
         datas = {c.column: c.value for c in row if isinstance(c.value, (datetime, date))}
         if len(datas) >= 6:
             cab_linha = row[0].row
             col_mes = {col: d.month for col, d in datas.items()}
+            col_extra = {c.column: k for c in row if isinstance(c.value, str) and (k := chave_extra(c.value))}
             anos = [d.year for d in datas.values()]
             ano = max(set(anos), key=anos.count)
             break
@@ -156,6 +159,10 @@ def ler_orcamento(wb_f, wb_v, rel: dict) -> tuple[int, list[ItemLido]]:
             if c.value is None:
                 continue
             ref = f"{ws.title}!{c.coordinate}"
+            if c.column in col_extra:
+                cache = wsv[c.coordinate].value
+                item.extras[col_extra[c.column]] = cache if isinstance(c.value, str) and c.value.startswith("=") else c.value
+                continue
             if c.column not in col_mes:
                 rel["avisos"].append(f"{ref}: valor {c.value!r} fora das colunas de meses ({rotulo}); ignorado.")
                 continue
@@ -253,6 +260,8 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
         raise ErroImportacao(f"Não consegui abrir a planilha: {e}") from e
     ano, itens = ler_orcamento(wb_f, wb_v, rel)
     mes_ref, linhas = ler_semanal(wb_f, wb_v, rel)
+    if any(it.extras for it in itens):  # modelo padrão: vencimentos vêm das colunas extras
+        rel["avisos"] = [a for a in rel["avisos"] if "Controle Semanal" not in a]
     rel["ano"] = ano
     rel["mes_semanal"] = mes_ref
 
@@ -262,6 +271,8 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
             if nome and not con.execute("SELECT 1 FROM cartoes WHERE nome = ?", (nome,)).fetchone():
                 con.execute("INSERT INTO cartoes (nome, ordem) VALUES (?, ?)", (nome, i))
                 rel["cartoes_criados"].append(nome)
+
+        importar_cartoes(con, wb_v, rel)  # aba "Cartões" do modelo padrão (se existir)
 
         # Itens e valores mensais
         ordem_grupo: dict[str, int] = {}
@@ -283,6 +294,8 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
                     "INSERT INTO orcamento (item_id, ano, mes, valor_cents) VALUES (?, ?, ?, ?) "
                     "ON CONFLICT (item_id, ano, mes) DO UPDATE SET valor_cents = excluded.valor_cents",
                     (item_id, ano, mes, it.valores.get(mes, 0)))
+            if it.extras:
+                aplicar_extras(con, item_id, it.grupo, it.extras, rel, it.nome)
 
         # Vencimentos e parcelas (aba Controle Semanal)
         todos = con.execute("SELECT * FROM itens").fetchall()

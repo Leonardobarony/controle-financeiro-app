@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como usar o Controle Financeiro</title>
+<style>
+  :root { --verde: #1f7a5a; --verde-claro: #e3f2ec; --texto: #1f2a24; --suave: #66736b; --linha: #e3e7e2; --fundo: #f6f7f5; --alerta: #b7791f; --alerta-claro: #fdf3e1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; color: var(--texto); background: var(--fundo); }
+  .topo { background: #17241d; color: #fff; padding: 28px 32px; }
+  .topo h1 { margin: 0 0 6px; font-size: 26px; }
+  .topo p { margin: 0; color: #a9c7b8; }
+  .corpo { display: grid; grid-template-columns: 230px 1fr; gap: 28px; max-width: 1180px; margin: 0 auto; padding: 24px 24px 60px; }
+  nav { position: sticky; top: 16px; align-self: start; font-size: 14px; }
+  nav a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--texto); text-decoration: none; }
+  nav a:hover { background: var(--verde-claro); }
+  section { background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  h3 { font-size: 15px; margin: 16px 0 6px; }
+  .pra { color: var(--suave); margin: 0 0 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--linha); padding: 6px 10px; text-align: left; }
+  th { background: #fafbf9; color: var(--suave); font-size: 12px; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code { background: #eef1ee; padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  .dica { background: var(--verde-claro); border-left: 4px solid var(--verde); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  .atencao { background: var(--alerta-claro); border-left: 4px solid var(--alerta); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  ol li, ul li { margin: 4px 0; }
+  .passos { counter-reset: p; list-style: none; padding: 0; }
+  .passos li { counter-increment: p; padding-left: 40px; position: relative; margin: 10px 0; }
+  .passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--verde); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  .tag { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 10px; background: #eef1ee; color: var(--suave); }
+  @media (max-width: 800px) { .corpo { grid-template-columns: 1fr; } nav { position: static; } }
+</style>
+</head>
+<body>
+<header class="topo">
+  <h1>Como usar o Controle Financeiro</h1>
+  <p>Guia de cada tela, com exemplos de preenchimento. Os valores e nomes dos exemplos são fictícios.</p>
+</header>
+<div class="corpo">
+<nav>
+  <a href="#comecar">Primeiros passos</a>
+  <a href="#inicio">Início</a>
+  <a href="#orcamento">Orçamento anual</a>
+  <a href="#item">Editar item</a>
+  <a href="#semanal">Controle Semanal</a>
+  <a href="#estilo">Estilo de vida</a>
+  <a href="#analises">Análises</a>
+  <a href="#cartoes">Cartões</a>
+  <a href="#importar">Importar planilha</a>
+  <a href="#exportar">Exportar planilha</a>
+  <a href="#config">Configurações</a>
+  <a href="#regras">Regras importantes</a>
+  <a href="#dados">Dados, backup e instalação</a>
+</nav>
+<main>
+
+<section id="comecar">
+  <h2>Primeiros passos</h2>
+  <p class="pra">Tudo fica guardado só no seu computador.</p>
+  <ol class="passos">
+    <li><b>Cadastre os cartões</b> em <i>Cartões</i>: nome, dia de fechamento e dia de vencimento.</li>
+    <li><b>Monte o orçamento</b>: baixe o modelo em <i>Exportar planilha</i>, preencha no Excel e importe em <i>Importar planilha</i>. Ou crie os itens direto na tela <i>Orçamento anual</i> com o botão <code>+ item</code>.</li>
+    <li><b>Diga como cada item é pago</b> (Boleto, Pix, Débito ou um cartão). Item pago no cartão entra só na fatura.</li>
+    <li><b>Faturas dos cartões</b>: com Organizze, informe e-mail e token em <i>Configurações</i> e clique em <i>Atualizar do Organizze</i>. Sem Organizze, importe o arquivo da fatura (CSV ou XLSX) em cada cartão.</li>
+    <li><b>No dia a dia</b>: marque o que pagou e recebeu no <i>Controle Semanal</i>, lance os gastos variáveis em <i>Estilo de vida</i> e acompanhe em <i>Início</i> e <i>Análises</i>.</li>
+  </ol>
+  <div class="dica"><b>Filtro de mês único:</b> o mês e o ano escolhidos em qualquer tela valem para todas. O filtro ativo aparece embaixo do menu, com o botão <i>limpar</i>.</div>
+</section>
+
+<section id="inicio">
+  <h2>Início</h2>
+  <p class="pra">O resumo do mês escolhido.</p>
+  <ul>
+    <li><b>Sobra prevista</b>: receitas do mês menos contas e cartões (pelo orçamento).</li>
+    <li><b>Sobra realizada</b>: o que já foi recebido menos o que já foi pago.</li>
+    <li><b>Atrasadas</b> e <b>próximos 7 dias</b>: contas e faturas a pagar, a partir de hoje.</li>
+    <li><b>Faturas dos cartões</b> (orçado × realizado), itens de <b>Estilo de vida acima de 80%</b> e o <b>total investido no ano</b>.</li>
+  </ul>
+</section>
+
+<section id="orcamento">
+  <h2>Orçamento anual</h2>
+  <p class="pra">A grade igual à planilha: uma linha por item, colunas de janeiro a dezembro.</p>
+  <ul>
+    <li>Clique numa célula, digite o valor e tecle <b>Enter</b> (desce para a linha de baixo). Pode digitar <code>1.234,56</code> ou <code>1234.56</code>.</li>
+    <li>No topo: Receita, Gastos Total, <b>Sobra Mensal</b> (vermelha quando negativa) e o % de cada grupo sobre a receita.</li>
+    <li><code>+ item</code> em cada grupo cria um item novo; clicar no nome abre o <a href="#item">Editar item</a>.</li>
+    <li>Use ◀ ▶ para trocar de ano e <b>Criar 2028 a partir de 2027</b> para copiar o ano.</li>
+  </ul>
+  <h3>Exemplo</h3>
+  <table><tr><th>Item</th><th>Grupo</th><th>Jan</th><th>Fev</th><th>Mar</th></tr>
+    <tr><td>Salário</td><td>Receitas</td><td class="n">8.000,00</td><td class="n">8.000,00</td><td class="n">8.000,00</td></tr>
+    <tr><td>Aluguel</td><td>Essencial</td><td class="n">1.800,00</td><td class="n">1.800,00</td><td class="n">1.800,00</td></tr>
+    <tr><td>Mercado</td><td>Estilo de vida</td><td class="n">900,00</td><td class="n">900,00</td><td class="n">900,00</td></tr>
+    <tr><td>Reserva</td><td>Investimentos</td><td class="n">500,00</td><td class="n">500,00</td><td class="n">500,00</td></tr></table>
+</section>
+
+<section id="item">
+  <h2>Editar item</h2>
+  <p class="pra">Tudo sobre um item do orçamento.</p>
+  <table>
+    <tr><th>Campo</th><th>O que é</th><th>Exemplo</th></tr>
+    <tr><td>Nome e Grupo</td><td>Grupos: Receitas, Essencial, Estilo de vida, Investimentos. Mudar o grupo leva o histórico junto.</td><td>Aluguel · Essencial</td></tr>
+    <tr><td>Dia (um só)</td><td>Dia em que vence (ou, para receitas, em que cai).</td><td>10</td></tr>
+    <tr><td>Datas no mês</td><td>Divide o valor do mês em várias datas: valor fixo, percentual ou o restante.</td><td>Pensão: R$ 650 no dia 5 + restante no dia 20 · Salário: 50% dia 5 + restante dia 20</td></tr>
+    <tr><td>Exceção num mês</td><td>Naquele mês o valor cai inteiro num dia só.</td><td>Janeiro/2027: tudo no dia 5</td></tr>
+    <tr><td>Forma de pagamento</td><td>Boleto, Pix, Débito ou um cartão. No cartão, o item entra no ORÇADO da fatura.</td><td>Mercado → Cartão X</td></tr>
+    <tr><td>Forma de recebimento</td><td>Só para receitas.</td><td>Transferência</td></tr>
+    <tr><td>Aparece no Controle Semanal</td><td>Sim ou não. Item no cartão nunca aparece como conta.</td><td>Investimento debitado no cartão: Não</td></tr>
+    <tr><td>Período</td><td>Início e fim (◀ mês ano ▶), ou nº de meses. Vazio = sem limite.</td><td>Curso: mar/2027 a ago/2027</td></tr>
+    <tr><td>Valores do ano</td><td>Copiar o valor de um mês para os seguintes, ou reajustar a partir de um mês (em % ou valor novo).</td><td>Reajustar 5% a partir de julho</td></tr>
+    <tr><td>Situação</td><td>Desativar a partir de um mês: o histórico é mantido.</td><td>Desativar a partir de out/2027</td></tr>
+  </table>
+</section>
+
+<section id="semanal">
+  <h2>Controle Semanal</h2>
+  <p class="pra">O mês montado a partir do orçamento, para marcar o que pagou e recebeu.</p>
+  <ul>
+    <li><b>Receitas</b>: data, valor e status (A receber / Recebido / Não se aplica).</li>
+    <li><b>Contas</b>: os itens pagos fora do cartão, uma linha por data. Ao marcar <b>Pago</b>, entra a data de hoje e o valor previsto (pode mudar). Conta vencida aparece como <span class="tag">atrasada</span>.</li>
+    <li><b>Cartões</b>: uma linha por cartão com ORÇADO (soma dos itens pagos nele), REALIZADO (fatura que vence no mês), diferença e status. A fatura aparece como <span class="tag">prévia</span> até fechar. Clique no nome para ver as compras por categoria, ou em <i>importar</i> para trazer o arquivo da fatura.</li>
+    <li><b>Quinzenas</b>: vencimentos até o dia 15 e depois do dia 15, com saldo previsto e realizado.</li>
+  </ul>
+  <div class="dica">Mudou o orçamento? As contas ainda não pagas se atualizam sozinhas. As já pagas não mudam.</div>
+</section>
+
+<section id="estilo">
+  <h2>Estilo de vida</h2>
+  <p class="pra">Os gastos variáveis, lançados à mão, semana a semana.</p>
+  <ul>
+    <li>Semana 1 = dias 1 a 7, semana 2 = 8 a 14, semana 3 = 15 a 21, semana 4 = 22 a 28, semana 5 = 29 em diante.</li>
+    <li>Digite o quanto gastou na semana e tecle Enter. A tela soma, mostra o saldo do limite, o % usado e alerta em <b>80%</b> e <b>100%</b>.</li>
+  </ul>
+  <table><tr><th>Item</th><th class="n">Limite</th><th class="n">Sem. 1</th><th class="n">Sem. 2</th><th class="n">Gasto</th><th class="n">%</th></tr>
+    <tr><td>Mercado</td><td class="n">900,00</td><td class="n">320,00</td><td class="n">450,00</td><td class="n">770,00</td><td class="n">85,6% <span class="tag">80%</span></td></tr></table>
+</section>
+
+<section id="analises">
+  <h2>Análises</h2>
+  <p class="pra">Os relatórios do período, em duas abas. Escolha <b>Previsto</b> (orçamento) ou <b>Realizado</b>.</p>
+  <h3>Análise geral</h3>
+  <ul>
+    <li>Receita, despesa, sobra e taxa de poupança; gráfico de receita × despesa com a linha do resultado do mês.</li>
+    <li><b>Maiores categorias de consumo</b> e <b>Orçamento × planejado</b>: gastos reais do Organizze (conta corrente + compras de cartão, sem investimentos) contra o orçamento por categoria. Passe o mouse para ver os lançamentos e clique para listar.</li>
+    <li>Tabela mensal e alertas.</li>
+  </ul>
+  <h3>Cartões</h3>
+  <ul><li>Faturas por cartão, composição (recorrente, parcelada, avulsa), cartão × mês com % do limite, gastos por categoria, lista de compras com busca e alertas (≥ 90% do limite, acima do limite, compras diferentes da fatura).</li></ul>
+  <p>A régua de meses no topo filtra a tela; <b>Exportar para Excel</b> salva tudo em Downloads.</p>
+</section>
+
+<section id="cartoes">
+  <h2>Cartões</h2>
+  <table><tr><th>Campo</th><th>Exemplo</th></tr>
+    <tr><td>Nome</td><td>Cartão X</td></tr>
+    <tr><td>Fechamento / Vencimento</td><td>3 / 10 (compras até o dia 3 entram na fatura que vence no dia 10)</td></tr>
+    <tr><td>Fonte dos dados</td><td>Organizze ou Importação de fatura</td></tr>
+    <tr><td>Cartão no Organizze</td><td>Escolha de qual cartão do Organizze vêm as faturas (renomear não muda isso)</td></tr>
+    <tr><td>Limite</td><td>Vem do Organizze; se você digitar, vale o seu</td></tr></table>
+  <h3>Importar fatura (CSV ou XLSX)</h3>
+  <ol><li>Clique em <i>Importar fatura</i> no cartão e escolha o arquivo do banco.</li>
+    <li>Confira as colunas (data, descrição, valor, parcela, categoria), se as compras vêm positivas ou negativas e o mês da fatura.</li>
+    <li>Veja a prévia, desmarque o que não for compra (ex.: pagamento) e confirme. Importar de novo não duplica.</li></ol>
+</section>
+
+<section id="importar">
+  <h2>Importar planilha</h2>
+  <p>Aceita a planilha original (abas Orçamento_AAAA e Controle Semanal) e o modelo de <a href="#exportar">Exportar planilha</a>. Fórmulas como <code>=1200+300</code> entram com o valor calculado. Itens com o mesmo nome no mesmo grupo são atualizados, nunca duplicados.</p>
+  <p>Depois de importar, confira a tabela de revisão e salve a forma de pagamento dos itens que estiverem como <span class="tag">sugestão</span>.</p>
+</section>
+
+<section id="exportar">
+  <h2>Exportar planilha</h2>
+  <p><b>Baixar modelo vazio</b> para começar do zero ou <b>Exportar meu orçamento</b> para editar no Excel. A planilha tem as abas <b>Leia-me</b>, <b>Cartões</b> e <b>Orçamento_AAAA</b>.</p>
+  <h3>Exemplo de linhas na aba Orçamento</h3>
+  <table><tr><th>Item</th><th>Jan…Dez</th><th>Dia</th><th>Parcelas no mês</th><th>Forma</th><th>Cartão</th><th>Recebimento</th><th>No semanal</th><th>Início</th><th>Fim</th></tr>
+    <tr><td>Salário</td><td>8000</td><td></td><td><code>5: 50%; 20: restante</code></td><td></td><td></td><td>Transferência</td><td>Sim</td><td></td><td></td></tr>
+    <tr><td>Aluguel</td><td>1800</td><td>10</td><td></td><td>Boleto</td><td></td><td></td><td>Sim</td><td></td><td></td></tr>
+    <tr><td>Pensão</td><td>1350</td><td></td><td><code>5: 650; 20: restante</code></td><td>Pix</td><td></td><td></td><td>Sim</td><td></td><td></td></tr>
+    <tr><td>Mercado</td><td>900</td><td></td><td></td><td>Cartão</td><td>Cartão X</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Curso</td><td>300</td><td>15</td><td></td><td>Débito</td><td></td><td></td><td>Sim</td><td>03/2027</td><td>08/2027</td></tr></table>
+  <div class="atencao">Não apague as linhas das seções (RECEITAS, ESSENCIAL, ESTILO DE VIDA, INVESTIMENTOS) nem a linha dos meses. Pode inserir linhas novas dentro de cada seção.</div>
+</section>
+
+<section id="config">
+  <h2>Configurações</h2>
+  <ul>
+    <li><b>Organizze</b>: e-mail e token (gerado em app.organizze.com.br, Configurações &gt; API keys). Ficam no Gerenciador de Credenciais do Windows. Clique em <b>Testar conexão</b>.</li>
+    <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta e orçamentos. Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
+    <li><b>Dados e backup</b>: exportar tudo para Excel e abrir a pasta de backups.</li>
+  </ul>
+</section>
+
+<section id="regras">
+  <h2>Regras importantes</h2>
+  <ul>
+    <li><b>Sem contar duas vezes</b>: item pago no cartão entra no ORÇADO do cartão e nunca vira conta separada. As compras do cartão não somam de novo com a fatura.</li>
+    <li>As compras entram no <b>mês da fatura</b> (vencimento), não no mês da compra.</li>
+    <li><b>Sobra</b> = receitas − (contas + faturas dos cartões). Investimentos contam como despesa do mês e como poupança na taxa de poupança.</li>
+    <li>Desativar um item não apaga o histórico.</li>
+  </ul>
+</section>
+
+<section id="dados">
+  <h2>Dados, backup e instalação</h2>
+  <ul>
+    <li>O banco fica em <code>%LOCALAPPDATA%\ControleFinanceiro</code>. Backup automático todo dia (mantém os 30 últimos) na pasta <code>backups</code>.</li>
+    <li>Para instalar em outro computador, use o arquivo <b>ControleFinanceiro-Setup.exe</b>. Ele não leva nenhum dado seu. Se o Windows avisar "O Windows protegeu o computador", clique em <i>Mais informações &gt; Executar assim mesmo</i>.</li>
+    <li>A primeira abertura leva uns 15 segundos.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+</body>
+</html>

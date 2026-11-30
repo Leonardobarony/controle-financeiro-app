@@ -161,7 +161,7 @@ PAGINAS.importar = async (el) => {
   }).join("");
 
   el.innerHTML = `<h1>Importar planilha</h1>
-    <p class="sub">Lê as abas Orçamento_AAAA e Controle Semanal. Pode importar de novo: itens já existentes são atualizados, não duplicados, e as formas de pagamento salvas são mantidas.</p>
+    <p class="sub">Lê as abas Orçamento_AAAA e Controle Semanal (planilha original) ou o modelo padrão de <a href="#exportar">Exportar planilha</a> (com cartões e formas de pagamento). Pode importar de novo: itens já existentes são atualizados, não duplicados; as formas de pagamento salvas só mudam se a planilha trouxer outra.</p>
     ${semCartao ? '<div class="painel">Cadastre os cartões antes (menu <a href="#cartoes">Cartões</a>) para poder escolhê-los como forma de pagamento.</div>' : ""}
     <div class="painel acoes" style="margin:0 0 16px">
       <input type="file" id="arq" accept=".xlsx,.xlsm">

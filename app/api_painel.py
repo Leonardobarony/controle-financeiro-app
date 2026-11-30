@@ -123,3 +123,17 @@ def exportar_analises(con, params, c):
     analises.exportar_excel(dados, destino)
     _ULTIMA_EXPORTACAO["pasta"] = str(destino.parent)
     return {"arquivo": str(destino)}
+
+
+# ---------------------------------------------------------------- modelo de planilha (Exportar planilha)
+@rota("POST", "/api/exportar_modelo")
+def exportar_modelo(con, params, c):
+    from datetime import datetime
+    from app import backup, modelo_planilha
+    c = c or {}
+    ano = _int(c.get("ano") or date.today().year, "Ano")
+    vazio = bool(c.get("vazio"))
+    nome = f"Modelo de orçamento {ano}.xlsx" if vazio else f"Orçamento {ano} para editar {datetime.now():%Y-%m-%d %H%M}.xlsx"
+    destino = modelo_planilha.exportar(con, ano, vazio, backup._pasta_saida() / nome)
+    _ULTIMA_EXPORTACAO["pasta"] = str(destino.parent)
+    return {"arquivo": str(destino)}
