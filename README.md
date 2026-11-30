@@ -31,6 +31,20 @@ própria. Não precisa de administrador. Para atualizar, rode os dois comandos d
 novo (os dados não são tocados). Para remover:
 `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\ControleFinanceiro\desinstalar.ps1"`.
 
+
+## Compartilhar com outra pessoa
+
+```powershell
+powershell -ExecutionPolicy Bypass -File instalador\criar_setup.ps1
+```
+
+Gera **um único arquivo**, `dist\ControleFinanceiro-Setup.exe` (feito com o IExpress, que já vem
+no Windows). Ele leva só o programa: nenhum banco, planilha, backup, log ou credencial (o script
+confere e para se achar algum). Quem recebe dá dois cliques, confirma, e o app é instalado sem
+administrador, com atalhos, abrindo vazio na tela de boas-vindas. Como o arquivo não é assinado
+digitalmente, o Windows pode mostrar "O Windows protegeu o computador": clique em
+**Mais informações > Executar assim mesmo**.
+
 ## Uso
 
 1. **Cartões**: cadastre os cartões (nome, fechamento, vencimento, fonte dos dados).

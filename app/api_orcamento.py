@@ -1,6 +1,7 @@
 """Rotas do Orçamento anual e do cadastro de itens."""
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from app import orcamento as orc
@@ -49,7 +50,7 @@ def _chave(v, campo: str) -> str | None:
 @rota("GET", "/api/orcamento")
 def ver_orcamento(con, params, corpo):
     anos = [r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento ORDER BY ano")]
-    ano = _int((params or {}).get("ano") or (anos[-1] if anos else 2027), "Ano")
+    ano = _int((params or {}).get("ano") or (anos[-1] if anos else date.today().year), "Ano")
     itens = orc.itens_do_ano(con, ano)
     cartoes = {c["id"]: c["nome"] for c in con.execute("SELECT id, nome FROM cartoes")}
     for it in itens:

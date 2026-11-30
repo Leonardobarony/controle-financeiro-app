@@ -67,8 +67,15 @@ PAGINAS.estilo = async (el) => {
 PAGINAS.inicio = async (el) => {
   const e = await api("/api/estado");
   if (!e.itens) {
-    el.innerHTML = `<h1>Bem-vindo</h1><p class="sub">Comece cadastrando os cartões e importando a sua planilha.</p>
-      <div class="acoes"><a class="botao" href="#cartoes">Cadastrar cartões</a><a class="botao" href="#importar">Importar planilha</a></div>`;
+    el.innerHTML = `<h1>Bem-vindo ao Controle Financeiro</h1>
+      <p class="sub">Tudo fica guardado só neste computador. Para começar:</p>
+      <div class="painel"><ol class="passos">
+        <li><b>Cadastre seus cartões</b> de crédito (nome, dia de fechamento e de vencimento). <a href="#cartoes">Ir para Cartões</a></li>
+        <li><b>Monte o orçamento:</b> importe a sua planilha "Controle Financeiro" (abas Orçamento_AAAA e Controle Semanal)
+          <a href="#importar">Importar planilha</a>, ou crie os itens do zero com "+ item" em cada grupo. <a href="#orcamento">Abrir Orçamento</a></li>
+        <li><b>Faturas dos cartões:</b> se você usa o Organizze, informe o e-mail e o token em <a href="#config">Configurações</a>;
+          se não usa, importe o arquivo da fatura (CSV ou XLSX) em cada cartão.</li>
+      </ol></div>`;
     return;
   }
   const d = await api("/api/inicio");

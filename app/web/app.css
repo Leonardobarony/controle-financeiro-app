@@ -162,3 +162,6 @@ tr.nova td { background: var(--alerta-claro); }
 .grade-inicio .painel { margin: 0; }
 .grade-inicio h2 { margin: 0 0 8px; }
 .grade-inicio table td, .grade-inicio table th { padding: 5px 6px; }
+
+ol.passos { margin: 0; padding-left: 20px; }
+ol.passos li { margin: 8px 0; line-height: 1.5; }
