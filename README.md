@@ -13,7 +13,7 @@ dados ficam num banco SQLite local. A única conexão externa é a API do Organi
 | 2 | Orçamento anual com itens livres (grade, edição na célula, parcelas por valor/percentual, período, ações) | pronta |
 | 3 | Controle Semanal (contas, receitas, cartões, quinzenas, resumo; exceção de data por mês) | pronta |
 | 4 | Cartões via Organizze (Configurações, token no Gerenciador de Credenciais, faturas e compras) | pronta (falta seu token) |
-| 5 | Importação de fatura CSV/XLSX | a fazer |
+| 5 | Importação de fatura CSV/XLSX (mapeamento salvo por banco, prévia, sem duplicar) | pronta |
 | 6 | Estilo de vida e Início | a fazer |
 | 7 | Instalador Windows (atalho na área de trabalho e no menu Iniciar) | a fazer |
 

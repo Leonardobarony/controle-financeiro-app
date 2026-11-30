@@ -81,15 +81,17 @@ PAGINAS.cartoes = async (el) => {
       </select></td>
       <td><label><input name="ativo" type="checkbox" ${c.ativo !== 0 ? "checked" : ""}> ativo</label></td>
       <td><button data-salvar>Salvar</button></td>
+      <td>${c.id ? `<button data-importar="${c.id}" data-nome="${esc(c.nome)}">Importar fatura (CSV ou XLSX)</button>` : ""}</td>
     </tr>`;
   el.innerHTML = `<h1>Cartões</h1>
     <p class="sub">Os cartões entram no orçamento e na sobra do mês. Dia de fechamento e vencimento definem o mês da fatura.</p>
     <div class="tabela"><table>
-      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th></th><th></th></tr></thead>
+      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th></th><th></th><th></th></tr></thead>
       <tbody>${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}</tbody>
     </table></div>
     <p class="muted">A última linha em branco serve para cadastrar um cartão novo.</p>`;
   el.addEventListener("click", async (ev) => {
+    if (ev.target.matches("[data-importar]")) return abrirImportacao(+ev.target.dataset.importar, ev.target.dataset.nome);
     if (!ev.target.matches("[data-salvar]")) return;
     const tr = ev.target.closest("tr");
     const v = (n) => tr.querySelector(`[name=${n}]`);

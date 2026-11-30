@@ -16,7 +16,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from app import api, api_mes, api_orcamento, api_organizze  # noqa: F401  (registra as rotas)
+from app import api, api_importar_fatura, api_mes, api_orcamento, api_organizze  # noqa: F401  (registra as rotas)
 from app.caminhos import WEB
 from app.db import conectar
 

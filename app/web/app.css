@@ -144,3 +144,8 @@ select.st-a_pagar { background: var(--alerta-claro); color: var(--alerta); borde
 .compras-cat table td { padding: 4px 8px; font-size: 13px; }
 .dlg-corpo { padding: 18px 22px; max-height: 80vh; overflow: auto; }
 .compras-cat td:nth-child(2) { width: 100%; text-align: left; }
+
+dialog .importacao { width: min(1000px, 94vw); }
+dialog:has(.importacao) { width: min(1040px, 96vw); }
+.importacao h3 { margin: 14px 0 6px; font-size: 15px; }
+.importacao td, .importacao th { font-size: 13px; padding: 4px 8px; }

@@ -49,7 +49,8 @@ function linhaCartao(c) {
   const pct = c.diferenca_pct === null ? "" : `<span class="${c.diferenca_pct > 0 ? "neg" : ""}">${c.diferenca_pct.toLocaleString("pt-BR")}%</span>`;
   return `<tr data-cartao="${c.cartao_id}" class="${c.status !== "a_pagar" ? "fechada" : ""}">
     <td>${dataBR(c.vencimento) || '<span class="muted">sem dia</span>'}</td>
-    <td><a href="#" data-compras="${c.cartao_id}">${esc(c.nome)}</a></td>
+    <td><a href="#" data-compras="${c.cartao_id}">${esc(c.nome)}</a>
+      <button class="mini" data-importar="${c.cartao_id}" data-nome="${esc(c.nome)}" title="Importar fatura (CSV ou XLSX)">importar</button></td>
     <td class="num">${fmt(c.orcado)}</td><td class="num">${real}</td><td class="num">${dif}</td><td class="num">${pct}</td>
     <td>${seletorStatus(STATUS_CONTA, c.status)}</td>
     <td><input type="date" name="data_pagamento" value="${c.data_pagamento || ""}" ${c.status === "pago" ? "" : "disabled"}></td>
@@ -123,6 +124,8 @@ function desenharMes(el, d) {
   $("#selAno", el).onchange = (e) => irMes(+e.target.value, d.mes);
 
   el.onclick = (e) => {
+    const imp = e.target.closest("[data-importar]");
+    if (imp) return abrirImportacao(+imp.dataset.importar, imp.dataset.nome, () => abrir());
     const a = e.target.closest("[data-compras]");
     if (!a) return;
     e.preventDefault();
