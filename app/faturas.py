@@ -89,6 +89,8 @@ def sincronizar(con: sqlite3.Connection, api, hoje: date | None = None) -> dict:
 
     with ThreadPoolExecutor(max_workers=3) as ex:
         resultados = list(ex.map(buscar, pares))
+    conta, orcs = buscar_conta_e_orcamentos(api, inicio, fim)
+    rel["lancamentos_conta"] = len(conta)
 
     with Transacao(con):
         for c, r, faturas in resultados:
@@ -125,6 +127,7 @@ def sincronizar(con: sqlite3.Connection, api, hoje: date | None = None) -> dict:
                          _nome_categoria(cats, t.get("category_id")), f"org:{t['id']}"))
                     rel["compras"] += 1
                 rel["faturas"] += 1
+        _gravar_conta_e_orcamentos(con, conta, orcs, cats, inicio, fim)
         con.execute("INSERT INTO config (chave, valor) VALUES ('organizze_ultima', ?) "
                     "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
                     (datetime.now().isoformat(timespec="seconds"),))
@@ -141,6 +144,77 @@ def guardar_cartoes_remotos(con, remotos: list[dict]) -> None:
 def cartoes_remotos(con) -> list[dict]:
     r = con.execute("SELECT valor FROM config WHERE chave = 'organizze_cartoes'").fetchone()
     return json.loads(r[0]) if r else []
+
+
+# ---------------------------------------------------------------- conta corrente e orçamentos
+def _meses(inicio: str, fim: str) -> list[tuple[int, int]]:
+    a, m = int(inicio[:4]), int(inicio[5:7])
+    b, n = int(fim[:4]), int(fim[5:7])
+    saida = []
+    while (a, m) <= (b, n):
+        saida.append((a, m))
+        a, m = (a + 1, 1) if m == 12 else (a, m + 1)
+    return saida
+
+
+def buscar_conta_e_orcamentos(api, inicio: str, fim: str) -> tuple[list[dict], list[dict]]:
+    """Lançamentos da conta corrente mês a mês (/transactions corta em 500 itens) e orçamentos dos anos."""
+    if not hasattr(api, "transacoes"):
+        return [], []
+
+    def mes(am):
+        a, m = am
+        ini = f"{a:04d}-{m:02d}-01"
+        fim_m = f"{a:04d}-{m:02d}-{calendar.monthrange(a, m)[1]:02d}"
+        itens = api.transacoes(ini, fim_m) or []
+        if len(itens) >= 500:
+            raise ValueError(f"{a}-{m:02d} voltou com {len(itens)} lançamentos (limite da API do Organizze).")
+        return itens
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        todos = [t for lote in ex.map(mes, _meses(inicio, fim)) for t in lote]
+    vistos, conta = set(), []
+    for t in todos:
+        if t.get("credit_card_id") or t["id"] in vistos:  # compra de cartão vem pelas faturas
+            continue
+        vistos.add(t["id"])
+        conta.append(t)
+    orcs = []
+    if hasattr(api, "orcamentos"):
+        for ano in range(int(inicio[:4]), int(fim[:4]) + 1):
+            orcs.extend(api.orcamentos(ano) or [])
+    return conta, orcs
+
+
+def _gravar_conta_e_orcamentos(con, conta, orcs, cats, inicio, fim) -> None:
+    def principal(cid):
+        c = cats.get(cid)
+        if not c:
+            return None
+        pai = cats.get(c.get("parent_id"))
+        return pai["name"] if pai else c["name"]
+
+    con.execute("DELETE FROM lancamentos_conta WHERE data BETWEEN ? AND ?", (inicio, fim))
+    for t in conta:
+        n = t.get("total_installments") or 1
+        con.execute(
+            "INSERT OR REPLACE INTO lancamentos_conta (organizze_id, data, descricao, valor_cents, categoria, "
+            "categoria_principal, pago, pagamento_fatura, transferencia, parcela) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (t["id"], t["date"], t.get("description") or "", int(t.get("amount_cents") or 0),
+             _nome_categoria(cats, t.get("category_id")), principal(t.get("category_id")), 1 if t.get("paid") else 0,
+             1 if t.get("paid_credit_card_id") else 0, 1 if t.get("oposite_transaction_id") else 0,
+             f"{t.get('installment') or 1}/{n}" if n > 1 else None))
+    anos = range(int(inicio[:4]), int(fim[:4]) + 1)
+    con.execute(f"DELETE FROM orcamentos_org WHERE ano IN ({','.join('?' * len(anos))})", tuple(anos))
+    soma: dict[tuple, int] = {}
+    for o in orcs:
+        if o.get("activity_type") not in (0, "0", "expenses") or not o.get("amount_in_cents"):
+            continue
+        a, m = int(o["date"][:4]), int(o["date"][5:7])
+        k = (a, m, _nome_categoria(cats, o.get("category_id")))
+        soma[k] = soma.get(k, 0) + abs(int(o["amount_in_cents"]))
+    for (a, m, cat), v in soma.items():
+        con.execute("INSERT INTO orcamentos_org (ano, mes, categoria, valor_cents) VALUES (?, ?, ?, ?)", (a, m, cat, v))
 
 
 def ultima_atualizacao(con) -> str | None:

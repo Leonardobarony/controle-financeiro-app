@@ -204,6 +204,7 @@ PAGINAS.importar = async (el) => {
 
 // ------------------------------------------------------------ navegação
 async function abrir() {
+  if (window.CF_PRONTO) await window.CF_PRONTO;
   const pag = (location.hash || "#inicio").slice(1).split(/[/?]/)[0];
   document.querySelectorAll("#menu a").forEach((a) => a.classList.toggle("ativo", a.dataset.pag === pag));
   const antigo = $("#conteudo");

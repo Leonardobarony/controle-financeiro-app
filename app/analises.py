@@ -183,6 +183,8 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
             if s["orcado"] and s["valor"] > s["orcado"] and s["fontes"] & {"contas", "manual"}:
                 alerta(None, f"{s['nome']}: {_brl(s['valor'])} acima do orçado {_brl(s['orcado'])} no período")
 
+    org = categorias_organizze(con, [_chave(a, mm) for a, mm in periodo])
+
     def janela(rows):
         rec = sum(r["receita"] for r in rows)
         desp = sum(r["despesa"] for r in rows)
@@ -194,7 +196,43 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
             "periodo": {"inicio": _chave(*periodo[0]), "fim": _chave(*periodo[-1]), "meses": [_chave(*p) for p in periodo]},
             "kpis": {"mes": janela(mensal[:1]), "periodo": janela(mensal)},
             "mensal": mensal, "itens": itens_mes, "cartoes": [c["nome"] for c in cartoes],
-            "tabela_cartoes": tabela_cartoes, "compras": compras, "alertas": alertas}
+            "tabela_cartoes": tabela_cartoes, "compras": compras, "alertas": alertas, **org}
+
+
+# ---------------------------------------------------------------- Organizze: categorias e orçamentos
+def categorias_organizze(con, meses: list[str]) -> dict:
+    """Como no dashboard original: consumo = despesas da conta corrente (sem investimentos, sem
+    pagamento de fatura e sem transferência) + compras de cartão, por categoria e mês da fatura.
+    Orçamento x planejado = orçamento da categoria no Organizze x esse consumo."""
+    conjunto = set(meses)
+    lanc = []
+    ini, fim = meses[0] + "-01", meses[-1] + "-31"
+    for r in con.execute("SELECT * FROM lancamentos_conta WHERE data BETWEEN ? AND ?", (ini, fim)):
+        if r["valor_cents"] >= 0 or r["pagamento_fatura"] or r["transferencia"]:
+            continue
+        if (r["categoria_principal"] or "") == "Investimentos" or (r["categoria"] or "") == "Investimentos":
+            continue
+        lanc.append({"mes": r["data"][:7], "data": r["data"], "descricao": r["descricao"],
+                     "categoria": r["categoria"] or "Sem categoria", "valor": -r["valor_cents"],
+                     "parcela": r["parcela"], "origem": "Conta corrente"})
+    for r in con.execute("SELECT c.*, f.ano, f.mes, k.nome cartao FROM compras c JOIN faturas f ON f.id = c.fatura_id "
+                         "JOIN cartoes k ON k.id = c.cartao_id"):
+        k = f"{r['ano']:04d}-{r['mes']:02d}"
+        if k in conjunto:
+            lanc.append({"mes": k, "data": r["data"], "descricao": r["descricao"],
+                         "categoria": r["categoria"] or "Sem categoria", "valor": r["valor_cents"],
+                         "parcela": r["parcela"], "origem": r["cartao"]})
+    planejado: dict[tuple, int] = {}
+    for x in lanc:
+        planejado[(x["mes"], x["categoria"])] = planejado.get((x["mes"], x["categoria"]), 0) + x["valor"]
+    orcamento = []
+    for r in con.execute("SELECT * FROM orcamentos_org ORDER BY ano, mes, categoria"):
+        k = f"{r['ano']:04d}-{r['mes']:02d}"
+        if k in conjunto:
+            orcamento.append({"mes": k, "categoria": r["categoria"], "orcado": r["valor_cents"],
+                              "planejado": planejado.get((k, r["categoria"]), 0)})
+    tem = con.execute("SELECT 1 FROM lancamentos_conta LIMIT 1").fetchone() is not None
+    return {"lancamentos": lanc, "orcamento_org": orcamento, "tem_organizze": tem or bool(orcamento)}
 
 
 # ---------------------------------------------------------------- textos

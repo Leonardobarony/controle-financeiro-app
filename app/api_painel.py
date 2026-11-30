@@ -55,7 +55,10 @@ def salvar_ligacoes(con, params, c):
 
 @rota("GET", "/api/inicio")
 def ver_inicio(con, params, c):
-    return painel.inicio(con)
+    p = params or {}
+    ano = _int(p["ano"], "Ano") if p.get("ano") else None
+    mes = _mes(p["mes"]) if p.get("mes") else None
+    return painel.inicio(con, ano=ano, mes=mes)
 
 
 # ---------------------------------------------------------------- backup e exportação

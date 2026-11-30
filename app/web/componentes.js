@@ -1,4 +1,37 @@
 "use strict";
+// ---------------------------------------------------------------- filtro global de mês/ano
+// O mês/ano escolhido numa tela vale para todas (guardado no navegador do app). "Limpar filtros" limpa para todas.
+// ANO_MIN = primeiro ano do orçamento: nada antes disso aparece nos seletores nem como padrão.
+let ANO_MIN = null;
+const FILTRO = {
+  get() { try { return JSON.parse(localStorage.getItem("cf_filtro") || "null"); } catch { return null; } },
+  set(ano, mes) { localStorage.setItem("cf_filtro", JSON.stringify({ ano: +ano, mes: mes ? +mes : null })); mostrarFiltro(); },
+  limpar() { localStorage.removeItem("cf_filtro"); mostrarFiltro(); },
+};
+window.CF_PRONTO = (async () => {
+  try { const e = await api("/api/estado"); ANO_MIN = e.anos.length ? Math.min(...e.anos) : null; } catch { /* sem servidor */ }
+  mostrarFiltro();
+})();
+
+/** Mês padrão de qualquer tela: o filtro global; senão o mês atual, nunca antes do 1º ano do orçamento. */
+function mesPadrao() {
+  const f = FILTRO.get();
+  const h = new Date();
+  let ano = f?.ano || h.getFullYear(), mes = f?.mes || (f?.ano ? 1 : h.getMonth() + 1);
+  if (ANO_MIN && ano < ANO_MIN) { ano = ANO_MIN; mes = 1; }
+  return { ano, mes };
+}
+
+function mostrarFiltro() {
+  const box = document.querySelector("#filtroGlobal");
+  if (!box) return;
+  const f = FILTRO.get();
+  box.hidden = !f;
+  if (f) box.innerHTML = `Filtro: <b>${f.mes ? `${NOMES_MES[f.mes - 1]}/${f.ano}` : f.ano}</b> <button id="btLimparGlobal" title="Limpar o filtro de todas as telas">limpar</button>`;
+  const b = document.querySelector("#btLimparGlobal");
+  if (b) b.onclick = () => { FILTRO.limpar(); abrir(); };
+}
+
 // Componente único de mês/ano, igual ao do Controle Semanal: ◀ [mês] [ano] ▶
 //
 // navMes(ano, mes, { id, opcional, soAno, nome }) devolve o HTML.
@@ -12,7 +45,7 @@ function navMes(ano, mes, { id = "nav", opcional = false, soAno = false, nome = 
   const vazio = opcional && !ano;
   const a = vazio ? new Date().getFullYear() : +ano;
   const anos = [];
-  for (let x = a - 4; x <= a + 4; x++) anos.push(x);
+  for (let x = Math.max(a - 4, ANO_MIN || -Infinity); x <= a + 4; x++) anos.push(x);
   const valor = vazio ? "" : soAno ? String(a) : `${a}-${String(mes).padStart(2, "0")}`;
   return `<div class="nav-mes" data-nav="${esc(id)}" data-opcional="${opcional ? 1 : 0}" data-so-ano="${soAno ? 1 : 0}">
     <button type="button" data-passo="-1" title="${soAno ? "Ano anterior" : "Mês anterior"}">◀</button>
@@ -47,6 +80,7 @@ document.addEventListener("click", (e) => {
   let mes = selM ? (+selM.value || hoje.getMonth() + 1) : 1;
   if (box.dataset.soAno === "1") ano += passo;
   else if (selA.value && selM.value) { const t = ano * 12 + mes - 1 + passo; ano = Math.floor(t / 12); mes = (t % 12) + 1; }
+  if (ANO_MIN && ano < ANO_MIN) return; // nada antes do primeiro ano do orçamento
   _definirNav(box, ano, mes);
 });
 

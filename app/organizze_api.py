@@ -56,6 +56,9 @@ class OrganizzeAPI:
     def fatura(self, cartao_id: int, fatura_id: int) -> dict:
         return self.get(f"/credit_cards/{cartao_id}/invoices/{fatura_id}")
 
+    def orcamentos(self, ano: int) -> list[dict]:
+        return self.get(f"/budgets/{ano}")
+
     def transacoes(self, inicio: str, fim: str) -> list[dict]:
         """Atenção: corta em 500 itens. Chame mês a mês."""
         return self.get("/transactions", start_date=inicio, end_date=fim)

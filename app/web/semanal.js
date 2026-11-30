@@ -8,9 +8,10 @@ const hojeISO = () => new Date().toISOString().slice(0, 10);
 
 PAGINAS.semanal = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
-  const h = new Date();
-  const ano = +(q.get("ano") || h.getFullYear());
-  const mes = +(q.get("mes") || h.getMonth() + 1);
+  const p = mesPadrao();
+  const ano = +(q.get("ano") || p.ano);
+  const mes = +(q.get("mes") || p.mes);
+  if (q.get("ano")) FILTRO.set(ano, mes);
   const dados = await api(`/api/mes?ano=${ano}&mes=${mes}`);
   desenharMes(el, dados);
 };

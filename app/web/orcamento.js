@@ -8,7 +8,9 @@ const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleStri
 let ORC = null; // último estado carregado
 
 PAGINAS.orcamento = async (el) => {
-  const ano = new URLSearchParams(location.hash.split("?")[1] || "").get("ano");
+  let ano = new URLSearchParams(location.hash.split("?")[1] || "").get("ano");
+  if (ano) { const f = FILTRO.get(); FILTRO.set(ano, f && f.ano === +ano ? f.mes : null); }
+  else if (FILTRO.get()) ano = mesPadrao().ano;
   ORC = await api(`/api/orcamento${ano ? `?ano=${ano}` : ""}`);
   desenharOrcamento(el);
 };

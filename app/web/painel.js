@@ -19,9 +19,10 @@ function barraItem(l) {
 
 PAGINAS.estilo = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
-  const h = new Date();
-  const ano = +(q.get("ano") || h.getFullYear());
-  const mes = +(q.get("mes") || h.getMonth() + 1);
+  const p = mesPadrao();
+  const ano = +(q.get("ano") || p.ano);
+  const mes = +(q.get("mes") || p.mes);
+  if (q.get("ano")) FILTRO.set(ano, mes);
   const ir = (a, m) => { if (m < 1) { a--; m = 12; } if (m > 12) { a++; m = 1; } location.hash = `#estilo?ano=${a}&mes=${m}`; };
   let e = await api(`/api/estilo?ano=${ano}&mes=${mes}`);
   const mm = String(mes).padStart(2, "0");
@@ -114,7 +115,8 @@ PAGINAS.inicio = async (el) => {
       </ol></div>`;
     return;
   }
-  const d = await api("/api/inicio");
+  const pm = mesPadrao();
+  const d = await api(`/api/inicio?ano=${pm.ano}&mes=${pm.mes}`);
   const lista = (xs, vazio) => xs.length ? `<table><tbody>${xs.map((x) => `<tr><td>${dataBR(x.vencimento)}</td><td>${esc(x.nome)}${x.grupo === "cartao" ? ' <span class="etiqueta">fatura</span>' : ""}</td><td class="num">${fmt(x.valor_previsto_cents)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">${vazio}</p>`;
   const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
   el.innerHTML = `

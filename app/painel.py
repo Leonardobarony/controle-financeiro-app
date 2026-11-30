@@ -75,9 +75,10 @@ def lancar_gasto(con, item_id: int, ano: int, mes: int, semana: int, valor_cents
 
 
 # ---------------------------------------------------------------- Início
-def inicio(con: sqlite3.Connection, hoje: date | None = None) -> dict:
+def inicio(con: sqlite3.Connection, hoje: date | None = None, ano: int | None = None, mes: int | None = None) -> dict:
+    """KPIs do mês escolhido (padrão: o mês de hoje); atrasadas e próximos 7 dias sempre a partir de hoje."""
     hoje = hoje or date.today()
-    ano, mes = hoje.year, hoje.month
+    ano, mes = ano or hoje.year, mes or hoje.month
     atual = m.ver_mes(con, ano, mes)
     # garante as linhas dos meses vizinhos (atrasadas do mês passado, próximos 7 dias do próximo)
     ant = (ano - 1, 12) if mes == 1 else (ano, mes - 1)

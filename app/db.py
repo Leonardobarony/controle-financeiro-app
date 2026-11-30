@@ -187,6 +187,30 @@ MIGRACOES: list[str] = [
     ALTER TABLE cartoes ADD COLUMN limite_cents INTEGER;
     ALTER TABLE cartoes ADD COLUMN limite_manual INTEGER NOT NULL DEFAULT 0;
     """,
+    # 8: lançamentos da conta corrente e orçamentos por categoria do Organizze (para as Análises)
+    """
+    CREATE TABLE lancamentos_conta (
+        organizze_id INTEGER PRIMARY KEY,
+        data TEXT NOT NULL,
+        descricao TEXT NOT NULL,
+        valor_cents INTEGER NOT NULL,
+        categoria TEXT,
+        categoria_principal TEXT,
+        pago INTEGER NOT NULL DEFAULT 0,
+        pagamento_fatura INTEGER NOT NULL DEFAULT 0,
+        transferencia INTEGER NOT NULL DEFAULT 0,
+        parcela TEXT
+    );
+    CREATE INDEX lancamentos_conta_data ON lancamentos_conta(data);
+
+    CREATE TABLE orcamentos_org (
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL,
+        categoria TEXT NOT NULL,
+        valor_cents INTEGER NOT NULL,
+        PRIMARY KEY (ano, mes, categoria)
+    );
+    """,
 ]
 
 

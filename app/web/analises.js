@@ -53,8 +53,11 @@ const legenda = (itens) => `<div class="legenda">${itens.map(([n, cls]) => `<spa
 PAGINAS.analises = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
   const h = new Date();
-  const inicio = q.get("inicio") || `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
-  const meses = +(q.get("meses") || 13);
+  const pm = mesPadrao();
+  const inicio = q.get("inicio") || `${pm.ano}-01`;
+  const meses = +(q.get("meses") || 12);
+  const fg = FILTRO.get();
+  AN.mes = fg && fg.mes ? `${fg.ano}-${String(fg.mes).padStart(2, "0")}` : "";
   const base = q.get("base") || "previsto";
   AN.aba = q.get("aba") || AN.aba;
   AN.dados = await api(`/api/analises?inicio=${inicio}&meses=${meses}&base=${base}`);
@@ -68,7 +71,7 @@ PAGINAS.analises = async (el) => {
       <div><h1>Análises</h1><p class="sub">De ${rotML(AN.dados.periodo.inicio)} a ${rotML(AN.dados.periodo.fim)} · base <b>${base === "previsto" ? "Previsto (orçamento)" : "Realizado"}</b></p></div>
       <div class="acoes">
         <label class="campo">Início${navMes(+inicio.slice(0, 4), +inicio.slice(5, 7), { id: "anIni" })}</label>
-        <label class="campo">Meses<select id="anMeses">${[6, 12, 13, 18, 24].map((n) => `<option ${n === meses ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="campo">Meses<select id="anMeses">${[6, 12, 18, 24].map((n) => `<option ${n === meses ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <div class="seg" role="group" aria-label="Base dos números">
           <button data-base="previsto" aria-pressed="${base === "previsto"}">Previsto</button>
           <button data-base="realizado" aria-pressed="${base === "realizado"}">Realizado</button>
@@ -91,7 +94,8 @@ PAGINAS.analises = async (el) => {
   $("#anMeses", el).onchange = (e) => ir({ meses: e.target.value });
   el.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => ir({ base: b.dataset.base })));
   el.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => { AN.aba = b.dataset.aba; ir({ aba: AN.aba }); }));
-  $("#anMes", el).onchange = (e) => { AN.mes = e.target.value; desenharAN(el); };
+  const fixarMes = (m) => { AN.mes = m; if (m) FILTRO.set(+m.slice(0, 4), +m.slice(5)); else { const f = FILTRO.get(); if (f) FILTRO.set(f.ano, null); } };
+  $("#anMes", el).onchange = (e) => { fixarMes(e.target.value); desenharAN(el); };
   $("#anExportar", el).onclick = async () => {
     try {
       const r = await api("/api/analises/exportar", { json: { inicio, meses, base } });
@@ -99,14 +103,14 @@ PAGINAS.analises = async (el) => {
       api("/api/abrir_pasta", { json: { qual: "exportacao" } }).catch(() => {});
     } catch (err) { avisar(err.message, true); }
   };
-  $("#anLimpar", el).onclick = () => { AN.mes = ""; AN.off.clear(); AN.busca = ""; $("#anMes", el).value = ""; desenharAN(el); };
+  $("#anLimpar", el).onclick = () => { FILTRO.limpar(); AN.mes = ""; AN.off.clear(); AN.busca = ""; $("#anMes", el).value = ""; desenharAN(el); };
   el.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-chip]");
     if (chip) { const c = chip.dataset.chip; AN.off.has(c) ? AN.off.delete(c) : AN.off.add(c); desenharAN(el); return; }
     const rg = e.target.closest("[data-rmes]");
-    if (rg) { AN.mes = AN.mes === rg.dataset.rmes ? "" : rg.dataset.rmes; $("#anMes", el).value = AN.mes; desenharAN(el); return; }
+    if (rg) { fixarMes(AN.mes === rg.dataset.rmes ? "" : rg.dataset.rmes); $("#anMes", el).value = AN.mes; desenharAN(el); return; }
     const r = e.target.closest("[data-mes]");
-    if (r && r.closest("svg")) { AN.mes = AN.mes === r.dataset.mes ? "" : r.dataset.mes; $("#anMes", el).value = AN.mes; desenharAN(el); }
+    if (r && r.closest("svg")) { fixarMes(AN.mes === r.dataset.mes ? "" : r.dataset.mes); $("#anMes", el).value = AN.mes; desenharAN(el); }
   });
   desenharAN(el);
 };
@@ -126,8 +130,13 @@ function desenharAN(el) {
       r.onclick = () => detalheItem(corpo, r.dataset.item);
       r.onkeydown = (e) => { if (e.key === "Enter") detalheItem(corpo, r.dataset.item); };
     });
-    const det = corpo.querySelector("details");
-    if (det) det.addEventListener("toggle", () => det.open && carregarLigacoes(corpo), { once: true });
+    corpo.querySelectorAll("[data-cat]").forEach((r) => {
+      r.onclick = () => detalheCategoria(corpo, r.dataset.cat);
+      r.onkeydown = (e) => { if (e.key === "Enter") detalheCategoria(corpo, r.dataset.cat); };
+    });
+    corpo.querySelectorAll("details").forEach((det) => {
+      if (det.querySelector("#anLig")) det.addEventListener("toggle", () => det.open && carregarLigacoes(corpo));
+    });
   }
   const busca = $("#anBusca", corpo);
   if (busca) busca.oninput = (e) => { AN.busca = e.target.value; $("#anCompras", corpo).innerHTML = tabelaCompras(D); };
@@ -277,11 +286,18 @@ function abaGeral(D) {
   return `${kpis}
     <section class="painel"><h2>Receita × despesa por mês</h2><p class="sub">Despesa = contas (Essencial, Estilo de vida, Investimentos) + faturas dos cartões; compras de cartão não somam de novo. A linha é a sobra acumulada (ponto vermelho = mês negativo). Clique num mês para filtrar.</p>
       ${legenda([["Receita", "rec"], ...SERIES_DESP.map(([nm, cls]) => [nm, cls])])}${graficoReceitaDespesa(rows)}</section>
+    ${D.tem_organizze ? `<div class="grade-inicio">
+      <section class="painel"><h2>Maiores categorias de consumo</h2><p class="sub">Conta corrente e compras de cartão no filtro, sem investimentos (Organizze). Passe o mouse para ver; clique para listar os lançamentos.</p>${rankingCategorias(D)}</section>
+      <section class="painel"><h2>Orçamento × planejado</h2><p class="sub">Orçamento da categoria no Organizze × planejado (conta + compras de cartão da categoria), somando os meses do filtro.</p><div class="rolagem">${tabelaOrcOrg(D)}</div></section>
+    </div>
+    <section class="painel" id="anCatDet" hidden></section>` : `<div class="painel alerta">Para ver as categorias de consumo e o Orçamento × planejado do Organizze, configure o Organizze em <a href="#config">Configurações</a> e clique em <b>Atualizar do Organizze</b>.</div>`}
+    <details class="painel"><summary><b>Orçamento do app por item</b> <span class="muted">(previsto/realizado do Controle Semanal e lançamentos manuais)</span></summary>
     <div>
-      <section class="painel"><h2>Maiores gastos</h2><p class="sub">Por item do orçamento no filtro. Clique para ver mês a mês.</p>${ranking}</section>
-      <section class="painel"><h2>Orçamento × ${real ? "realizado" : "previsto"}</h2><p class="sub">Por item, somando os meses do filtro. "Manual" e "Cartão" aparecem lado a lado para Estilo de vida.</p><div class="rolagem">${tabOrc}</div>
+      <section><h2>Maiores gastos</h2><p class="sub">Por item do orçamento no filtro. Clique para ver mês a mês.</p>${ranking}</section>
+      <section><h2>Orçamento × ${real ? "realizado" : "previsto"}</h2><p class="sub">Por item, somando os meses do filtro. "Manual" e "Cartão" aparecem lado a lado para Estilo de vida.</p><div class="rolagem">${tabOrc}</div>
         <details><summary>Ligar categorias do cartão aos itens (coluna "Cartão")</summary><div id="anLig"><p class="muted">Carregando…</p></div></details></section>
     </div>
+    </details>
     <section class="painel" id="anItemDet" hidden></section>
     <section class="painel"><h2>Tabela mensal</h2><div class="rolagem">${tabMensal}</div><p class="muted">* Acumulada desde o primeiro mês do período.</p></section>
     <section class="painel"><h2>Alertas do período</h2>${alertas.length ? `<ul class="lista">${alertas.map((a) => `<li>${esc(a.texto)}</li>`).join("")}</ul>` : '<p class="muted">Nenhum alerta.</p>'}</section>`;
@@ -354,4 +370,64 @@ function regua(el, D) {
       <span class="rg-area"><span class="rg-zero" style="top:${zero}%"></span><span class="rg-bar${p.v < 0 ? " neg" : ""}" style="top:${topo}%;height:${alt}%"></span></span>
       <span class="rg-val">${esc(curtoBR(p.v))}</span></button>`;
   }).join("");
+}
+
+
+// ---------------------------------------------------------------- Organizze: categorias e orçamento × planejado
+const ORIGEM_CONTA = "Conta corrente";
+const corOrigem = (D, o) => (o === ORIGEM_CONTA ? "g-ess" : corSerie(Math.max(0, D.cartoes.indexOf(o))));
+
+function agruparCategorias(D) {
+  const r = {};
+  D.lancamentos.filter((x) => noMes(x.mes)).forEach((x) => {
+    const k = r[x.categoria] ||= { nome: x.categoria, valor: 0, origem: {}, itens: [] };
+    k.valor += x.valor; k.origem[x.origem] = (k.origem[x.origem] || 0) + x.valor; k.itens.push(x);
+  });
+  return Object.values(r).filter((c) => c.valor > 0).sort((a, b) => b.valor - a.valor);
+}
+
+function rankingCategorias(D) {
+  const cats = agruparCategorias(D);
+  if (!cats.length) return VAZIO_AN;
+  const max = cats[0].valor, total = somaA(cats, (c) => c.valor);
+  const origens = [ORIGEM_CONTA, ...D.cartoes];
+  return `${legenda(origens.filter((o) => cats.some((c) => c.origem[o])).map((o) => [o, corOrigem(D, o)]))}
+    <div class="rank">${cats.slice(0, 12).map((c) => {
+      const dica = `${c.nome}: ${fmt(c.valor)} (${pctBR(c.valor * 100 / total)} do consumo, ${c.itens.length} lançamentos)\n` +
+        origens.filter((o) => c.origem[o]).map((o) => `${o}: ${fmt(c.origem[o])}`).join("\n");
+      return `<div class="rank-row" tabindex="0" role="button" data-cat="${esc(c.nome)}" title="${esc(dica)}">
+        <span class="rank-lbl">${esc(c.nome)}</span>
+        <span class="rank-bar rank-multi">${origens.filter((o) => c.origem[o]).map((o) => `<i class="${corOrigem(D, o)}" style="width:${100 * c.origem[o] / max}%"></i>`).join("")}</span>
+        <span class="rank-val">${fmt(c.valor)}</span></div>`;
+    }).join("")}</div>`;
+}
+
+function tabelaOrcOrg(D) {
+  const o = {};
+  D.orcamento_org.filter((x) => noMes(x.mes)).forEach((x) => {
+    const k = o[x.categoria] ||= { c: x.categoria, o: 0, p: 0 };
+    k.o += x.orcado; k.p += x.planejado;
+  });
+  const l = Object.values(o).map((k) => ({ ...k, u: k.o ? k.p * 100 / k.o : null })).sort((a, b) => (b.u || 0) - (a.u || 0));
+  if (!l.length) return '<p class="muted">Nenhum orçamento por categoria no Organizze para este período.</p>';
+  const icone = (u) => (u > 100 ? '<span class="neg">✗</span>' : u > 80 ? '<span class="alerta-txt">!</span>' : '<span class="ok-txt">✓</span>');
+  const to = somaA(l, (k) => k.o), tp = somaA(l, (k) => k.p);
+  return `<table><thead><tr><th>Categoria</th><th class="num">Orçado</th><th class="num">Planejado</th><th>Uso</th><th class="num">%</th></tr></thead>
+    <tbody>${l.map((k) => `<tr data-cat="${esc(k.c)}" class="clicavel"><td>${esc(k.c)}</td><td class="num">${fmt(k.o)}</td><td class="num">${fmt(k.p)}</td>
+      <td style="width:150px">${barra(k.u, k.u > 100 ? "100" : k.u > 80 ? "80" : null)}</td><td class="num ${k.u > 100 ? "neg" : ""}">${icone(k.u)} ${pctBR(k.u)}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td><b>Total</b></td><td class="num"><b>${fmt(to)}</b></td><td class="num"><b>${fmt(tp)}</b></td><td></td><td class="num"><b>${pctBR(to ? tp * 100 / to : null)}</b></td></tr></tfoot></table>`;
+}
+
+function detalheCategoria(el, cat) {
+  const D = AN.dados;
+  const l = D.lancamentos.filter((x) => x.categoria === cat && noMes(x.mes)).sort((a, b) => a.mes.localeCompare(b.mes) || b.valor - a.valor);
+  const box = $("#anCatDet", el);
+  box.hidden = false;
+  box.innerHTML = `<div class="cabecalho"><h2>Lançamentos de ${esc(cat)}</h2><button id="anFecharCat">Fechar lista</button></div>
+    <p class="sub">${l.length} lançamentos no filtro (conta corrente + compras de cartão).</p>
+    <div class="rolagem"><table><thead><tr><th>Mês</th><th>Data</th><th>Descrição</th><th>Origem</th><th>Parcela</th><th class="num">Valor</th></tr></thead>
+    <tbody>${l.map((x) => `<tr><td>${rotM(x.mes)}</td><td>${dataBR(x.data)}</td><td>${esc(x.descricao)}</td><td><i class="sw ${corOrigem(D, x.origem)}"></i> ${esc(x.origem)}</td><td>${esc(x.parcela || "")}</td><td class="num">${fmt(x.valor)}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td colspan="5"><b>Total (${l.length})</b></td><td class="num"><b>${fmt(somaA(l, (x) => x.valor))}</b></td></tr></tfoot></table></div>`;
+  $("#anFecharCat", box).onclick = () => (box.hidden = true);
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }

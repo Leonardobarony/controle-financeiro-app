@@ -227,3 +227,12 @@ svg.graf .ponto { fill: #fff; stroke: #1f2a24; stroke-width: 2; } svg.graf .pont
 .nav-mes button { padding: 5px 10px; line-height: 1.2; }
 .nav-mes select { padding: 5px 8px; }
 .campo .nav-mes { margin-top: 0; }
+
+.rank-multi { display: flex; } .rank-multi i { border-radius: 0; } .rank-multi i:first-child { border-radius: 2px 0 0 2px; }
+.ok-txt { color: var(--destaque); font-weight: 700; } .alerta-txt { color: var(--alerta); font-weight: 700; }
+tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: #f4f8f5; }
+i.sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+details.painel > summary { cursor: pointer; }
+
+.filtro-global { color: #dfe9e3; font-size: 12px; margin-top: 8px; padding: 0 2px; }
+.filtro-global button { font-size: 11px; padding: 0 6px; margin-left: 4px; background: #2b4537; color: #fff; border-color: #3a5a48; }
