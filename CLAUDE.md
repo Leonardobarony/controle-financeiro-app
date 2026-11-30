@@ -32,6 +32,7 @@ com pywebview. Fale em português.
 - `item_parcelas`: divisão do item no mês; `valor_cents NULL` = o restante do valor do mês.
 - `orcamento(item_id, ano, mes, valor_cents)`: valores mensais.
 - `app/api*.py`: rotas JSON (`@rota`), registradas no import em `servidor.py`. POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
+- `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
 - `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: CSV/XLSX. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30) e Excel.
 - Comentários dentro das migrações não podem ter `;` dentro de comandos (o separador é `;`).
 - Dados em `%LOCALAPPDATA%\ControleFinanceiro` (ou `CF_DADOS`).
