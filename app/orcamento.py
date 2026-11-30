@@ -72,6 +72,9 @@ def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
     for r in con.execute("SELECT * FROM item_parcelas ORDER BY item_id, ordem"):
         parcelas.setdefault(r["item_id"], []).append(
             {"dia": r["dia"], "valor_cents": r["valor_cents"], "percentual_bp": r["percentual_bp"]})
+    excecoes: dict[int, list[dict]] = {}
+    for r in con.execute("SELECT * FROM excecoes_mes ORDER BY ano, mes"):
+        excecoes.setdefault(r["item_id"], []).append({"ano": r["ano"], "mes": r["mes"], "dia": r["dia"]})
     saida = []
     ordem_grupo = {g: i for i, g in enumerate(GRUPOS)}
     for it in con.execute("SELECT * FROM itens"):
@@ -82,7 +85,7 @@ def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
             continue
         d = dict(it)
         d.update(valores=vals, no_periodo=vale, efetivos=efetivos, total=sum(efetivos),
-                 parcelas=parcelas.get(it["id"], []))
+                 parcelas=parcelas.get(it["id"], []), excecoes=excecoes.get(it["id"], []))
         saida.append(d)
     saida.sort(key=lambda d: (ordem_grupo[d["grupo"]], d["ordem"], d["id"]))
     return saida

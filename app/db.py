@@ -87,6 +87,46 @@ MIGRACOES: list[str] = [
     ALTER TABLE itens ADD COLUMN forma_recebimento TEXT
         CHECK (forma_recebimento IS NULL OR forma_recebimento IN ('pix', 'transferencia', 'deposito', 'dinheiro', 'outro'));
     """,
+    # 3: Controle Semanal (contas e receitas do mês, status dos cartões) e exceção de data por mês
+    """
+    -- Num mês específico o item cai inteiro num dia só (ex.: salário de janeiro todo no dia 5).
+    CREATE TABLE excecoes_mes (
+        item_id INTEGER NOT NULL REFERENCES itens(id) ON DELETE CASCADE,
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        dia INTEGER NOT NULL CHECK (dia BETWEEN 1 AND 31),
+        PRIMARY KEY (item_id, ano, mes)
+    );
+
+    -- Contas e receitas geradas do orçamento para cada mês (uma linha por parcela).
+    CREATE TABLE contas_mes (
+        id INTEGER PRIMARY KEY,
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        item_id INTEGER NOT NULL REFERENCES itens(id) ON DELETE CASCADE,
+        parcela INTEGER NOT NULL DEFAULT 0,
+        tipo TEXT NOT NULL CHECK (tipo IN ('conta', 'receita')),
+        valor_previsto_cents INTEGER NOT NULL,
+        vencimento TEXT,
+        vencimento_manual INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'a_pagar' CHECK (status IN ('a_pagar', 'pago', 'nao_se_aplica')),
+        data_pagamento TEXT,
+        valor_pago_cents INTEGER,
+        UNIQUE (ano, mes, item_id, parcela)
+    );
+    CREATE INDEX contas_mes_mes ON contas_mes(ano, mes);
+
+    -- Status do pagamento da fatura de cada cartão no mês.
+    CREATE TABLE cartoes_mes (
+        cartao_id INTEGER NOT NULL REFERENCES cartoes(id) ON DELETE CASCADE,
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        status TEXT NOT NULL DEFAULT 'a_pagar' CHECK (status IN ('a_pagar', 'pago', 'nao_se_aplica')),
+        data_pagamento TEXT,
+        valor_pago_cents INTEGER,
+        PRIMARY KEY (cartao_id, ano, mes)
+    );
+    """,
 ]
 
 

@@ -220,6 +220,17 @@ function abrirEditor(el, it, grupoNovo) {
       <p class="muted">Ou divida em várias datas no mês (ex.: 50% no dia 5 e o restante no dia 20). Com parcelas, o dia único é ignorado.</p>
       <div id="parcelas">${parcelas.map(linhaParcela).join("")}</div>
       <button type="button" class="mini" id="btParcela">+ data no mês</button>
+      ${novo ? "" : `
+      <div class="excecoes">
+        <p><b>Exceção num mês específico</b> <span class="muted">(naquele mês o valor cai inteiro num dia só)</span></p>
+        <ul class="lista" id="listaExc">${(it.excecoes || []).map((x) => `<li>${MESES[x.mes - 1]}/${x.ano}: tudo no dia ${x.dia}
+          <button type="button" class="mini" data-rem-exc="${x.ano}-${x.mes}">remover</button></li>`).join("") || '<li class="muted">nenhuma</li>'}</ul>
+        <div class="linha-campos">
+          <label class="campo">Mês de ${ORC.ano}<select name="exc_mes">${MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>
+          <label class="campo">Dia<input type="number" min="1" max="31" name="exc_dia"></label>
+          <button type="button" id="btExc">Adicionar exceção</button>
+        </div>
+      </div>`}
     </fieldset>
 
     <fieldset><legend>Período</legend>
@@ -274,6 +285,21 @@ function abrirEditor(el, it, grupoNovo) {
 
   const recarregar = async () => { ORC = await api(`/api/orcamento?ano=${ORC.ano}`); desenharOrcamento(el); };
   if (!novo) {
+    const excecao = async (ano, mes, dia) => {
+      try {
+        await api("/api/itens/excecao", { json: { item_id: it.id, ano, mes, dia } });
+        avisar(dia ? "Exceção salva." : "Exceção removida.");
+        dlg.close(); await recarregar(); abrirEditor(el, itemPorId(it.id));
+      } catch (e) { avisar(e.message, true); }
+    };
+    $("#btExc", dlg).onclick = () => {
+      if (!f.exc_dia.value) return avisar("Informe o dia da exceção.", true);
+      excecao(ORC.ano, +f.exc_mes.value, +f.exc_dia.value);
+    };
+    dlg.querySelectorAll("[data-rem-exc]").forEach((b) => (b.onclick = () => {
+      const [a, m] = b.dataset.remExc.split("-");
+      excecao(+a, +m, null);
+    }));
     $("#btCopiar", dlg).onclick = async () => {
       try {
         await api("/api/orcamento/copiar", { json: { item_id: it.id, ano: ORC.ano, mes: +f.acao_mes.value } });

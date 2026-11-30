@@ -115,3 +115,20 @@ dialog::backdrop { background: rgba(20, 30, 25, .35); }
 .parcela button.mini { margin-left: 0; margin-bottom: 4px; }
 .acoes.fim { justify-content: flex-end; margin-bottom: 0; }
 [hidden] { display: none !important; }
+
+main { height: 100vh; }
+/* ---------- Controle Semanal */
+.painel.alerta { background: var(--alerta-claro); border-color: #f0d9a8; }
+.etiqueta.erro { background: var(--erro-claro); color: var(--erro); }
+table.mes td { padding: 4px 8px; }
+table.mes input[type=date] { width: 132px; padding: 3px 6px; }
+table.mes input.valor { width: 100px; text-align: right; padding: 3px 6px; }
+table.mes input:disabled { background: transparent; border-color: transparent; color: var(--suave); }
+tr.atrasada td { background: #fff6f4; }
+tr.fechada td { color: var(--suave); }
+select.st { padding: 3px 6px; }
+select.st-pago { background: var(--destaque-claro); color: var(--destaque); border-color: #b9dccb; }
+select.st-nao_se_aplica { background: #f1f1f1; color: var(--suave); }
+select.st-a_pagar { background: var(--alerta-claro); color: var(--alerta); border-color: #f0d9a8; }
+.excecoes { border-top: 1px dashed var(--linha); margin-top: 10px; padding-top: 6px; }
+.excecoes p { margin: 4px 0; }

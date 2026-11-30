@@ -65,7 +65,6 @@ PAGINAS.inicio = async (el) => {
 const emBreve = (titulo, etapa) => async (el) => {
   el.innerHTML = `<h1>${titulo}</h1><div class="painel vazio">Esta tela chega na etapa ${etapa}.</div>`;
 };
-PAGINAS.semanal = emBreve("Controle Semanal", 3);
 PAGINAS.estilo = emBreve("Estilo de vida", 6);
 PAGINAS.config = emBreve("Configurações", 4);
 
