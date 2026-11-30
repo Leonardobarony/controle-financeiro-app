@@ -41,13 +41,13 @@ function mostrarFiltro() {
 //  - nome:     cria um <input type="hidden" name=nome> com "AAAA-MM" (ou "") para formulários.
 // Datas com dia usam sempre <input type="date">, que abre o mesmo calendário em todo o app.
 
-function navMes(ano, mes, { id = "nav", opcional = false, soAno = false, nome = "" } = {}) {
+function navMes(ano, mes, { id = "nav", opcional = false, soAno = false, nome = "", livre = false } = {}) {
   const vazio = opcional && !ano;
   const a = vazio ? new Date().getFullYear() : +ano;
   const anos = [];
-  for (let x = Math.max(a - 4, ANO_MIN || -Infinity); x <= a + 4; x++) anos.push(x);
+  for (let x = Math.max(a - 4, livre ? -Infinity : ANO_MIN || -Infinity); x <= a + 4; x++) anos.push(x);
   const valor = vazio ? "" : soAno ? String(a) : `${a}-${String(mes).padStart(2, "0")}`;
-  return `<div class="nav-mes" data-nav="${esc(id)}" data-opcional="${opcional ? 1 : 0}" data-so-ano="${soAno ? 1 : 0}">
+  return `<div class="nav-mes" data-nav="${esc(id)}" data-opcional="${opcional ? 1 : 0}" data-so-ano="${soAno ? 1 : 0}" data-livre="${livre ? 1 : 0}">
     <button type="button" data-passo="-1" title="${soAno ? "Ano anterior" : "Mês anterior"}">◀</button>
     ${soAno ? "" : `<select data-parte="mes" aria-label="Mês">${opcional ? `<option value="" ${vazio ? "selected" : ""}>—</option>` : ""}${NOMES_MES.map((n, i) => `<option value="${i + 1}" ${!vazio && i + 1 === +mes ? "selected" : ""}>${n}</option>`).join("")}</select>`}
     <select data-parte="ano" aria-label="Ano">${opcional && !soAno ? `<option value="" ${vazio ? "selected" : ""}>—</option>` : ""}${anos.map((x) => `<option ${!vazio && x === a ? "selected" : ""}>${x}</option>`).join("")}</select>
@@ -58,7 +58,7 @@ function navMes(ano, mes, { id = "nav", opcional = false, soAno = false, nome = 
 
 function _definirNav(box, ano, mes) {
   const soAno = box.dataset.soAno === "1";
-  const html = navMes(ano, mes, { id: box.dataset.nav, opcional: box.dataset.opcional === "1", soAno,
+  const html = navMes(ano, mes, { id: box.dataset.nav, opcional: box.dataset.opcional === "1", soAno, livre: box.dataset.livre === "1",
     nome: box.querySelector("input[type=hidden]")?.name || "" });
   const tmp = document.createElement("div");
   tmp.innerHTML = html;
@@ -80,7 +80,7 @@ document.addEventListener("click", (e) => {
   let mes = selM ? (+selM.value || hoje.getMonth() + 1) : 1;
   if (box.dataset.soAno === "1") ano += passo;
   else if (selA.value && selM.value) { const t = ano * 12 + mes - 1 + passo; ano = Math.floor(t / 12); mes = (t % 12) + 1; }
-  if (ANO_MIN && ano < ANO_MIN) return; // nada antes do primeiro ano do orçamento
+  if (ANO_MIN && ano < ANO_MIN && box.dataset.livre !== "1") return; // nada antes do primeiro ano do orçamento
   _definirNav(box, ano, mes);
 });
 

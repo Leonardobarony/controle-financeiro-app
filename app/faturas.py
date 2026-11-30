@@ -50,15 +50,13 @@ def _nome_categoria(cats: dict[int, dict], cid) -> str:
 
 
 def periodo_sincronizacao(con: sqlite3.Connection, hoje: date | None = None) -> tuple[str, str]:
-    """Do início do ano mais antigo do orçamento (ou do ano atual) até o fim do último ano do
-    orçamento, e no mínimo 12 meses à frente (as faturas futuras trazem as parcelas)."""
+    """Como o dashboard original: do mês atual (ou do início do 1º ano do orçamento, se for antes)
+    até 31/12 de (ano atual + 2), e no mínimo até o fim do último ano do orçamento. O Organizze já
+    traz os lançamentos futuros (recorrências e parcelas)."""
     hoje = hoje or date.today()
     anos = [r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento")] or [hoje.year]
-    ini = date(min(min(anos), hoje.year), 1, 1)
-    fim_total = hoje.year * 12 + hoje.month - 1 + 12
-    fim = date(fim_total // 12, fim_total % 12 + 1, 1)
-    fim = date(fim.year, fim.month, calendar.monthrange(fim.year, fim.month)[1])
-    fim = max(fim, date(max(anos), 12, 31))
+    ini = min(date(min(anos), 1, 1), hoje.replace(day=1))
+    fim = date(max(max(anos), hoje.year + 2), 12, 31)
     return ini.isoformat(), fim.isoformat()
 
 

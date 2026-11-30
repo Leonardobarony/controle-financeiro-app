@@ -1,14 +1,15 @@
 """Tela Análises: as análises do dashboard original, recalculadas sobre os dados do app.
 
 Regras (reescritas a partir do dashboard do organizze-app, que é só consultado):
-- Sem dupla contagem: despesa = contas (Essencial, Estilo de vida, Investimentos) + faturas dos
-  cartões. Compras de cartão só detalham os cartões; nunca somam de novo na despesa.
+- Sem dupla contagem: despesa = consumo da conta + investimentos + faturas dos cartões. Compras de
+  cartão só detalham os cartões; nunca somam de novo na despesa.
 - Compras agrupadas pelo mês da fatura (vencimento).
 - Tipo da compra pela parcela: sem parcela ou 1/1 = avulsa; até 48 = parcelada; acima de 48 = recorrente.
 - % de poupança = (receita - consumo - faturas) / receita; investimento conta como poupança.
 - Divergência quando |soma das compras - fatura registrada| > R$ 1,00.
-- Base "previsto" = orçamento; base "realizado" = o que foi recebido/pago e as faturas reais, e o
-  previsto para o que ainda está em aberto (mês "aberto").
+- Base "previsto" = orçamento do app, cada item lançado onde é pago (cartão -> faturas; fora -> consumo
+  ou investimentos). Base "realizado" = Organizze: receitas e despesas da conta corrente (sem pagamento
+  de fatura e transferências; categoria Investimentos à parte) + faturas dos cartões.
 Tudo em centavos.
 """
 from __future__ import annotations
@@ -59,87 +60,90 @@ def _previsto(linha: dict) -> int:
     return 0 if linha["status"] == "nao_se_aplica" else linha["valor_previsto_cents"]
 
 
+# ---------------------------------------------------------------- bases
+def _previsto_mes(con, itens, nome_cartao: dict, a: int, mm: int, k: str) -> tuple[dict, list[dict]]:
+    """Orçamento do mês, cada item lançado onde é pago: no cartão -> Faturas; fora -> Consumo ou Investimentos."""
+    tot = {"receita": 0, "consumo": 0, "investimentos": 0, "faturas": 0}
+    lanc = []
+    for it in itens:
+        if not orc.no_periodo(it, a, mm):
+            continue
+        v = orc.valor(con, it["id"], a, mm)
+        if not v:
+            continue
+        if it["grupo"] == "receitas":
+            tot["receita"] += v
+            continue
+        no_cartao = it["forma_pagamento"] == "cartao"
+        if no_cartao:
+            tot["faturas"] += v
+        elif it["grupo"] == "investimentos":
+            tot["investimentos"] += v
+        else:
+            tot["consumo"] += v
+        if it["grupo"] != "investimentos":
+            lanc.append({"mes": k, "data": None, "descricao": it["nome"], "categoria": it["nome"], "valor": v,
+                         "parcela": None, "origem": nome_cartao.get(it["cartao_id"], "Cartão") if no_cartao else "Conta corrente",
+                         "grupo": NOMES_GRUPOS[it["grupo"]]})
+    return tot, lanc
+
+
+def _realizado_mes(con, a: int, mm: int) -> dict:
+    """Como o dashboard original: lançamentos da conta no Organizze + faturas dos cartões."""
+    tot = {"receita": 0, "consumo": 0, "investimentos": 0, "faturas": 0}
+    ini, fim = f"{a:04d}-{mm:02d}-01", f"{a:04d}-{mm:02d}-31"
+    for r in con.execute("SELECT * FROM lancamentos_conta WHERE data BETWEEN ? AND ?", (ini, fim)):
+        if r["pagamento_fatura"] or r["transferencia"] or not r["valor_cents"]:
+            continue
+        if r["valor_cents"] > 0:
+            tot["receita"] += r["valor_cents"]
+        elif (r["categoria_principal"] or "") == "Investimentos" or (r["categoria"] or "") == "Investimentos":
+            tot["investimentos"] += -r["valor_cents"]
+        else:
+            tot["consumo"] += -r["valor_cents"]
+    tot["faturas"] = con.execute("SELECT COALESCE(SUM(total_cents), 0) FROM faturas WHERE ano = ? AND mes = ?",
+                                 (a, mm)).fetchone()[0]
+    return tot
+
+
 # ---------------------------------------------------------------- cálculo principal
 def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str = "previsto",
              hoje: date | None = None) -> dict:
+    """base "previsto" = orçamento do app; base "realizado" = Organizze (conta + faturas)."""
     if base not in ("previsto", "realizado"):
         raise ValueError("base inválida")
     hoje = hoje or date.today()
     periodo = meses_do_periodo(inicio, n_meses)
+    chaves = [_chave(a, mm) for a, mm in periodo]
     cartoes = [dict(c) for c in con.execute("SELECT * FROM cartoes WHERE ativo = 1 ORDER BY ordem, id")]
-    nome_cartao = {c["id"]: c["nome"] for c in cartoes}
-    ligacao = {r["categoria"]: r["item_id"] for r in con.execute(
-        "SELECT * FROM categoria_item WHERE item_id IS NOT NULL AND ignorar = 0")}
-    itens_db = {r["id"]: r for r in con.execute("SELECT * FROM itens")}
+    nome_cartao = {c["id"]: c["nome"] for c in con.execute("SELECT id, nome FROM cartoes")}
+    itens = con.execute("SELECT * FROM itens").fetchall()
 
-    mensal, itens_mes, tabela_cartoes, compras, alertas = [], [], [], [], []
+    mensal, tabela_cartoes, compras, alertas, lanc_prev = [], [], [], [], []
     acumulado = 0
 
     def alerta(mes_k, texto, tipo="geral", cartao=None):
         alertas.append({"mes": mes_k, "tipo": tipo, "cartao": cartao, "texto": texto})
 
-    for a, mm in periodo:
-        k = _chave(a, mm)
-        v = m.ver_mes(con, a, mm)
-        # ---------------- receita e contas
+    for (a, mm), k in zip(periodo, chaves):
         if base == "previsto":
-            receita = sum(_previsto(r) for r in v["receitas"])
-            por_grupo = {g: sum(_previsto(c) for c in v["contas"] if c["grupo"] == g) for g in GRUPOS_DESPESA}
-            faturas = sum(c["orcado"] for c in v["cartoes"])
-            aberto = False
+            tot, l = _previsto_mes(con, itens, nome_cartao, a, mm, k)
+            lanc_prev.extend(l)
         else:
-            receita = sum(r["efetivo"] for r in v["receitas"])
-            por_grupo = {g: sum(c["efetivo"] for c in v["contas"] if c["grupo"] == g) for g in GRUPOS_DESPESA}
-            faturas = sum(c["efetivo"] for c in v["cartoes"])
-            aberto = (any(x["status"] == "a_pagar" for x in v["contas"] + v["receitas"] + v["cartoes"])
-                      or any(c["realizado"] is None or c["previa"] for c in v["cartoes"] if c["orcado"]))
-        consumo = por_grupo["essencial"] + por_grupo["estilo_vida"]
-        despesa = consumo + por_grupo["investimentos"] + faturas
-        resultado = receita - despesa
+            tot = _realizado_mes(con, a, mm)
+        despesa = tot["consumo"] + tot["investimentos"] + tot["faturas"]
+        resultado = tot["receita"] - despesa
         acumulado += resultado
-        mensal.append({"mes": k, "receita": receita, **por_grupo, "consumo": consumo, "faturas": faturas,
-                       "despesa": despesa, "resultado": resultado, "acumulado": acumulado,
-                       "poupanca_pct": poupanca_pct(receita, consumo, faturas), "aberto": aberto})
+        mensal.append({"mes": k, **tot, "despesa": despesa, "resultado": resultado, "acumulado": acumulado,
+                       "poupanca_pct": poupanca_pct(tot["receita"], tot["consumo"], tot["faturas"])})
         if resultado < 0:
-            alerta(k, f"Sobra negativa em {_rot(k)}: {_brl(resultado)}")
-
-        # ---------------- itens do orçamento (ranking e orçamento x realizado)
-        contas_item: dict[int, int] = {}
-        for c in v["contas"]:
-            contas_item[c["item_id"]] = contas_item.get(c["item_id"], 0) + (
-                _previsto(c) if base == "previsto" else c["efetivo"])
-        manual = {r["item_id"]: r["total"] for r in con.execute(
-            "SELECT item_id, SUM(valor_cents) total FROM gastos_semana WHERE ano = ? AND mes = ? GROUP BY item_id",
-            (a, mm))}
-        cartao_item: dict[int, int] = {}
-        for r in con.execute("SELECT c.categoria, SUM(c.valor_cents) total FROM compras c JOIN faturas f "
-                             "ON f.id = c.fatura_id WHERE f.ano = ? AND f.mes = ? GROUP BY c.categoria", (a, mm)):
-            iid = ligacao.get(r["categoria"] or "Sem categoria")
-            if iid:
-                cartao_item[iid] = cartao_item.get(iid, 0) + r["total"]
-        for iid, it in itens_db.items():
-            if it["grupo"] == "receitas" or not orc.no_periodo(it, a, mm):
-                continue
-            orcado = orc.valor(con, iid, a, mm)
-            no_cartao = it["forma_pagamento"] == "cartao"
-            if iid in contas_item:
-                real, fonte = contas_item[iid], "contas"
-            elif base == "realizado" and it["grupo"] == "estilo_vida" and manual.get(iid):
-                real, fonte = manual[iid], "manual"
-            else:
-                real, fonte = orcado, ("estimado" if no_cartao else "orcado")
-            if not orcado and not real and not manual.get(iid) and not cartao_item.get(iid):
-                continue
-            itens_mes.append({"mes": k, "item_id": iid, "nome": it["nome"], "grupo": it["grupo"],
-                              "grupo_nome": NOMES_GRUPOS[it["grupo"]],
-                              "origem": nome_cartao.get(it["cartao_id"], "Cartão") if no_cartao else "Contas",
-                              "orcado": orcado, "valor": real, "fonte": fonte,
-                              "manual": manual.get(iid), "cartao": cartao_item.get(iid)})
+            alerta(k, f"Resultado negativo em {_rot(k)}: {_brl(resultado)}")
 
         # ---------------- cartões
         linha = {"mes": k, "cartoes": {}, "total": 0, "tipos": {"recorrente": 0, "parcelada": 0, "avulsa": 0}}
-        for c in v["cartoes"]:
-            cid = c["cartao_id"]
+        for c in cartoes:
+            cid = c["id"]
+            orcado = m.orcado_cartao(con, cid, a, mm)
             f = con.execute("SELECT * FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?", (cid, a, mm)).fetchone()
             soma_compras = None
             if f is not None:
@@ -152,17 +156,18 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
                                     "categoria": cp["categoria"] or "Sem categoria", "valor": cp["valor_cents"],
                                     "parcela": cp["parcela"], "tipo": tipo})
             fatura = f["total_cents"] if f is not None else None
-            # Previsto: fatura real quando existe, senão o orçado. Realizado: só a fatura real (sem fatura = 0).
-            valor = fatura if fatura is not None else (c["orcado"] if base == "previsto" else 0)
-            lim = next((x["limite_cents"] for x in cartoes if x["id"] == cid), None)
-            uso = round(valor * 100 / lim, 1) if lim and valor is not None else None
+            # Previsto: o orçado do cartão. Realizado: a fatura real (sem fatura = 0).
+            valor = orcado if base == "previsto" else (fatura or 0)
+            lim = c["limite_cents"]
+            uso = round(valor * 100 / lim, 1) if lim else None
             div = fatura is not None and soma_compras is not None and abs(fatura - soma_compras) > TOL_DIVERGENCIA
             acima = bool(lim) and valor > lim
+            previa = f is not None and not m.fatura_fechada(f["fechamento"], hoje)
             linha["cartoes"][c["nome"]] = {
-                "cartao_id": cid, "fatura": fatura, "compras": soma_compras, "orcado": c["orcado"], "valor": valor,
-                "limite": lim, "uso_pct": uso, "divergente": div, "acima_limite": acima, "previa": c["previa"],
-                "diferenca_orcado": None if fatura is None else fatura - c["orcado"]}
-            linha["total"] += valor or 0
+                "cartao_id": cid, "fatura": fatura, "compras": soma_compras, "orcado": orcado, "valor": valor,
+                "limite": lim, "uso_pct": uso, "divergente": div, "acima_limite": acima, "previa": previa,
+                "diferenca_orcado": None if fatura is None else fatura - orcado}
+            linha["total"] += valor
             if div:
                 alerta(k, f"{c['nome']} {_rot(k)}: compras {_brl(soma_compras)} × fatura {_brl(fatura)}", "cartao", c["nome"])
             if acima:
@@ -172,19 +177,9 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
                        "cartao", c["nome"])
         tabela_cartoes.append(linha)
 
-    # itens acima do orçado (soma do período por item)
-    soma_item: dict[int, dict] = {}
-    for x in itens_mes:
-        s = soma_item.setdefault(x["item_id"], {"nome": x["nome"], "orcado": 0, "valor": 0, "fontes": set()})
-        s["orcado"] += x["orcado"]
-        s["valor"] += x["valor"]
-        s["fontes"].add(x["fonte"])
-    if base == "realizado":
-        for s in soma_item.values():
-            if s["orcado"] and s["valor"] > s["orcado"] and s["fontes"] & {"contas", "manual"}:
-                alerta(None, f"{s['nome']}: {_brl(s['valor'])} acima do orçado {_brl(s['orcado'])} no período")
-
-    org = categorias_organizze(con, [_chave(a, mm) for a, mm in periodo])
+    org = categorias_organizze(con, chaves)
+    if base == "previsto":
+        org["lancamentos"] = lanc_prev  # ranking por item do orçamento, com a origem onde é pago
 
     def janela(rows):
         rec = sum(r["receita"] for r in rows)
@@ -194,9 +189,9 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
                 "poupanca_pct": round((rec - cons) * 100 / rec, 1) if rec else None}
 
     return {"base": base, "hoje": hoje.isoformat(),
-            "periodo": {"inicio": _chave(*periodo[0]), "fim": _chave(*periodo[-1]), "meses": [_chave(*p) for p in periodo]},
+            "periodo": {"inicio": chaves[0], "fim": chaves[-1], "meses": chaves},
             "kpis": {"mes": janela(mensal[:1]), "periodo": janela(mensal)},
-            "mensal": mensal, "itens": itens_mes, "cartoes": [c["nome"] for c in cartoes],
+            "mensal": mensal, "cartoes": [c["nome"] for c in cartoes],
             "tabela_cartoes": tabela_cartoes, "compras": compras, "alertas": alertas, **org}
 
 
@@ -274,15 +269,14 @@ def exportar_excel(dados: dict, destino) -> None:
         ws.freeze_panes = "A2"
 
     base = "Previsto" if dados["base"] == "previsto" else "Realizado"
-    aba(f"Mensal ({base})", ["Mês", "Receita", "Essencial", "Estilo de vida", "Investimentos", "Faturas", "Despesa",
-                             "Sobra", "Sobra acumulada", "Poupança %", "Em aberto"],
-        ((r["mes"], r["receita"] / 100, r["essencial"] / 100, r["estilo_vida"] / 100, r["investimentos"] / 100,
-          r["faturas"] / 100, r["despesa"] / 100, r["resultado"] / 100, r["acumulado"] / 100, r["poupanca_pct"],
-          "sim" if r["aberto"] else "") for r in dados["mensal"]), range(2, 10))
-    aba("Itens", ["Mês", "Item", "Grupo", "Origem", "Orçado", base, "Fonte", "Manual", "Cartão"],
-        ((x["mes"], x["nome"], x["grupo_nome"], x["origem"], x["orcado"] / 100, x["valor"] / 100, x["fonte"],
-          None if x["manual"] is None else x["manual"] / 100, None if x["cartao"] is None else x["cartao"] / 100)
-         for x in dados["itens"]), (5, 6, 8, 9))
+    aba(f"Mensal ({base})", ["Mês", "Receita", "Consumo (conta)", "Faturas", "Investimentos", "Despesa total",
+                             "Resultado", "Acumulado", "Poupança %"],
+        ((r["mes"], r["receita"] / 100, r["consumo"] / 100, r["faturas"] / 100, r["investimentos"] / 100,
+          r["despesa"] / 100, r["resultado"] / 100, r["acumulado"] / 100, r["poupanca_pct"]) for r in dados["mensal"]),
+        range(2, 9))
+    aba("Lançamentos", ["Mês", "Data", "Descrição", "Categoria", "Origem", "Valor"],
+        ((x["mes"], x["data"], x["descricao"], x["categoria"], x["origem"], x["valor"] / 100) for x in dados["lancamentos"]),
+        (6,))
     linhas = []
     for l in dados["tabela_cartoes"]:
         for nome, c in l["cartoes"].items():

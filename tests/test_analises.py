@@ -49,32 +49,35 @@ def base(con):
     return ids
 
 
-def test_previsto_sem_dupla_contagem(con, base):
+def test_previsto_cada_item_onde_e_pago(con, base):
     r = an.calcular(con, "2030-03", 2, "previsto")
     mar = r["mensal"][0]
     assert mar["receita"] == 200000
-    assert (mar["essencial"], mar["estilo_vida"], mar["investimentos"]) == (10000, 6000, 30000)
-    assert mar["faturas"] == 40000                   # ORÇADO do cartão; compras não somam de novo
-    assert mar["despesa"] == 10000 + 6000 + 30000 + 40000
-    assert mar["resultado"] == 200000 - 86000
+    # consumo = Agua (boleto) + Futebol (pix); Mercado (cartão) vai para faturas; Reserva = investimentos
+    assert (mar["consumo"], mar["faturas"], mar["investimentos"]) == (10000 + 6000, 40000, 30000)
+    assert mar["despesa"] == 86000 and mar["resultado"] == 200000 - 86000
     assert mar["poupanca_pct"] == round((200000 - 16000 - 40000) * 100 / 200000, 1)
     assert r["mensal"][1]["acumulado"] == 2 * (200000 - 86000)
-    assert r["kpis"]["periodo"]["meses"] == 2
-    # previsto bate com a sobra do orçamento
     from app import orcamento as orc
-    assert mar["resultado"] == orc.totais(orc.itens_do_ano(con, 2030))["sobra"][2]
+    assert mar["resultado"] == orc.totais(orc.itens_do_ano(con, 2030))["sobra"][2]  # bate com o orçamento
+    origem = {x["descricao"]: x["origem"] for x in r["lancamentos"] if x["mes"] == "2030-03"}
+    assert origem == {"Agua": "Conta corrente", "Futebol": "Conta corrente", "Mercado": "Cartao A"}  # sem investimentos
 
 
-def test_realizado_usa_pago_e_fatura_real(con, base):
-    v = m.ver_mes(con, 2030, 3)
-    agua = next(c for c in v["contas"] if c["nome"] == "Agua")
-    m.atualizar_linha(con, agua["id"], "pago", "2030-03-12", 12000)
+def test_realizado_vem_do_organizze(con, base):
+    con.executemany("INSERT INTO lancamentos_conta VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        (1, "2030-03-05", "Salario", 150000, "Salario", "Receitas", 1, 0, 0, None),
+        (2, "2030-03-10", "Agua", -11000, "Casa", "Casa", 0, 0, 0, None),          # futuro/não pago também conta
+        (3, "2030-03-12", "Aporte", -40000, "Reserva", "Investimentos", 1, 0, 0, None),
+        (4, "2030-03-10", "Pagto fatura", -48000, None, None, 1, 1, 0, None),   # pagamento de fatura: fora
+        (5, "2030-03-15", "Transf", -5000, None, None, 1, 0, 1, None),          # transferência: fora
+        (6, "2030-04-01", "Outro mes", -999, "Casa", "Casa", 1, 0, 0, None),
+    ])
     r = an.calcular(con, "2030-03", 1, "realizado")
     mar = r["mensal"][0]
-    assert mar["essencial"] == 12000                 # valor pago
-    assert mar["faturas"] == 48000                   # fatura real substitui o orçado
-    assert mar["aberto"] is True                     # ainda há contas a pagar
-    assert mar["resultado"] == m.ver_mes(con, 2030, 3)["resumo"]["sobra_prevista"]
+    assert (mar["receita"], mar["consumo"], mar["investimentos"], mar["faturas"]) == (150000, 11000, 40000, 48000)
+    assert mar["resultado"] == 150000 - (11000 + 40000 + 48000)
+    assert mar["poupanca_pct"] == round((150000 - 11000 - 48000) * 100 / 150000, 1)
 
 
 def test_tabela_de_cartoes_tipos_limite_e_divergencia(con, base):
@@ -97,25 +100,19 @@ def test_acima_do_limite(con, base):
     assert any("acima do limite" in a["texto"] for a in r["alertas"])
 
 
-def test_itens_orcado_x_realizado_e_manual(con, base):
-    from app import painel
-    painel.lancar_gasto(con, base["mercado"], 2030, 3, 1, 25000)
-    con.execute("INSERT INTO categoria_item (categoria, item_id) VALUES ('Mercado', ?)", (base["mercado"],))
-    r = an.calcular(con, "2030-03", 1, "realizado")
-    it = {x["nome"]: x for x in r["itens"]}
-    assert (it["Mercado"]["orcado"], it["Mercado"]["valor"], it["Mercado"]["fonte"]) == (40000, 25000, "manual")
-    assert it["Mercado"]["cartao"] == 30000           # D2: compras do cartão ligadas, lado a lado
-    assert it["Mercado"]["origem"] == "Cartao A"
-    assert (it["Agua"]["valor"], it["Agua"]["fonte"]) == (10000, "contas")
-    rp = {x["nome"]: x for x in an.calcular(con, "2030-03", 1, "previsto")["itens"]}
-    assert (rp["Mercado"]["valor"], rp["Mercado"]["fonte"]) == (40000, "estimado")
+def test_cartoes_previsto_usa_orcado_e_realizado_a_fatura(con, base):
+    prev = an.calcular(con, "2030-03", 2, "previsto")["tabela_cartoes"]
+    real = an.calcular(con, "2030-03", 2, "realizado")["tabela_cartoes"]
+    assert prev[0]["cartoes"]["Cartao A"]["valor"] == 40000      # orçado, mesmo havendo fatura
+    assert real[0]["cartoes"]["Cartao A"]["valor"] == 48000      # fatura real
+    assert real[1]["cartoes"]["Cartao A"]["valor"] == 0          # abril: sem fatura
 
 
-def test_sobra_negativa_vira_alerta(con, base):
+def test_resultado_negativo_vira_alerta(con, base):
     novo_item(con, "Grande", "essencial", ["5000"] * 12, dia_vencimento=15, forma_pagamento="boleto")
     r = an.calcular(con, "2030-03", 1, "previsto")
     assert r["mensal"][0]["resultado"] < 0
-    assert any("Sobra negativa" in a["texto"] for a in r["alertas"])
+    assert any("Resultado negativo" in a["texto"] for a in r["alertas"])
 
 
 def test_limite_do_cartao_manual_e_organizze(con):
@@ -142,8 +139,8 @@ def test_exportar_excel_das_analises(con, base, tmp_path):
     arq = tmp_path / "a.xlsx"
     an.exportar_excel(dados, arq)
     wb = openpyxl.load_workbook(arq)
-    assert wb.sheetnames == ["Mensal (Realizado)", "Itens", "Cartão x mês", "Compras", "Alertas"]
-    assert wb["Mensal (Realizado)"]["B2"].value == 2000.0
+    assert wb.sheetnames == ["Mensal (Realizado)", "Lançamentos", "Cartão x mês", "Compras", "Alertas"]
+    assert wb["Mensal (Realizado)"]["D2"].value == 480.0  # faturas de março
     assert wb["Compras"].max_row == 4
 
 
