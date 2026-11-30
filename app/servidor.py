@@ -124,8 +124,23 @@ class Servidor(ThreadingHTTPServer):
         super().server_bind()
 
 
-def iniciar(porta: int = PORTA_PADRAO) -> Servidor:
+def _backups_diarios() -> None:
+    """Backup ao abrir e, com o app aberto, uma verificação por hora (cria só um por dia)."""
+    from app.backup import backup_diario
+    while True:
+        try:
+            con = conectar()
+            backup_diario(con)
+            con.close()
+        except Exception:  # backup nunca derruba o app
+            traceback.print_exc()
+        threading.Event().wait(3600)
+
+
+def iniciar(porta: int = PORTA_PADRAO, backup: bool = True) -> Servidor:
     """Sobe o servidor numa thread. Se a porta estiver ocupada, usa uma porta livre."""
+    if backup:
+        threading.Thread(target=_backups_diarios, daemon=True).start()
     try:
         srv = Servidor((HOST, porta), Manipulador)
     except OSError:

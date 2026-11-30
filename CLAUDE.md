@@ -22,6 +22,8 @@ com pywebview. Fale em português.
 - Só o servidor: `.venv\Scripts\python -m app.servidor`
 - Importar planilha: `.venv\Scripts\python -m app.importar_planilha ARQ.xlsx [--cartoes "A;B"]`
 - Testes: `.venv\Scripts\python -m pytest -q`
+- Executável e instalação: `instalador\construir.ps1` e `instalador\instalar.ps1` (PyInstaller onedir; instala em %LOCALAPPDATA%\Programs, sem admin)
+- App instalado sem console: erros em `%LOCALAPPDATA%\ControleFinanceiro\app.log`. A janela leva ~15 s na primeira abertura (WebView2).
 
 ## Arquitetura
 
@@ -29,7 +31,9 @@ com pywebview. Fale em português.
   Grupos fixos: receitas, essencial, estilo_vida, investimentos. Itens nunca são apagados: desativar (`ativo=0`).
 - `item_parcelas`: divisão do item no mês; `valor_cents NULL` = o restante do valor do mês.
 - `orcamento(item_id, ano, mes, valor_cents)`: valores mensais.
-- `app/api.py`: rotas JSON (`@rota`). POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
+- `app/api*.py`: rotas JSON (`@rota`), registradas no import em `servidor.py`. POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
+- `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: CSV/XLSX. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30) e Excel.
+- Comentários dentro das migrações não podem ter `;` dentro de comandos (o separador é `;`).
 - Dados em `%LOCALAPPDATA%\ControleFinanceiro` (ou `CF_DADOS`).
 
 ## Regras de negócio

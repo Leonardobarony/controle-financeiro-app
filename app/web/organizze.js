@@ -66,7 +66,23 @@ PAGINAS.config = async (el) => {
       </div>
       <p class="muted">O token é gerado em app.organizze.com.br, em Configurações &gt; API keys. Última atualização: ${quandoBR(e.ultima)}.</p>
       <div id="resTeste"></div>
-    </div>`;
+    </div>
+    <div class="painel" id="painelDados"></div>`;
+  api("/api/dados_info").then((d) => {
+    $("#painelDados", el).innerHTML = `<h2 style="margin-top:0">Dados e backup</h2>
+      <p>Banco: <code>${esc(d.banco)}</code></p>
+      <p>Backup automático diário (os 30 últimos): ${d.qtd_backups} arquivo(s)${d.ultimo_backup ? `, o último de ${dataBR(d.ultimo_backup)}` : ""}.</p>
+      <div class="acoes"><button class="primario" id="btExportar">Exportar para Excel</button>
+        <button id="btPastaBk">Abrir pasta de backups</button><span id="resExport" class="muted"></span></div>`;
+    $("#btPastaBk", el).onclick = () => api("/api/abrir_pasta", { json: { qual: "backups" } }).catch((e) => avisar(e.message, true));
+    $("#btExportar", el).onclick = async () => {
+      try {
+        const r = await api("/api/exportar", { json: {} });
+        $("#resExport", el).innerHTML = `Salvo em <code>${esc(r.arquivo)}</code> <button class="mini" id="btPastaExp">abrir pasta</button>`;
+        $("#btPastaExp", el).onclick = () => api("/api/abrir_pasta", { json: { qual: "exportacao" } });
+      } catch (e) { avisar(e.message, true); }
+    };
+  });
   $("#btSalvarCred", el).onclick = async () => {
     try {
       await api("/api/organizze/credenciais", { json: { email: $("#email", el).value, token: $("#token", el).value } });

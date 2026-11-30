@@ -17,3 +17,8 @@ dados/
 backups/
 .playwright-mcp/
 .env
+
+# Gerados pelo build
+*.spec
+instalador/icone.ico
+instalador/icone.png

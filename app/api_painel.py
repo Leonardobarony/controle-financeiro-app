@@ -41,3 +41,38 @@ def salvar_ligacoes(con, params, c):
 @rota("GET", "/api/inicio")
 def ver_inicio(con, params, c):
     return painel.inicio(con)
+
+
+# ---------------------------------------------------------------- backup e exportação
+@rota("POST", "/api/exportar")
+def exportar(con, params, c):
+    from app import backup
+    arq = backup.exportar_excel(con)
+    _ULTIMA_EXPORTACAO["pasta"] = str(arq.parent)
+    return {"arquivo": str(arq)}
+
+
+_ULTIMA_EXPORTACAO: dict = {}
+
+
+@rota("GET", "/api/dados_info")
+def dados_info(con, params, c):
+    from app.caminhos import arquivo_banco, pasta_backups
+    bks = sorted(pasta_backups().glob("controle_financeiro_????-??-??.db"))
+    return {"banco": str(arquivo_banco()), "backups": str(pasta_backups()), "qtd_backups": len(bks),
+            "ultimo_backup": bks[-1].name[20:30] if bks else None}
+
+
+@rota("POST", "/api/abrir_pasta")
+def abrir_pasta(con, params, c):
+    """Abre no Explorer só pastas conhecidas do app (nunca um caminho vindo da página)."""
+    import os
+    from app.caminhos import pasta_backups, pasta_dados
+    qual = (c or {}).get("qual")
+    pastas = {"backups": pasta_backups(), "dados": pasta_dados()}
+    if qual == "exportacao" and _ULTIMA_EXPORTACAO.get("pasta"):
+        pastas["exportacao"] = _ULTIMA_EXPORTACAO["pasta"]
+    if qual not in pastas:
+        raise ErroUsuario("Pasta desconhecida.")
+    os.startfile(str(pastas[qual]))  # noqa: S606 (só Windows)
+    return {"ok": True}

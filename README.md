@@ -15,9 +15,42 @@ dados ficam num banco SQLite local. A única conexão externa é a API do Organi
 | 4 | Cartões via Organizze (Configurações, token no Gerenciador de Credenciais, faturas e compras) | pronta (falta seu token) |
 | 5 | Importação de fatura CSV/XLSX (mapeamento salvo por banco, prévia, sem duplicar) | pronta |
 | 6 | Estilo de vida (ligação de categorias, limites, alertas, semanas) e Início | pronta |
-| 7 | Instalador Windows (atalho na área de trabalho e no menu Iniciar) | a fazer |
+| 7 | Instalador Windows (atalhos na área de trabalho e no menu Iniciar), backup diário e exportar para Excel | pronta |
 
-## Instalação (desenvolvimento)
+## Instalar no Windows (uso normal)
+
+```powershell
+cd C:\dev\Controle_Financeiro
+powershell -ExecutionPolicy Bypass -File instalador\construir.ps1   # roda os testes e gera dist\ControleFinanceiro
+powershell -ExecutionPolicy Bypass -File instalador\instalar.ps1    # copia e cria os atalhos
+```
+
+O programa vai para `%LOCALAPPDATA%\Programs\ControleFinanceiro`, com atalho
+**Controle Financeiro** na área de trabalho e no menu Iniciar, e abre em janela
+própria. Não precisa de administrador. Para atualizar, rode os dois comandos de
+novo (os dados não são tocados). Para remover:
+`powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\ControleFinanceiro\desinstalar.ps1"`.
+
+## Uso
+
+1. **Cartões**: cadastre os cartões (nome, fechamento, vencimento, fonte dos dados).
+2. **Importar planilha**: escolha o .xlsx e indique a forma de pagamento de cada item.
+   Pode importar de novo: itens existentes são atualizados, não duplicados.
+3. **Configurações**: e-mail e token do Organizze (ficam no Gerenciador de
+   Credenciais do Windows) e **Testar conexão**. Depois, **Atualizar do Organizze**
+   (no menu). Ao abrir, o app atualiza sozinho se os dados não forem de hoje.
+4. Sem Organizze: **Importar fatura (CSV ou XLSX)** em cada cartão.
+5. **Orçamento anual**, **Controle Semanal**, **Estilo de vida** e **Início** no dia a dia.
+
+## Dados, backup e Excel
+
+- Banco: `%LOCALAPPDATA%\ControleFinanceiro\controle_financeiro.db` (fora do código e do Git).
+- Backup automático diário em `...\ControleFinanceiro\backups` (mantém os 30 últimos).
+  Para restaurar: feche o app e copie um backup por cima do `controle_financeiro.db`.
+- **Configurações > Exportar para Excel** salva um .xlsx em Downloads.
+- Erros do app instalado ficam em `...\ControleFinanceiro\app.log`.
+
+## Desenvolvimento
 
 Requer Python 3.14.
 
@@ -25,37 +58,15 @@ Requer Python 3.14.
 cd C:\dev\Controle_Financeiro
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-```
-
-## Uso
-
-```powershell
 .venv\Scripts\python -m app.principal              # janela própria
 .venv\Scripts\python -m app.principal --navegador  # no navegador
+.venv\Scripts\python -m pytest -q                  # testes (dados fictícios)
 ```
 
-Ou duplo clique em `abrir_app.bat`.
-
-Primeiro uso: menu **Cartões** (cadastre os cartões), depois **Importar planilha**
-(escolha o .xlsx) e, na mesma tela, indique a forma de pagamento de cada item e
-clique em **Salvar formas de pagamento**. A importação pode ser repetida: itens
-existentes são atualizados, não duplicados.
-
-Importação pela linha de comando:
+Importação da planilha pela linha de comando:
 
 ```powershell
 .venv\Scripts\python -m app.importar_planilha "C:\caminho\planilha.xlsx" --cartoes "Cartão A;Cartão B"
 ```
 
-## Onde ficam os dados
-
-`%LOCALAPPDATA%\ControleFinanceiro\controle_financeiro.db` (fora da pasta do
-código e do Git). A variável de ambiente `CF_DADOS` muda a pasta (usada nos testes).
-
-## Testes
-
-```powershell
-.venv\Scripts\python -m pytest -q
-```
-
-Os testes usam uma planilha fictícia gerada na hora: nenhum nome ou valor real.
+A variável de ambiente `CF_DADOS` muda a pasta dos dados (usada nos testes).
