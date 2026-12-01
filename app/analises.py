@@ -177,6 +177,16 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
                        "cartao", c["nome"])
         tabela_cartoes.append(linha)
 
+    def janela(rows):
+        rec = sum(r["receita"] for r in rows)
+        desp = sum(r["despesa"] for r in rows)
+        cons = sum(r["consumo"] + r["faturas"] for r in rows)
+        return {"meses": len(rows), "receita": rec, "despesa": desp, "resultado": rec - desp,
+                "poupanca_pct": round((rec - cons) * 100 / rec, 1) if rec else None}
+
+    # o KPI do mês é sempre o 1º mês escolhido, mesmo vazio (antes do filtro abaixo)
+    kpi_mes = janela(mensal[:1])
+
     # Meses sem nenhum dado (tudo zero) não aparecem: nem na régua, nem nos gráficos, nem nas médias.
     def tem_dados(i):
         r, c = mensal[i], tabela_cartoes[i]
@@ -189,21 +199,15 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
     chaves = [chaves[i] for i in manter]
     validos = set(chaves)
     alertas = [a for a in alertas if a["mes"] is None or a["mes"] in validos]
+    compras = [c for c in compras if c["mes"] in validos]
 
     org = categorias_organizze(con, chaves)
     if base == "previsto":
         org["lancamentos"] = lanc_prev  # ranking por item do orçamento, com a origem onde é pago
 
-    def janela(rows):
-        rec = sum(r["receita"] for r in rows)
-        desp = sum(r["despesa"] for r in rows)
-        cons = sum(r["consumo"] + r["faturas"] for r in rows)
-        return {"meses": len(rows), "receita": rec, "despesa": desp, "resultado": rec - desp,
-                "poupanca_pct": round((rec - cons) * 100 / rec, 1) if rec else None}
-
     return {"base": base, "hoje": hoje.isoformat(),
             "periodo": {"inicio": chaves[0], "fim": chaves[-1], "meses": chaves},
-            "kpis": {"mes": janela(mensal[:1]), "periodo": janela(mensal)},
+            "kpis": {"mes": kpi_mes, "periodo": janela(mensal)},
             "mensal": mensal, "cartoes": [c["nome"] for c in cartoes],
             "tabela_cartoes": tabela_cartoes, "compras": compras, "alertas": alertas, **org}
 

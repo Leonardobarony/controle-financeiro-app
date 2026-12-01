@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.db import GRUPOS, NOMES_GRUPOS, Transacao
@@ -118,16 +119,42 @@ def gravar_valor(con, item_id: int, ano: int, mes: int, valor_cents: int, fonte:
                 (item_id, ano, mes, valor_cents, fonte))
 
 
-def aplicar_valores_de_fatura(con, item_id: int | None = None) -> int:
-    """Itens ligados a um cartão recebem, em cada mês dos anos do orçamento que tem fatura desse
-    cartão, o total da fatura que vence no mês. Mês sem fatura mantém o valor. Devolve quantos meses mudou."""
+def fatura_pronta(f, hoje: date | None = None) -> bool:
+    """Só fatura FECHADA e com valor a pagar substitui o orçado.
+    - importada de arquivo: o extrato já vem completo;
+    - do Organizze: fechada pela regra de mes.fatura_fechada; sem data de fechamento, quando o vencimento passou."""
+    from app.mes import fatura_fechada  # import local: mes importa este módulo
+    if f["total_cents"] <= 0:
+        return False
+    if f["fonte"] == "importacao":
+        return True
+    if f["fechamento"]:
+        return fatura_fechada(f["fechamento"], hoje)
+    return bool(f["vencimento"]) and fatura_fechada(f["vencimento"], hoje)
+
+
+def aplicar_valores_de_fatura(con, item_id: int | None = None, hoje: date | None = None) -> int:
+    """Itens ligados a um cartão recebem, em cada mês dos anos do orçamento com fatura fechada desse
+    cartão, o total da fatura que vence no mês. Mês sem fatura fechada mantém o valor orçado; se ele
+    estava marcado como "do Organizze" por uma fatura ainda aberta (versão antiga), perde a marca.
+    Devolve quantos meses realmente mudaram."""
     anos = {r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento")}
     sql = "SELECT * FROM itens WHERE valor_de_fatura_cartao_id IS NOT NULL" + (" AND id = ?" if item_id else "")
     n = 0
     for it in con.execute(sql, (item_id,) if item_id else ()).fetchall():
-        for f in con.execute("SELECT ano, mes, total_cents FROM faturas WHERE cartao_id = ?",
-                             (it["valor_de_fatura_cartao_id"],)).fetchall():
-            if f["ano"] in anos:
+        for f in con.execute("SELECT ano, mes, total_cents, fechamento, vencimento, fonte FROM faturas "
+                             "WHERE cartao_id = ?", (it["valor_de_fatura_cartao_id"],)).fetchall():
+            if f["ano"] not in anos:
+                continue
+            atual = con.execute("SELECT valor_cents, fonte FROM orcamento WHERE item_id = ? AND ano = ? AND mes = ?",
+                                (it["id"], f["ano"], f["mes"])).fetchone()
+            if not fatura_pronta(f, hoje):
+                if atual is not None and atual["fonte"] == "organizze":
+                    con.execute("UPDATE orcamento SET fonte = NULL WHERE item_id = ? AND ano = ? AND mes = ?",
+                                (it["id"], f["ano"], f["mes"]))
+                    n += 1
+                continue
+            if atual is None or atual["valor_cents"] != f["total_cents"] or atual["fonte"] != "organizze":
                 gravar_valor(con, it["id"], f["ano"], f["mes"], f["total_cents"], "organizze")
                 n += 1
     return n

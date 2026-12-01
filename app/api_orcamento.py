@@ -168,9 +168,17 @@ def salvar_item(con, params, c):
     aparece = 0 if c.get("aparece_semanal") is False else 1
     vf = c.get("valor_de_fatura_cartao_id") or None
     if vf is not None:
-        vf = int(vf)
-        if not con.execute("SELECT 1 FROM cartoes WHERE id = ?", (vf,)).fetchone():
+        vf = _int(vf, "Cartão da fatura")
+        k = con.execute("SELECT nome, ativo FROM cartoes WHERE id = ?", (vf,)).fetchone()
+        if k is None:
             raise ErroUsuario("Cartão da fatura não encontrado.")
+        # Sem dupla contagem: a fatura de um cartão ativo já entra na sobra pelo próprio cartão.
+        # Só confere quando a ligação ou a forma mudam: item antigo continua editável (renomear, desativar).
+        mudou = atual is None or (atual["valor_de_fatura_cartao_id"], atual["forma_pagamento"],
+                                  atual["cartao_id"]) != (vf, forma, cartao)
+        if mudou and k["ativo"] and not (forma == "cartao" and cartao == vf):
+            raise ErroUsuario(f"A fatura do cartão {k['nome']} já entra no orçamento pelo cartão. "
+                              f"Para o valor vir dessa fatura, a forma de pagamento do item precisa ser o cartão {k['nome']}.")
 
     # Desativar não apaga nada: o item some dos meses a partir da data escolhida.
     ativo = bool(c.get("ativo", True))
@@ -199,9 +207,8 @@ def salvar_item(con, params, c):
                 "cartao_id=?, forma_recebimento=?, inicio=?, fim=?, aparece_semanal=? WHERE id=?",
                 (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece, int(item_id)))
         con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (vf, int(item_id)))
-        if vf is not None:
-            orc.aplicar_valores_de_fatura(con, int(item_id))
-        else:  # sem ligação: os valores ficam, mas deixam de ser "do Organizze"
+        if vf is None or (atual is not None and atual["valor_de_fatura_cartao_id"] != vf):
+            # sem ligação (ou trocou de cartão): os valores ficam, mas deixam de ser "do Organizze"
             con.execute("UPDATE orcamento SET fonte = NULL WHERE item_id = ?", (int(item_id),))
         con.execute("DELETE FROM item_parcelas WHERE item_id = ?", (int(item_id),))
         for i, (dia, v, pct) in enumerate(parcelas):
@@ -213,6 +220,8 @@ def salvar_item(con, params, c):
             for m, v in enumerate(valores[:12], start=1):
                 if v not in (None, ""):
                     orc.gravar_valor(con, int(item_id), int(ano), m, _centavos(v))
+        if vf is not None:  # depois dos valores digitados: mês com fatura fechada fica com o total dela
+            orc.aplicar_valores_de_fatura(con, int(item_id))
     return {"id": int(item_id)}
 
 

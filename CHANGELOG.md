@@ -4,6 +4,18 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-11-30
 
+### Correções (revisão /code-review)
+- Item com valor da fatura: só fatura fechada e com valor a pagar substitui o orçado (aberta, futura,
+  zerada ou crédito não mexem). Importada de arquivo conta como completa; do Organizze sem fechamento
+  vale após o vencimento. Marcas antigas de fatura aberta são retiradas (o valor fica para revisar).
+- Item novo ligado ao cartão: a fatura fechada vale sobre os 12 valores digitados.
+- Sem dupla contagem: só liga a fatura de um cartão ativo se o item for pago nesse cartão
+  (itens antigos continuam editáveis).
+- Trocar o cartão ligado tira a marca "do Organizze" do cartão anterior; a sincronização conta só
+  os meses que mudaram; id de cartão inválido vira mensagem.
+- Análises: compras de meses escondidos saem da lista e do Excel; o card do mês é sempre o mês escolhido.
+- Guia "Como usar" atualizado (fatura fechada e regra do cartão ativo).
+
 ### Interface (revisão /frontend-design)
 - Barra lateral: o botão "Atualizar do Organizze" não cobre mais o menu em janelas baixas; o menu rola.
 - Foco visível ao navegar com Tab em todo o app (inclusive a lista de categorias das Análises).

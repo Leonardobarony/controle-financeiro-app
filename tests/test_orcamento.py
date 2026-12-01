@@ -188,7 +188,8 @@ def test_valor_vem_da_fatura_do_cartao(con):
     from datetime import date
     from app import faturas
     from tests.test_faturas import APIFalsa
-    mae = con.execute("INSERT INTO cartoes (nome, fonte) VALUES ('Cartao Outra Pessoa', 'importacao')").lastrowid
+    # cartão desativado: a fatura não entra na sobra pelo cartão, só pelo item (sem dupla contagem)
+    mae = con.execute("INSERT INTO cartoes (nome, fonte, ativo) VALUES ('Cartao Outra Pessoa', 'importacao', 0)").lastrowid
     iid = novo_item(con, "Fatura de outra pessoa", "essencial", ["999"] * 12, dia_vencimento=10, forma_pagamento="pix")
     # ligar: os meses com fatura recebem o total; os outros ficam como estavam
     con.execute("INSERT INTO faturas (cartao_id, ano, mes, total_cents, fonte) VALUES (?, 2030, 3, 123456, 'importacao')", (mae,))
@@ -211,3 +212,83 @@ def test_valor_vem_da_fatura_do_cartao(con):
     orc.aplicar_valores_de_fatura(con)
     assert orc.valor(con, iid, 2030, 3) == 123456
     assert next(i for i in orc.itens_do_ano(con, 2030) if i["id"] == iid)["fontes"][2] is None
+
+
+def _fatura(con, cartao, mes, total, fechamento, fonte="organizze"):
+    con.execute("INSERT INTO faturas (cartao_id, ano, mes, fechamento, total_cents, fonte) VALUES (?, 2030, ?, ?, ?, ?)",
+                (cartao, mes, fechamento, total, fonte))
+
+
+def test_fatura_so_fechada_e_positiva_substitui_o_orcado(con):
+    from datetime import date
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    iid = novo_item(con, "Fatura K", "essencial", ["1500"] * 12, forma_pagamento="cartao", cartao_id=k)
+    _fatura(con, k, 3, 200000, "2030-03-03")   # fechada
+    _fatura(con, k, 4, 8000, "2030-04-03")     # aberta (prévia)
+    _fatura(con, k, 5, 0, "2030-05-03")        # futura, zerada
+    _fatura(con, k, 6, -5000, "2030-02-03")    # crédito
+    con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (k, iid))
+    hoje = date(2030, 3, 20)
+    assert orc.aplicar_valores_de_fatura(con, hoje=hoje) == 1
+    assert [orc.valor(con, iid, 2030, mm) for mm in (3, 4, 5, 6)] == [200000, 150000, 150000, 150000]
+    assert orc.aplicar_valores_de_fatura(con, hoje=hoje) == 0          # nada mudou: conta zero
+    assert orc.aplicar_valores_de_fatura(con, hoje=date(2030, 4, 4)) == 1   # abril fechou
+    assert orc.valor(con, iid, 2030, 4) == 8000
+
+
+def test_item_novo_ligado_fica_com_a_fatura_fechada(con):
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    _fatura(con, k, 3, 123456, "2020-01-01")
+    iid = novo_item(con, "Fatura K", "essencial", ["500"] * 12, forma_pagamento="cartao", cartao_id=k,
+                    valor_de_fatura_cartao_id=k)
+    assert orc.valor(con, iid, 2030, 3) == 123456 and orc.valor(con, iid, 2030, 4) == 50000
+    assert next(i for i in orc.itens_do_ano(con, 2030) if i["id"] == iid)["fontes"][2] == "organizze"
+
+
+def test_ligar_fatura_de_cartao_ativo_sem_pagar_nele_e_recusado(con):
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    outro = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao J')").lastrowid
+    with pytest.raises(ErroUsuario, match="já entra no orçamento"):
+        novo_item(con, "Pix fatura", "essencial", ["1"] * 12, forma_pagamento="pix", valor_de_fatura_cartao_id=k)
+    with pytest.raises(ErroUsuario, match="já entra no orçamento"):
+        novo_item(con, "Outro", "essencial", ["1"] * 12, forma_pagamento="cartao", cartao_id=outro,
+                  valor_de_fatura_cartao_id=k)
+    with pytest.raises(ErroUsuario):
+        novo_item(con, "Id ruim", "essencial", forma_pagamento="pix", valor_de_fatura_cartao_id="abc")
+
+
+def test_trocar_o_cartao_ligado_limpa_a_marca_do_antigo(con):
+    a = con.execute("INSERT INTO cartoes (nome, ativo) VALUES ('Cartao A', 0)").lastrowid
+    b = con.execute("INSERT INTO cartoes (nome, ativo) VALUES ('Cartao B', 0)").lastrowid
+    _fatura(con, a, 1, 1000, "2020-01-01")
+    _fatura(con, b, 3, 3000, "2020-01-01")
+    corpo = {"nome": "Fatura", "grupo": "essencial", "forma_pagamento": "pix"}
+    iid = novo_item(con, valores=["9"] * 12, valor_de_fatura_cartao_id=a, **corpo)
+    ao.salvar_item(con, {}, {"id": iid, **corpo, "valor_de_fatura_cartao_id": b})
+    fontes = next(i for i in orc.itens_do_ano(con, 2030) if i["id"] == iid)["fontes"]
+    assert fontes[0] is None and fontes[2] == "organizze"
+    assert orc.valor(con, iid, 2030, 1) == 1000   # o valor fica; só deixa de ser "do Organizze"
+
+
+def test_marca_antiga_de_fatura_aberta_e_removida_e_organizze_sem_fechamento(con):
+    from datetime import date
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    iid = novo_item(con, "Fatura K", "essencial", ["1500"] * 12, forma_pagamento="cartao", cartao_id=k)
+    con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (k, iid))
+    _fatura(con, k, 4, 8000, "2030-04-03")                  # aberta, gravada pela versão antiga
+    orc.gravar_valor(con, iid, 2030, 4, 8000, "organizze")
+    con.execute("INSERT INTO faturas (cartao_id, ano, mes, vencimento, total_cents, fonte) "
+                "VALUES (?, 2030, 2, '2030-02-10', 7000, 'organizze')", (k,))   # sem fechamento, já venceu
+    assert orc.aplicar_valores_de_fatura(con, hoje=date(2030, 3, 20)) == 2
+    fontes = next(i for i in orc.itens_do_ano(con, 2030) if i["id"] == iid)["fontes"]
+    assert fontes[3] is None and orc.valor(con, iid, 2030, 4) == 8000   # perde a marca, valor fica para revisar
+    assert fontes[1] == "organizze" and orc.valor(con, iid, 2030, 2) == 7000
+
+
+def test_item_antigo_ligado_continua_editavel(con):
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    iid = novo_item(con, "Pix fatura", "essencial", ["1"] * 12, forma_pagamento="pix")
+    con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (k, iid))  # ligado na versão antiga
+    ao.salvar_item(con, {}, {"id": iid, "nome": "Pix fatura (renomeado)", "grupo": "essencial",
+                             "forma_pagamento": "pix", "valor_de_fatura_cartao_id": k})
+    assert con.execute("SELECT nome FROM itens WHERE id = ?", (iid,)).fetchone()[0] == "Pix fatura (renomeado)"

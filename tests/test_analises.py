@@ -196,4 +196,8 @@ def test_previsto_ignora_meses_que_so_tem_fatura_real(con, base):
         orc.gravar_valor(con, it["id"], 2030, 3, 0)   # março sem orçamento, mas com fatura real (fixture)
     r = an.calcular(con, "2030-03", 2, "previsto")
     assert r["periodo"]["meses"] == ["2030-04"]
-    assert an.calcular(con, "2030-03", 2, "realizado")["periodo"]["meses"] == ["2030-03"]
+    assert r["compras"] == []                         # compras de março somem junto com o mês
+    assert r["kpis"]["mes"]["receita"] == 0           # KPI do mês continua sendo março (vazio), não abril
+    real = an.calcular(con, "2030-03", 2, "realizado")
+    assert real["periodo"]["meses"] == ["2030-03"]
+    assert {c["mes"] for c in real["compras"]} == {"2030-03"}
