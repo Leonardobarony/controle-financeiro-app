@@ -172,8 +172,15 @@ def aplicar_extras(con: sqlite3.Connection, item_id: int, grupo: str, extras: di
                 if nome_c not in (None, ""):
                     c = next((x for x in con.execute("SELECT * FROM cartoes")
                               if normalizar(x["nome"]) == normalizar(nome_c)), None)
+                it = con.execute("SELECT * FROM itens WHERE id = ?", (item_id,)).fetchone()
+                fat = [] if c is None else orc.conflitos_fatura(
+                    con, c["id"], item_id, it["inicio"], it["fim"],
+                    e_fatura=it["valor_de_fatura_cartao_id"] == c["id"])
                 if c is None:
                     aviso(f"forma Cartão sem um cartão cadastrado válido ({nome_c!r}); forma não alterada")
+                elif fat:
+                    aviso(f"cartão {c['nome']} já tem o valor da fatura inteira em \"{fat[0]}\"; "
+                          f"pagar este item nele contaria duas vezes; forma não alterada")
                 else:
                     con.execute("UPDATE itens SET forma_pagamento = 'cartao', cartao_id = ? WHERE id = ?", (c["id"], item_id))
             else:

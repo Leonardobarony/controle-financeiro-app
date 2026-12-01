@@ -4,6 +4,13 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-11-30
 
+### Trava de dupla contagem no cartão
+- Cartão com item "fatura do cartão" (pago nele, valor vindo da fatura dele) não aceita outro item pago
+  nele no mesmo período, e vice-versa. Vale ao salvar item, na revisão da forma de pagamento (só os
+  cartões escolhidos) e na importação do modelo de planilha (forma não alterada, com aviso).
+- O período decide (item desativado sem fim ainda soma no cartão); verificação dentro da transação.
+- Guia "Como usar" atualizado.
+
 ### Visual (proposta /frontend-design)
 - Sobra/resultado em destaque (bloco escuro, número maior) no Orçamento, Início, Controle Semanal e Análises.
 - Grade do orçamento: faixas leves nas linhas, coluna do mês de hoje realçada e linha "Sobra Mensal"

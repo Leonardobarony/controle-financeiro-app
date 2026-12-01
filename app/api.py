@@ -166,4 +166,13 @@ def salvar_revisao(con, params, corpo):
                 cartao = None
             con.execute("UPDATE itens SET forma_pagamento = ?, cartao_id = ? WHERE id = ?",
                         (forma, cartao, int(x["id"])))
+        from app.orcamento import cartoes_com_dupla_contagem
+        # só os cartões escolhidos nesta revisão (um conflito antigo de outro cartão não trava a tela)
+        escolhidos = {int(x["cartao_id"]) for x in itens if x.get("forma") == "cartao" and x.get("cartao_id")}
+        dupla = cartoes_com_dupla_contagem(con, escolhidos)
+        if dupla:  # a exceção desfaz a transação inteira
+            d = dupla[0]
+            raise ErroUsuario(f"O cartão {d['cartao']} tem o item \"{d['item']}\" com o valor vindo da fatura "
+                              f"inteira; \"{d['outro']}\" pago nesse cartão contaria duas vezes. "
+                              f"Escolha outra forma de pagamento para ele.")
     return {"ok": True, "salvos": len(itens)}

@@ -122,6 +122,30 @@ def _ler_parcelas(lista) -> list[tuple[int, int | None, int | None]]:
     return parcelas
 
 
+def _conferir_cartao_com_item_de_fatura(con, atual, forma, cartao, vf, inicio, fim) -> None:
+    """Sem dupla contagem (ver orcamento.conflitos_fatura). Só confere quando forma, cartão, ligação
+    ou período mudam: um item antigo continua editável."""
+    if forma != "cartao" or cartao is None:
+        return
+    if atual is not None and (atual["forma_pagamento"], atual["cartao_id"], atual["valor_de_fatura_cartao_id"],
+                              atual["inicio"], atual["fim"]) == (forma, cartao, vf, inicio, fim):
+        return
+    nome = con.execute("SELECT nome FROM cartoes WHERE id = ?", (cartao,)).fetchone()["nome"]
+    item_id = atual["id"] if atual is not None else None
+    if vf == cartao:  # este item passa a ser "a fatura do cartão": não pode haver outros pagos nele
+        outros = orc.conflitos_fatura(con, cartao, item_id, inicio, fim, e_fatura=True)
+        if outros:
+            lista = ", ".join(outros[:5]) + ("…" if len(outros) > 5 else "")
+            raise ErroUsuario(f"O cartão {nome} já tem itens pagos nele no mesmo período ({lista}). Com o valor "
+                              f"vindo da fatura, este item já representa a fatura inteira e esses itens contariam "
+                              f"duas vezes. Mude a forma de pagamento deles ou encerre o período deles antes.")
+    else:  # item comum pago no cartão: não pode haver um item "fatura do cartão" no mesmo período
+        fat = orc.conflitos_fatura(con, cartao, item_id, inicio, fim, e_fatura=False)
+        if fat:
+            raise ErroUsuario(f"O item \"{fat[0]}\" já representa a fatura inteira do cartão {nome} "
+                              f"(valor vem da fatura). Um item pago nesse cartão no mesmo período seria contado duas vezes.")
+
+
 @rota("POST", "/api/itens/salvar")
 def salvar_item(con, params, c):
     nome = (c.get("nome") or "").strip()
@@ -190,6 +214,7 @@ def salvar_item(con, params, c):
             fim = inicio
 
     with Transacao(con):
+        _conferir_cartao_com_item_de_fatura(con, atual, forma, cartao, vf, inicio, fim)  # dentro do lock
         if atual is None:
             ordem = con.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM itens WHERE grupo = ?",
                                 (grupo,)).fetchone()[0]

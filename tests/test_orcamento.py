@@ -292,3 +292,57 @@ def test_item_antigo_ligado_continua_editavel(con):
     ao.salvar_item(con, {}, {"id": iid, "nome": "Pix fatura (renomeado)", "grupo": "essencial",
                              "forma_pagamento": "pix", "valor_de_fatura_cartao_id": k})
     assert con.execute("SELECT nome FROM itens WHERE id = ?", (iid,)).fetchone()[0] == "Pix fatura (renomeado)"
+
+
+def test_cartao_com_item_fatura_nao_aceita_outros_itens(con):
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    fat = novo_item(con, "Fatura K", "essencial", ["1500"] * 12, forma_pagamento="cartao", cartao_id=k,
+                    valor_de_fatura_cartao_id=k)
+    # item comum pago no mesmo cartão: recusado
+    with pytest.raises(ErroUsuario, match="representa a fatura inteira"):
+        novo_item(con, "Mercado", "estilo_vida", ["400"] * 12, forma_pagamento="cartao", cartao_id=k)
+    # desativado sem fim continua somando no orçado do cartão: também recusado
+    with pytest.raises(ErroUsuario, match="representa a fatura inteira"):
+        novo_item(con, "Antigo", "estilo_vida", ["1"] * 12, forma_pagamento="cartao", cartao_id=k, ativo=False)
+    # o próprio item fatura continua editável
+    ao.salvar_item(con, {}, {"id": fat, "nome": "Fatura K (renomeada)", "grupo": "essencial",
+                             "forma_pagamento": "cartao", "cartao_id": k, "valor_de_fatura_cartao_id": k})
+    # ligar a fatura num cartão que já tem itens pagos: recusado
+    j = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao J')").lastrowid
+    novo_item(con, "Feira", "estilo_vida", ["50"] * 12, forma_pagamento="cartao", cartao_id=j)
+    with pytest.raises(ErroUsuario, match="já tem itens pagos nele"):
+        novo_item(con, "Fatura J", "essencial", ["1"] * 12, forma_pagamento="cartao", cartao_id=j,
+                  valor_de_fatura_cartao_id=j)
+
+
+def test_revisao_da_forma_tambem_tem_a_trava(con):
+    from app import api
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    novo_item(con, "Fatura K", "essencial", ["1500"] * 12, forma_pagamento="cartao", cartao_id=k,
+              valor_de_fatura_cartao_id=k)
+    outro = novo_item(con, "Mercado", "estilo_vida", ["400"] * 12, forma_pagamento="pix")
+    with pytest.raises(ErroUsuario, match="contaria duas vezes"):
+        api.salvar_revisao(con, {}, {"itens": [{"id": outro, "forma": "cartao", "cartao_id": k}]})
+    assert con.execute("SELECT forma_pagamento FROM itens WHERE id = ?", (outro,)).fetchone()[0] == "pix"
+
+
+def test_trava_so_vale_no_mesmo_periodo(con):
+    j = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao J')").lastrowid
+    novo_item(con, "Parcela TV", "essencial", ["100"] * 6, forma_pagamento="cartao", cartao_id=j,
+              inicio="2029-01", fim="2029-12")
+    fat = novo_item(con, "Fatura J", "essencial", ["1"] * 12, forma_pagamento="cartao", cartao_id=j,
+                    valor_de_fatura_cartao_id=j, inicio="2030-01")          # não cruza: aceito
+    with pytest.raises(ErroUsuario, match="mesmo período"):
+        ao.salvar_item(con, {}, {"id": fat, "nome": "Fatura J", "grupo": "essencial", "forma_pagamento": "cartao",
+                                 "cartao_id": j, "valor_de_fatura_cartao_id": j, "inicio": "2029-06"})
+
+
+def test_revisao_nao_trava_por_conflito_antigo_de_outro_cartao(con):
+    from app import api
+    k = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao K')").lastrowid
+    f = novo_item(con, "Fatura K", "essencial", ["1"] * 12, forma_pagamento="cartao", cartao_id=k)
+    novo_item(con, "Mercado", "estilo_vida", ["1"] * 12, forma_pagamento="cartao", cartao_id=k)
+    con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (k, f))   # conflito de versão antiga
+    agua = novo_item(con, "Agua", "essencial", ["1"] * 12, forma_pagamento="boleto")
+    api.salvar_revisao(con, {}, {"itens": [{"id": agua, "forma": "pix"}]})
+    assert con.execute("SELECT forma_pagamento FROM itens WHERE id = ?", (agua,)).fetchone()[0] == "pix"

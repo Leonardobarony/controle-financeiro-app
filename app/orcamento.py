@@ -119,6 +119,35 @@ def gravar_valor(con, item_id: int, ano: int, mes: int, valor_cents: int, fonte:
                 (item_id, ano, mes, valor_cents, fonte))
 
 
+# ---------------------------------------------------------------- item "fatura do cartão" (sem dupla contagem)
+# Um item pago no cartão X com o valor vindo da fatura de X já representa a fatura inteira: outro item
+# pago em X no mesmo período seria somado de novo no orçado do cartão (mes.orcado_cartao soma por
+# período, esteja o item ativo ou não).
+_CRUZA = ("(a.inicio IS NULL OR b.fim IS NULL OR a.inicio <= b.fim) AND "
+          "(b.inicio IS NULL OR a.fim IS NULL OR b.inicio <= a.fim)")
+
+
+def conflitos_fatura(con, cartao_id: int, item_id: int | None, inicio, fim, e_fatura: bool) -> list[str]:
+    """Nomes dos itens que contariam duas vezes com este item (id, período) pago no cartão.
+    e_fatura: este item é a "fatura do cartão" -> conflita com qualquer outro pago no cartão;
+    senão -> conflita com um item "fatura do cartão" desse cartão."""
+    filtro = "" if e_fatura else "AND b.valor_de_fatura_cartao_id = b.cartao_id"
+    sql = (f"SELECT b.nome FROM (SELECT ? inicio, ? fim) a, itens b WHERE b.forma_pagamento = 'cartao' "
+           f"AND b.cartao_id = ? AND b.id <> ? {filtro} AND {_CRUZA} ORDER BY b.nome")
+    return [r[0] for r in con.execute(sql, (inicio or None, fim or None, cartao_id, item_id or -1))]
+
+
+def cartoes_com_dupla_contagem(con, cartoes: set[int] | None = None) -> list[dict]:
+    """Pares (cartão, item fatura, outro item) que hoje contariam duas vezes; só dos cartões pedidos."""
+    pares = [dict(r) for r in con.execute(
+        "SELECT a.cartao_id, k.nome cartao, a.nome item, b.nome outro FROM itens a "
+        "JOIN cartoes k ON k.id = a.cartao_id JOIN itens b ON b.forma_pagamento = 'cartao' "
+        "AND b.cartao_id = a.cartao_id AND b.id <> a.id "
+        f"WHERE a.forma_pagamento = 'cartao' AND a.valor_de_fatura_cartao_id = a.cartao_id AND {_CRUZA} "
+        "ORDER BY k.nome, b.nome")]
+    return [p for p in pares if cartoes is None or p["cartao_id"] in cartoes]
+
+
 def fatura_pronta(f, hoje: date | None = None) -> bool:
     """Só fatura FECHADA e com valor a pagar substitui o orçado.
     - importada de arquivo: o extrato já vem completo;
