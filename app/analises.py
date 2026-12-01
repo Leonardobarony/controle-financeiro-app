@@ -180,8 +180,9 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
     # Meses sem nenhum dado (tudo zero) não aparecem: nem na régua, nem nos gráficos, nem nas médias.
     def tem_dados(i):
         r, c = mensal[i], tabela_cartoes[i]
+        # só o que a base mostra: no Previsto, fatura real de um mês fora do orçamento não conta
         return any(r[x] for x in ("receita", "consumo", "investimentos", "faturas")) or any(
-            v["valor"] or v["fatura"] or v["compras"] for v in c["cartoes"].values())
+            v["valor"] for v in c["cartoes"].values())
     manter = [i for i in range(len(chaves)) if tem_dados(i)] or list(range(len(chaves)))
     mensal = [mensal[i] for i in manter]
     tabela_cartoes = [tabela_cartoes[i] for i in manter]

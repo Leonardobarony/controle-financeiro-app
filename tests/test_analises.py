@@ -187,3 +187,13 @@ def test_meses_sem_dados_nao_aparecem(con, base):
     assert r["periodo"]["meses"] == ["2030-03", "2030-04", "2030-07", "2030-08"]
     assert [x["mes"] for x in r["mensal"]] == r["periodo"]["meses"]
     assert len(r["tabela_cartoes"]) == 4 and r["kpis"]["periodo"]["meses"] == 4
+
+
+
+def test_previsto_ignora_meses_que_so_tem_fatura_real(con, base):
+    from app import orcamento as orc
+    for it in con.execute("SELECT id FROM itens").fetchall():
+        orc.gravar_valor(con, it["id"], 2030, 3, 0)   # março sem orçamento, mas com fatura real (fixture)
+    r = an.calcular(con, "2030-03", 2, "previsto")
+    assert r["periodo"]["meses"] == ["2030-04"]
+    assert an.calcular(con, "2030-03", 2, "realizado")["periodo"]["meses"] == ["2030-03"]
