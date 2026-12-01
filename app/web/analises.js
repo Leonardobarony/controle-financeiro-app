@@ -86,7 +86,7 @@ PAGINAS.analises = async (el) => {
       <label>Categoria <select id="anCat"></select></label>
       <div class="chips" id="anChips"></div>
       <button id="anLimpar">Limpar filtros</button>
-      <button id="anExportar" style="margin-left:auto">Exportar para Excel</button>
+      <button id="anExportar" class="empurra">Exportar para Excel</button>
     </div>
     <section class="regua-box"><div class="regua-cab"><b id="reguaTit"></b> <span class="muted" id="reguaSub"></span></div><div class="regua" id="anRegua"></div></section>
     <div id="anCorpo"></div>`;
@@ -203,7 +203,7 @@ function abaCartoes(D) {
     <section class="painel"><h2>Cartão × mês</h2><div class="rolagem">${tabCM}</div>
       <p class="muted">"≠ compras": a soma das compras difere da fatura em mais de R$ 1,00. Limite: em Cartões (vem do Organizze ou digitado).</p></section>
     <section class="painel"><h2>Por cartão e categoria</h2><div class="rolagem">${tabCat}</div></section>
-    <section class="painel"><h2>Compras</h2><input type="search" id="anBusca" placeholder="Buscar descrição ou categoria…" value="${esc(AN.busca)}" style="width:min(380px,100%)">
+    <section class="painel"><h2>Compras</h2><input type="search" id="anBusca" placeholder="Buscar descrição ou categoria…" value="${esc(AN.busca)}" class="busca">
       <div class="rolagem" id="anCompras">${tabelaCompras(D)}</div></section>
     <section class="painel"><h2>Alertas de cartões</h2>${alertas.length ? `<ul class="lista">${alertas.map((a) => `<li>${esc(a.texto)}</li>`).join("")}</ul>` : '<p class="muted">Nenhum alerta no filtro.</p>'}</section>`;
 }
@@ -429,7 +429,7 @@ function tabelaOrcOrg(D) {
   const to = somaA(l, (k) => k.o), tp = somaA(l, (k) => k.p);
   return `<table><thead><tr><th>Categoria</th><th class="num">Orçado</th><th class="num">Planejado</th><th>Uso</th><th class="num">%</th></tr></thead>
     <tbody>${l.map((k) => `<tr data-cat="${esc(k.c)}" class="clicavel"><td>${esc(k.c)}</td><td class="num">${fmt(k.o)}</td><td class="num">${fmt(k.p)}</td>
-      <td style="width:150px">${barra(k.u, k.u > 100 ? "100" : k.u > 80 ? "80" : null)}</td><td class="num ${k.u > 100 ? "neg" : ""}">${icone(k.u)} ${pctBR(k.u)}</td></tr>`).join("")}</tbody>
+      <td class="col-barra">${barra(k.u, k.u > 100 ? "100" : k.u > 80 ? "80" : null)}</td><td class="num ${k.u > 100 ? "neg" : ""}">${icone(k.u)} ${pctBR(k.u)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td><b>Total</b></td><td class="num"><b>${fmt(to)}</b></td><td class="num"><b>${fmt(tp)}</b></td><td></td><td class="num"><b>${pctBR(to ? tp * 100 / to : null)}</b></td></tr></tfoot></table>`;
 }
 

@@ -61,7 +61,7 @@ PAGINAS.cartoes = async (el) => {
     </select>`;
   const linha = (c) => `
     <tr data-id="${c.id ?? ""}">
-      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" style="width:240px"></td>
+      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" class="larg-g"></td>
       <td><input name="dia_fechamento" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
       <td><input name="dia_vencimento" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
       <td><select name="fonte">
@@ -69,7 +69,7 @@ PAGINAS.cartoes = async (el) => {
         <option value="importacao" ${c.fonte === "importacao" ? "selected" : ""}>Importação de fatura</option>
       </select></td>
       <td>${selOrg(c)}</td>
-      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="${c.fonte === "importacao" ? "digite" : "do Organizze"}" style="width:110px" title="${c.limite_manual ? "Digitado por você" : "Vem do Organizze (deixe vazio para manter)"}"></td>
+      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="${c.fonte === "importacao" ? "digite" : "do Organizze"}" class="larg-p" title="${c.limite_manual ? "Digitado por você" : "Vem do Organizze (deixe vazio para manter)"}"></td>
       <td><label><input name="ativo" type="checkbox" ${c.ativo !== 0 ? "checked" : ""}> ativo</label></td>
       <td><button data-salvar>Salvar</button></td>
       <td>${c.id ? `<button data-importar="${c.id}" data-nome="${esc(c.nome)}">Importar fatura (CSV ou XLSX)</button>` : ""}</td>
@@ -107,7 +107,7 @@ function relatorioHTML(r, quando) {
     `<div class="kpi"><div class="rot">${esc({ receitas: "Receitas", essencial: "Essencial", estilo_vida: "Estilo de vida", investimentos: "Investimentos" }[g])} · ${v.itens} itens</div><div class="val">${fmt(v.total_ano_cents)}</div><div class="rot">total em ${r.ano}</div></div>`).join("");
   return `<div class="painel">
     <b>Última importação:</b> ${esc(r.arquivo)} · orçamento ${r.ano} <span class="muted">(${esc(quando || "")})</span>
-    <div class="cartoes-resumo" style="margin-top:12px">${grupos}</div>
+    <div class="cartoes-resumo respiro-topo">${grupos}</div>
     <p>${r.criados.length} itens novos, ${r.atualizados.length} atualizados.</p>
     ${lista("Fórmulas convertidas", r.formulas, true)}
     ${lista("Vencimentos e parcelas lidos da aba semanal", r.vencimentos)}
@@ -163,7 +163,7 @@ PAGINAS.importar = async (el) => {
   el.innerHTML = `<h1>Importar planilha</h1>
     <p class="sub">Lê as abas Orçamento_AAAA e Controle Semanal (planilha original) ou o modelo padrão de <a href="#exportar">Exportar planilha</a> (com cartões e formas de pagamento). Pode importar de novo: itens já existentes são atualizados, não duplicados; as formas de pagamento salvas só mudam se a planilha trouxer outra.</p>
     ${semCartao ? '<div class="painel">Cadastre os cartões antes (menu <a href="#cartoes">Cartões</a>) para poder escolhê-los como forma de pagamento.</div>' : ""}
-    <div class="painel acoes" style="margin:0 0 16px">
+    <div class="painel acoes">
       <input type="file" id="arq" accept=".xlsx,.xlsm">
       <button class="primario" id="btImportar">Importar</button>
     </div>

@@ -6,7 +6,7 @@ PAGINAS.exportar = async (el) => {
     <p class="sub">Gera uma planilha .xlsx no formato padrão do app. Preencha no Excel e importe em <a href="#importar">Importar planilha</a>.</p>
     <div class="painel">
       <div class="linha-campos"><label class="campo">Ano do orçamento${navMes(p.ano, 1, { id: "expAno", soAno: true })}</label></div>
-      <div class="cartoes-resumo" style="margin-top:14px">
+      <div class="cartoes-resumo respiro-topo">
         <div class="kpi"><div class="rot">Para quem vai começar do zero</div>
           <p>Modelo vazio, com as seções, os meses, a aba de cartões e as listas para escolher.</p>
           <button class="primario" id="btVazio">Baixar modelo vazio</button></div>

@@ -14,7 +14,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   const dlg = $("#dlgGlobal");
   const st = { arquivo: null, leitura: null, excluir: new Set(), primeiraPrevia: true };
   dlg.innerHTML = `<div class="dlg-corpo importacao">
-    <h2 style="margin-top:0">Importar fatura · ${esc(nomeCartao)}</h2>
+    <h2>Importar fatura · ${esc(nomeCartao)}</h2>
     <div class="linha-campos"><input type="file" id="impArq" accept=".csv,.xlsx,.xlsm,.txt"><span id="impAbas"></span></div>
     <div id="impMapa"></div>
     <div id="impPrevia"></div>
@@ -111,13 +111,13 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
         <h3>Prévia</h3>
         <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b> · ${p.duplicadas} já importadas · ${p.ignoradas} ignoradas · ${p.excluidas} deixadas de fora.
           Fatura: ${fmt(p.total_fatura_atual)} → <b>${fmt(p.total_fatura_depois)}</b>.</p>
-        <div class="tabela" style="max-height:320px;overflow:auto"><table><thead><tr><th>Importar</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
+        <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
         <tbody>${p.linhas.map((l) => l.status === "ignorada"
           ? `<tr class="fechada"><td></td><td colspan="5">${esc((l.bruto || []).join(" · "))} <span class="muted">(${esc(l.erro)})</span></td><td>${ROT.ignorada}</td></tr>`
           : `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" ? "disabled" : ""}></td>
              <td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${esc(l.parcela || "")}</td><td>${esc(l.categoria || "")}</td>
              <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
-        <div class="linha-campos"><label class="campo">Salvar este mapeamento como (nome do banco)<input id="impNomePerfil" value="${esc(st.leitura.perfil || "")}" placeholder="ex.: Banco X" style="width:220px"></label></div>`;
+        <div class="linha-campos"><label class="campo">Salvar este mapeamento como (nome do banco)<input id="impNomePerfil" value="${esc(st.leitura.perfil || "")}" placeholder="ex.: Banco X" class="larg-g"></label></div>`;
       $("#impPrevia", dlg).onchange = (e) => {
         if (!e.target.matches("[data-idx]")) return;
         const i = +e.target.dataset.idx;

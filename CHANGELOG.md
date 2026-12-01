@@ -4,6 +4,12 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-11-30
 
+### Interface (revisão /frontend-design)
+- Barra lateral: o botão "Atualizar do Organizze" não cobre mais o menu em janelas baixas; o menu rola.
+- Foco visível ao navegar com Tab em todo o app (inclusive a lista de categorias das Análises).
+- Cores do CSS reunidas em variáveis; regras repetidas unificadas.
+- Estilos fixos que estavam nos JS viraram classes do CSS (ficam só larguras/alturas que vêm dos dados).
+
 ### Processo
 - Fluxo de entrega definido: revisão (`/code-review` e, se mexer na interface, `/frontend-design`),
   teste e aprovação do usuário, depois guia "Como usar", este histórico, commit e push.

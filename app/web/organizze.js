@@ -56,10 +56,10 @@ PAGINAS.config = async (el) => {
   el.innerHTML = `<h1>Configurações</h1>
     <p class="sub">O e-mail e o token ficam no Gerenciador de Credenciais do Windows, nunca no banco do app. O app só lê o Organizze.</p>
     <div class="painel">
-      <h2 style="margin-top:0">Organizze</h2>
+      <h2>Organizze</h2>
       <div class="linha-campos">
-        <label class="campo">E-mail da conta<input id="email" type="email" value="${esc(e.email)}" style="width:260px" autocomplete="off"></label>
-        <label class="campo">Token da API<input id="token" type="password" placeholder="${e.tem_token ? "•••••• (salvo; deixe vazio para manter)" : "cole o token aqui"}" style="width:300px" autocomplete="off"></label>
+        <label class="campo">E-mail da conta<input id="email" type="email" value="${esc(e.email)}" class="larg-g" autocomplete="off"></label>
+        <label class="campo">Token da API<input id="token" type="password" placeholder="${e.tem_token ? "•••••• (salvo; deixe vazio para manter)" : "cole o token aqui"}" class="larg-gg" autocomplete="off"></label>
         <button class="primario" id="btSalvarCred">Salvar</button>
         <button id="btTestar" ${e.configurado ? "" : "disabled"}>Testar conexão</button>
         <button id="btRemover" ${e.configurado ? "" : "disabled"}>Remover</button>
@@ -69,7 +69,7 @@ PAGINAS.config = async (el) => {
     </div>
     <div class="painel" id="painelDados"></div>`;
   api("/api/dados_info").then((d) => {
-    $("#painelDados", el).innerHTML = `<h2 style="margin-top:0">Dados e backup</h2>
+    $("#painelDados", el).innerHTML = `<h2>Dados e backup</h2>
       <p>Banco: <code>${esc(d.banco)}</code></p>
       <p>Backup automático diário (os 30 últimos): ${d.qtd_backups} arquivo(s)${d.ultimo_backup ? `, o último de ${dataBR(d.ultimo_backup)}` : ""}.</p>
       <div class="acoes"><button class="primario" id="btExportar">Exportar para Excel</button>
@@ -116,7 +116,7 @@ async function abrirCompras(cartaoId, ano, mes, nome) {
     const r = await api(`/api/fatura?cartao_id=${cartaoId}&ano=${ano}&mes=${mes}`);
     const total = r.fatura ? r.fatura.total_cents : 0;
     dlg.innerHTML = `<div class="dlg-corpo">
-      <h2 style="margin-top:0">${esc(nome)} · fatura de ${NOMES_MES[mes - 1]}/${ano}</h2>
+      <h2>${esc(nome)} · fatura de ${NOMES_MES[mes - 1]}/${ano}</h2>
       ${r.fatura ? `<p class="muted">Vencimento ${dataBR(r.fatura.vencimento)} · fechamento ${dataBR(r.fatura.fechamento) || "—"} · total <b>${fmt(total)}</b> · fonte ${r.fatura.fonte === "organizze" ? "Organizze" : "importação"}</p>`
         : '<p class="muted">Sem dados desta fatura. Atualize do Organizze ou importe o arquivo da fatura.</p>'}
       ${r.categorias.map((g) => `<details class="compras-cat"><summary><span>${esc(g.categoria)} <span class="muted">(${g.compras.length})</span></span><b>${fmt(g.total)}</b></summary>

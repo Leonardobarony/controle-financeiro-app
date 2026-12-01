@@ -190,7 +190,7 @@ function linhaParcela(p = {}) {
       <option value="percentual" ${tipo === "percentual" ? "selected" : ""}>percentual (%)</option>
       <option value="restante" ${tipo === "restante" ? "selected" : ""}>o restante do mês</option>
     </select></label>
-    <label class="campo">Valor<input name="p_valor" value="${esc(valor)}" style="width:100px" ${tipo === "restante" ? "disabled" : ""}></label>
+    <label class="campo">Valor<input name="p_valor" value="${esc(valor)}" class="larg-p" ${tipo === "restante" ? "disabled" : ""}></label>
     <button type="button" class="mini" data-remover>remover</button></div>`;
 }
 
@@ -264,14 +264,14 @@ function abrirEditor(el, it, grupoNovo) {
       </div>
       <div class="linha-campos">
         <label class="campo">Reajustar a partir do mês<select name="reaj_tipo"><option value="percentual">em %</option><option value="valor">para um valor novo (R$)</option></select></label>
-        <label class="campo">Quanto<input name="reaj_valor" placeholder="ex.: 5 ou 1.234,56" style="width:130px"></label>
+        <label class="campo">Quanto<input name="reaj_valor" placeholder="ex.: 5 ou 1.234,56" class="larg-m"></label>
         <button type="button" id="btReajustar">Reajustar</button>
       </div>
     </fieldset>
 
     <fieldset><legend>Situação</legend>
       <label><input type="checkbox" name="ativo" ${it.ativo ? "checked" : ""}> ativo</label>
-      <label class="campo" style="margin-left:14px">Ao desativar, a partir de${navMes(hoje.getFullYear(), hoje.getMonth() + 1, { id: "desativar", nome: "desativar_a_partir" })}</label>
+      <label class="campo afastado">Ao desativar, a partir de${navMes(hoje.getFullYear(), hoje.getMonth() + 1, { id: "desativar", nome: "desativar_a_partir" })}</label>
       <p class="muted">Desativar não apaga o histórico: o item deixa de valer a partir do mês escolhido.</p>
     </fieldset>`}
 

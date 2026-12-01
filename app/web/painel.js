@@ -41,7 +41,7 @@ PAGINAS.estilo = async (el) => {
     <div class="grade-wrap"><table class="grade estilo">
       <thead><tr><th class="rot">Item</th><th class="num">Limite</th>
         ${e.semanas.map((s) => `<th class="num">Semana ${s.semana}<br><span class="muted">${dd(s.inicio)}–${dd(s.fim)}/${mm}</span></th>`).join("")}
-        <th class="num">Gasto</th><th class="num">Saldo</th><th style="width:170px">% usado</th></tr></thead>
+        <th class="num">Gasto</th><th class="num">Saldo</th><th class="col-barra">% usado</th></tr></thead>
       <tbody>${e.itens.map(linha).join("") || `<tr><td colspan="9" class="muted">Nenhum item de Estilo de vida neste mês.</td></tr>`}
         <tr class="grupo"><th class="rot">Total</th><td class="num" id="totLim"></td>
         ${e.semanas.map((s) => `<td class="num" data-tot-semana="${s.semana}"></td>`).join("")}<td class="num" id="totGasto"></td><td class="num" id="totSaldo"></td><td></td></tr>
@@ -136,7 +136,7 @@ PAGINAS.inicio = async (el) => {
           <td class="num">${c.realizado === null ? '<span class="muted">sem dados</span>' : fmt(c.realizado)}</td>
           <td class="num ${c.diferenca > 0 ? "neg" : ""}">${c.diferenca === null ? "" : fmt(c.diferenca)}</td></tr>`).join("")}</tbody></table></div>
       <div class="painel"><h2>Estilo de vida acima de 80%</h2>
-        ${d.estilo_acima.length ? `<table><tbody>${d.estilo_acima.map((l) => `<tr><td>${esc(l.nome)}</td><td style="width:140px">${barra(l.pct === null ? 100 : l.pct, l.alerta)}</td><td class="num ${l.alerta === "100" ? "neg" : ""}">${l.pct === null ? "sem limite" : `${l.pct.toLocaleString("pt-BR")}%`}</td><td class="num">${fmt(l.gasto)} de ${fmt(l.limite)}</td></tr>`).join("")}</tbody></table>`
+        ${d.estilo_acima.length ? `<table><tbody>${d.estilo_acima.map((l) => `<tr><td>${esc(l.nome)}</td><td class="col-barra">${barra(l.pct === null ? 100 : l.pct, l.alerta)}</td><td class="num ${l.alerta === "100" ? "neg" : ""}">${l.pct === null ? "sem limite" : `${l.pct.toLocaleString("pt-BR")}%`}</td><td class="num">${fmt(l.gasto)} de ${fmt(l.limite)}</td></tr>`).join("")}</tbody></table>`
           : '<p class="muted">Todos os itens abaixo de 80% do limite.</p>'}</div>
     </div>`;
 };
