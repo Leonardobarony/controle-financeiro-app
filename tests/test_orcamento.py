@@ -182,3 +182,32 @@ def test_valor_invalido_na_celula(con):
         ao.salvar_valor(con, {}, {"item_id": iid, "ano": 2030, "mes": 1, "valor": "abc"})
     r = ao.salvar_valor(con, {}, {"item_id": iid, "ano": 2030, "mes": 1, "valor": "1.234,56"})
     assert r["totais"]["grupos"]["essencial"][0] == 123456
+
+
+def test_valor_vem_da_fatura_do_cartao(con):
+    from datetime import date
+    from app import faturas
+    from tests.test_faturas import APIFalsa
+    mae = con.execute("INSERT INTO cartoes (nome, fonte) VALUES ('Cartao Outra Pessoa', 'importacao')").lastrowid
+    iid = novo_item(con, "Fatura de outra pessoa", "essencial", ["999"] * 12, dia_vencimento=10, forma_pagamento="pix")
+    # ligar: os meses com fatura recebem o total; os outros ficam como estavam
+    con.execute("INSERT INTO faturas (cartao_id, ano, mes, total_cents, fonte) VALUES (?, 2030, 3, 123456, 'importacao')", (mae,))
+    ao.salvar_item(con, {}, {"id": iid, "nome": "Fatura de outra pessoa", "grupo": "essencial", "dia_vencimento": 10,
+                             "forma_pagamento": "pix", "valor_de_fatura_cartao_id": mae})
+    assert orc.valor(con, iid, 2030, 3) == 123456 and orc.valor(con, iid, 2030, 4) == 99900
+    it = next(i for i in orc.itens_do_ano(con, 2030) if i["id"] == iid)
+    assert it["fontes"][2] == "organizze" and it["fontes"][3] is None
+    # a forma continua Pix: no Previsto entra uma vez só (consumo), o cartão não tem orçado
+    assert it["forma_pagamento"] == "pix"
+    # atualização do Organizze troca o que foi digitado no mês com fatura
+    ao.salvar_valor(con, {}, {"item_id": iid, "ano": 2030, "mes": 3, "valor": "1"})
+    assert orc.valor(con, iid, 2030, 3) == 100
+    faturas.sincronizar(con, APIFalsa(), hoje=date(2030, 3, 2))   # a atualização reaplica as faturas
+    assert orc.valor(con, iid, 2030, 3) == 123456
+    # tirar a ligação: valores ficam, mas deixam de ser "do Organizze"
+    ao.salvar_item(con, {}, {"id": iid, "nome": "Fatura de outra pessoa", "grupo": "essencial", "dia_vencimento": 10,
+                             "forma_pagamento": "pix"})
+    con.execute("UPDATE faturas SET total_cents = 1 WHERE cartao_id = ?", (mae,))
+    orc.aplicar_valores_de_fatura(con)
+    assert orc.valor(con, iid, 2030, 3) == 123456
+    assert next(i for i in orc.itens_do_ano(con, 2030) if i["id"] == iid)["fontes"][2] is None

@@ -252,3 +252,5 @@ details.painel > summary { cursor: pointer; }
 .desp { fill: #98a3ae; background: #98a3ae; }
 
 .guia-frame { width: 100%; height: calc(100vh - 60px); border: 1px solid var(--linha); border-radius: var(--raio); background: #fff; }
+
+td.cel.do-org input { background: #e9f3fb; color: #1d4f7a; }

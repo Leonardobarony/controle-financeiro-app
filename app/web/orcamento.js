@@ -42,7 +42,7 @@ function formaTexto(it) {
 function linhaItem(it) {
   const cls = it.ativo ? "" : "desativado";
   const celulas = it.valores.map((v, i) => it.no_periodo[i]
-    ? `<td class="cel"><input data-item="${it.id}" data-mes="${i + 1}" value="${v ? numBR(v) : ""}" inputmode="decimal"></td>`
+    ? `<td class="cel${it.fontes && it.fontes[i] === "organizze" ? " do-org" : ""}"${it.fontes && it.fontes[i] === "organizze" ? ' title="Valor da fatura do cartão no Organizze: a próxima atualização troca o que for digitado aqui"' : ""}><input data-item="${it.id}" data-mes="${i + 1}" value="${v ? numBR(v) : ""}" inputmode="decimal"></td>`
     : `<td class="cel fora" title="Fora do período do item">${v ? numBR(v) : ""}</td>`).join("");
   const forma = formaTexto(it);
   return `<tr class="item ${cls}" data-id="${it.id}">
@@ -52,6 +52,7 @@ function linhaItem(it) {
       ${forma ? `<span class="etiqueta">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
       ${it.ativo ? "" : '<span class="etiqueta">desativado</span>'}
       ${!it.aparece_semanal && it.forma_pagamento !== "cartao" ? '<span class="etiqueta" title="Não aparece no Controle Semanal">fora do semanal</span>' : ""}
+      ${it.valor_de_fatura_cartao_id ? `<span class="etiqueta ok" title="Valor vem da fatura deste cartão no Organizze">fatura ${esc((ORC.cartoes.find((c) => c.id === it.valor_de_fatura_cartao_id) || {}).nome || "")}</span>` : ""}
     </div></th>${celulas}<td class="num tot" data-total="${it.id}">${numBR(it.total)}</td></tr>`;
 }
 
@@ -223,6 +224,10 @@ function abrirEditor(el, it, grupoNovo) {
           ${Object.entries(FORMAS_REC).map(([v, t]) => `<option value="${v}" ${it && it.forma_recebimento === v ? "selected" : ""}>${t}</option>`).join("")}
         </select></label>
       </div>
+      <label class="campo" data-so-gasto ${receita(g) ? "hidden" : ""}>Valor vem da fatura do cartão<select name="valor_fatura">
+        <option value="">— não (valores digitados) —</option>
+        ${cartoes.map((c) => `<option value="${c.id}" ${it && it.valor_de_fatura_cartao_id === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}
+      </select></label>
       <label class="aparece"><input type="checkbox" name="aparece_semanal" ${!it || it.aparece_semanal ? "checked" : ""}>
         Aparece no Controle Semanal</label>
       <span class="muted" data-aviso-cartao hidden>Pago no cartão: entra só na fatura do cartão, nunca como conta separada.</span>
@@ -346,6 +351,7 @@ function abrirEditor(el, it, grupoNovo) {
       forma_pagamento: forma.startsWith("cartao:") ? "cartao" : forma, cartao_id: forma.startsWith("cartao:") ? +forma.slice(7) : null,
       forma_recebimento: f.forma_recebimento.value,
       aparece_semanal: f.aparece_semanal.checked,
+      valor_de_fatura_cartao_id: f.valor_fatura.value || null,
       ativo: novo ? true : f.ativo.checked, desativar_a_partir: novo ? null : f.desativar_a_partir.value,
     };
     try {

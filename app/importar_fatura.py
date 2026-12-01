@@ -248,6 +248,8 @@ def confirmar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linha
         total = con.execute("SELECT COALESCE(SUM(valor_cents), 0) FROM compras WHERE fatura_id = ?", (fid,)).fetchone()[0]
         con.execute("UPDATE faturas SET total_cents = ?, atualizado_em = datetime('now', 'localtime') WHERE id = ?",
                     (total, fid))
+        from app.orcamento import aplicar_valores_de_fatura
+        aplicar_valores_de_fatura(con)
     p["total_fatura_depois"] = total
     return p
 

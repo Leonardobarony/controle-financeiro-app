@@ -211,6 +211,11 @@ MIGRACOES: list[str] = [
         PRIMARY KEY (ano, mes, categoria)
     );
     """,
+    # 9: item com o valor vindo da fatura de um cartão (ex.: pagar por Pix a fatura de outra pessoa)
+    """
+    ALTER TABLE itens ADD COLUMN valor_de_fatura_cartao_id INTEGER REFERENCES cartoes(id);
+    ALTER TABLE orcamento ADD COLUMN fonte TEXT;
+    """,
 ]
 
 

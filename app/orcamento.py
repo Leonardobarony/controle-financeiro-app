@@ -66,8 +66,10 @@ def dividir(valor_cents: int, parcelas: list, dia_padrao: int | None) -> list[tu
 def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
     """Itens com os 12 valores do ano. Itens desativados só aparecem se tiverem valor no ano."""
     valores: dict[int, list[int]] = {}
-    for r in con.execute("SELECT item_id, mes, valor_cents FROM orcamento WHERE ano = ?", (ano,)):
+    fontes: dict[int, list] = {}
+    for r in con.execute("SELECT item_id, mes, valor_cents, fonte FROM orcamento WHERE ano = ?", (ano,)):
         valores.setdefault(r["item_id"], [0] * 12)[r["mes"] - 1] = r["valor_cents"]
+        fontes.setdefault(r["item_id"], [None] * 12)[r["mes"] - 1] = r["fonte"]
     parcelas: dict[int, list[dict]] = {}
     for r in con.execute("SELECT * FROM item_parcelas ORDER BY item_id, ordem"):
         parcelas.setdefault(r["item_id"], []).append(
@@ -85,7 +87,8 @@ def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
             continue
         d = dict(it)
         d.update(valores=vals, no_periodo=vale, efetivos=efetivos, total=sum(efetivos),
-                 parcelas=parcelas.get(it["id"], []), excecoes=excecoes.get(it["id"], []))
+                 parcelas=parcelas.get(it["id"], []), excecoes=excecoes.get(it["id"], []),
+                 fontes=fontes.get(it["id"], [None] * 12))
         saida.append(d)
     saida.sort(key=lambda d: (ordem_grupo[d["grupo"]], d["ordem"], d["id"]))
     return saida
@@ -108,10 +111,26 @@ def totais(itens: list[dict]) -> dict:
 
 
 # ---------------------------------------------------------------- alterações de valores
-def gravar_valor(con, item_id: int, ano: int, mes: int, valor_cents: int) -> None:
-    con.execute("INSERT INTO orcamento (item_id, ano, mes, valor_cents) VALUES (?, ?, ?, ?) "
-                "ON CONFLICT (item_id, ano, mes) DO UPDATE SET valor_cents = excluded.valor_cents",
-                (item_id, ano, mes, valor_cents))
+def gravar_valor(con, item_id: int, ano: int, mes: int, valor_cents: int, fonte: str | None = None) -> None:
+    """fonte = None (digitado) ou 'organizze' (veio da fatura de um cartão ligado ao item)."""
+    con.execute("INSERT INTO orcamento (item_id, ano, mes, valor_cents, fonte) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT (item_id, ano, mes) DO UPDATE SET valor_cents = excluded.valor_cents, fonte = excluded.fonte",
+                (item_id, ano, mes, valor_cents, fonte))
+
+
+def aplicar_valores_de_fatura(con, item_id: int | None = None) -> int:
+    """Itens ligados a um cartão recebem, em cada mês dos anos do orçamento que tem fatura desse
+    cartão, o total da fatura que vence no mês. Mês sem fatura mantém o valor. Devolve quantos meses mudou."""
+    anos = {r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento")}
+    sql = "SELECT * FROM itens WHERE valor_de_fatura_cartao_id IS NOT NULL" + (" AND id = ?" if item_id else "")
+    n = 0
+    for it in con.execute(sql, (item_id,) if item_id else ()).fetchall():
+        for f in con.execute("SELECT ano, mes, total_cents FROM faturas WHERE cartao_id = ?",
+                             (it["valor_de_fatura_cartao_id"],)).fetchall():
+            if f["ano"] in anos:
+                gravar_valor(con, it["id"], f["ano"], f["mes"], f["total_cents"], "organizze")
+                n += 1
+    return n
 
 
 def valor(con, item_id: int, ano: int, mes: int) -> int:
