@@ -322,7 +322,7 @@ async function carregarLigacoes(el) {
 function regua(el, D) {
   const geral = AN.aba === "geral";
   const on = D.cartoes.filter((c) => !AN.off.has(c));
-  const pontos = D.periodo.meses.map((m) => {
+  const pontos = D.periodo.meses.filter((m) => !AN.ano || m.slice(0, 4) === AN.ano).map((m) => {
     if (geral) {
       const r = D.mensal.find((x) => x.mes === m);
       const v = r ? r.resultado : 0;
