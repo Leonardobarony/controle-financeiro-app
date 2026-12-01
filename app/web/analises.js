@@ -251,7 +251,7 @@ function abaGeral(D) {
   const kpis = `<div class="cartoes-resumo">
     <div class="kpi"><div class="rot">Receita</div><div class="val">${fmt(rec)}</div><div class="rot">média ${fmt(n ? Math.round(rec / n) : 0)}/mês</div></div>
     <div class="kpi"><div class="rot">Despesa</div><div class="val">${fmt(desp)}</div><div class="rot">consumo e faturas ${fmt(cons)}; investimentos ${fmt(inv)}</div></div>
-    <div class="kpi"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res)}</div><div class="rot">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${nNeg} mês(es) negativo(s)` : "nenhum mês negativo"}</div></div>
+    <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res)}</div><div class="rot">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${nNeg} mês(es) negativo(s)` : "nenhum mês negativo"}</div></div>
     <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="rot">(receita − consumo − faturas) ÷ receita</div></div>
   </div>
   <p class="muted">${real ? "Realizado = Organizze: lançamentos da conta corrente (inclusive os futuros já lançados) e faturas dos cartões."

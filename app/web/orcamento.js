@@ -83,6 +83,7 @@ function desenharOrcamento(el) {
       ${corpo}
     </table></div>
     <dialog id="dlg"></dialog>`;
+  marcarMesAtual(el);
   ligarGrade(el);
 }
 
@@ -91,7 +92,7 @@ function kpis(s) {
   return `
     <div class="kpi"><div class="rot">Receita no ano</div><div class="val">${fmt(s.receita)}</div></div>
     <div class="kpi"><div class="rot">Gastos no ano</div><div class="val">${fmt(s.gastos)}</div></div>
-    <div class="kpi"><div class="rot">Sobra no ano</div><div class="val ${s.sobra < 0 ? "neg" : ""}">${fmt(s.sobra)}</div></div>
+    <div class="kpi principal"><div class="rot">Sobra no ano</div><div class="val ${s.sobra < 0 ? "neg" : ""}">${fmt(s.sobra)}</div></div>
     <div class="kpi"><div class="rot">Essencial${pct("essencial")}</div><div class="val">${fmt(s.essencial)}</div></div>
     <div class="kpi"><div class="rot">Estilo de vida${pct("estilo_vida")}</div><div class="val">${fmt(s.estilo_vida)}</div></div>
     <div class="kpi"><div class="rot">Investimentos${pct("investimentos")}</div><div class="val">${fmt(s.investimentos)}</div></div>`;
@@ -101,6 +102,7 @@ function kpis(s) {
 function atualizarTotais(el, dados) {
   ORC = dados;
   $("#totais", el).innerHTML = blocoTotais();
+  marcarMesAtual(el);
   $("#kpis", el).innerHTML = kpis(dados.totais.ano);
   for (const g of dados.grupos) {
     el.querySelectorAll(`[data-gtot="${g.codigo}"]`).forEach((td, i) => (td.textContent = numBR(dados.totais.grupos[g.codigo][i])));
@@ -114,6 +116,18 @@ function atualizarTotais(el, dados) {
       });
     }
   }
+}
+
+// Coluna do mês de hoje realçada (só no ano corrente), como um marcador na planilha.
+function marcarMesAtual(el) {
+  const grade = $("#grade", el);
+  const cab = grade && grade.tHead;
+  if (cab) grade.style.setProperty("--cab-grade", `${cab.offsetHeight}px`); // a sobra fica logo abaixo do cabeçalho
+  el.querySelectorAll("#grade .mes-atual").forEach((c) => c.classList.remove("mes-atual")); // janela aberta na virada do mês
+  const hoje = new Date();
+  if (ORC.ano !== hoje.getFullYear()) return;
+  const col = hoje.getMonth() + 2; // 1ª coluna é o nome do item
+  el.querySelectorAll(`#grade tr > :nth-child(${col})`).forEach((c) => c.classList.add("mes-atual"));
 }
 
 function itemPorId(id) {

@@ -81,7 +81,7 @@ function desenharMes(el, d) {
       <div class="kpi"><div class="rot">Receitas previstas</div><div class="val">${fmt(r.receitas_previstas)}</div><div class="rot">recebido ${fmt(r.receitas_recebidas)}</div></div>
       <div class="kpi"><div class="rot">Total a pagar</div><div class="val">${fmt(r.total_a_pagar)}</div><div class="rot">pago ${fmt(r.total_pago)}</div></div>
       <div class="kpi"><div class="rot">Em aberto</div><div class="val">${fmt(r.total_em_aberto)}</div></div>
-      <div class="kpi"><div class="rot">Sobra prevista</div><div class="val ${r.sobra_prevista < 0 ? "neg" : ""}">${fmt(r.sobra_prevista)}</div></div>
+      <div class="kpi principal"><div class="rot">Sobra prevista</div><div class="val ${r.sobra_prevista < 0 ? "neg" : ""}">${fmt(r.sobra_prevista)}</div></div>
       <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${r.sobra_realizada < 0 ? "neg" : ""}">${fmt(r.sobra_realizada)}</div></div>
     </div>
 

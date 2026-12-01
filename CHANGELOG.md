@@ -4,6 +4,13 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-11-30
 
+### Visual (proposta /frontend-design)
+- Sobra/resultado em destaque (bloco escuro, número maior) no Orçamento, Início, Controle Semanal e Análises.
+- Grade do orçamento: faixas leves nas linhas, coluna do mês de hoje realçada e linha "Sobra Mensal"
+  presa abaixo do cabeçalho ao rolar.
+- Barra lateral: telas de manutenção (Cartões a Ajuda) menores e mais discretas.
+- Guia "Como usar" atualizado.
+
 ### Correções (revisão /code-review)
 - Item com valor da fatura: só fatura fechada e com valor a pagar substitui o orçado (aberta, futura,
   zerada ou crédito não mexem). Importada de arquivo conta como completa; do Organizze sem fechamento

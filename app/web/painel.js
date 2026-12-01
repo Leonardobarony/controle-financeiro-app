@@ -122,7 +122,7 @@ PAGINAS.inicio = async (el) => {
   el.innerHTML = `
     <h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${e.formas_pendentes} itens sem forma de pagamento</a>` : ""}</p>
     <div class="cartoes-resumo">
-      <div class="kpi"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmt(d.sobra_prevista)}</div></div>
+      <div class="kpi principal"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmt(d.sobra_prevista)}</div></div>
       <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${d.sobra_realizada < 0 ? "neg" : ""}">${fmt(d.sobra_realizada)}</div><div class="rot">recebido ${fmt(d.receitas_recebidas)} de ${fmt(d.receitas_previstas)}</div></div>
       <div class="kpi"><div class="rot">Em aberto no mês</div><div class="val">${fmt(d.total_em_aberto)}</div></div>
       <div class="kpi"><div class="rot">Investido em ${d.ano}</div><div class="val">${fmt(d.investido_ano)}</div><div class="rot">${pctInv === null ? "" : `${pctInv.toLocaleString("pt-BR")}% de ${fmt(d.investimentos_orcados_ano)} orçados`}</div></div>

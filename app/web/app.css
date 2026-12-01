@@ -28,6 +28,8 @@
   --lateral-botao-hover: #335343;
   --lateral-linha: #2b3d33;
   --lateral-borda: #3a5a48;
+  --zebra: #fafbfa;
+  --mes-atual: #edf6f1;
   --raio: 8px;
 }
 * { box-sizing: border-box; }
@@ -287,3 +289,24 @@ td.cel.do-org input { background: #e9f3fb; color: #1d4f7a; }
 .dlg-corpo h2 { margin-top: 0; }
 .rolagem.curta { max-height: 320px; }
 .campo.afastado { margin-left: 14px; }
+
+/* ---------- leitura dos números (proposta /frontend-design) */
+/* O resultado de cada tela (sobra / resultado) é o único bloco escuro: o "fecho" da planilha. */
+.kpi.principal { background: var(--lateral); border-color: var(--lateral); color: #fff; }
+.kpi.principal .rot { color: var(--lateral-suave); }
+.kpi.principal .val { font-size: 28px; line-height: 1.15; letter-spacing: -.01em; }
+.kpi.principal .val.neg { color: #ffb4a8; }
+
+/* Grade do orçamento: faixas leves, mês de hoje realçado e a sobra presa no topo ao rolar. */
+table.grade tbody:not(#totais) tr.item:nth-child(odd) th.rot,
+table.grade tbody:not(#totais) tr.item:nth-child(odd) td:not(.fora):not(.tot):not(.mes-atual) { background: var(--zebra); }
+table.grade tbody:not(#totais) tr.item td.mes-atual:not(.fora) { background: var(--mes-atual); }
+table.grade thead th.mes-atual { color: var(--destaque); box-shadow: inset 0 -3px 0 var(--destaque); }
+#totais tr.sobra td, #totais tr.sobra th.rot { position: sticky; top: var(--cab-grade, 30px); z-index: 3; box-shadow: inset 0 -2px 0 var(--borda-forte); }
+#totais tr.sobra th.rot { z-index: 4; }
+#totais tr.sobra td.mes-atual { color: var(--destaque); }
+#totais tr.sobra td.mes-atual.neg { color: var(--erro); }
+
+/* Barra lateral: telas de uso diário em cima; manutenção abaixo da linha, mais discreta. */
+nav hr ~ a { font-size: 13px; padding: 6px 10px; color: var(--lateral-suave); }
+nav hr ~ a:hover, nav hr ~ a.ativo { color: #fff; }
