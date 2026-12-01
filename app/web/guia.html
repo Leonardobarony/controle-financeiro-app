@@ -67,7 +67,8 @@
     <li><b>Faturas dos cartões</b>: com Organizze, informe e-mail e token em <i>Configurações</i> e clique em <i>Atualizar do Organizze</i>. Sem Organizze, importe o arquivo da fatura (CSV ou XLSX) em cada cartão.</li>
     <li><b>No dia a dia</b>: marque o que pagou e recebeu no <i>Controle Semanal</i>, lance os gastos variáveis em <i>Estilo de vida</i> e acompanhe em <i>Início</i> e <i>Análises</i>.</li>
   </ol>
-  <div class="dica"><b>Filtro de mês único:</b> o mês e o ano escolhidos em qualquer tela valem para todas. O filtro ativo aparece embaixo do menu, com o botão <i>limpar</i>.</div>
+  <div class="dica"><b>Filtro de mês único:</b> o mês e o ano escolhidos em Início, Orçamento, Controle Semanal ou Estilo de vida valem para essas telas. O filtro ativo aparece embaixo do menu, com o botão <i>limpar</i>. A tela <i>Análises</i> tem filtros próprios (Ano, Mês e Categoria).</div>
+  <div class="dica">Os seletores de mês usam sempre o mesmo formato: <b>◀ mês ano ▶</b>. Datas com dia abrem o mesmo calendário em todo o app. Nada aparece antes do primeiro ano do orçamento.</div>
 </section>
 
 <section id="inicio">
@@ -110,6 +111,7 @@
     <tr><td>Forma de pagamento</td><td>Boleto, Pix, Débito ou um cartão. No cartão, o item entra no ORÇADO da fatura.</td><td>Mercado → Cartão X</td></tr>
     <tr><td>Forma de recebimento</td><td>Só para receitas.</td><td>Transferência</td></tr>
     <tr><td>Aparece no Controle Semanal</td><td>Sim ou não. Item no cartão nunca aparece como conta.</td><td>Investimento debitado no cartão: Não</td></tr>
+    <tr><td>Valor vem da fatura do cartão</td><td>O valor do mês passa a ser o total da fatura desse cartão no Organizze (ou importada). Atualiza a cada "Atualizar do Organizze"; mês sem fatura mantém o valor. Na grade, essas células ficam azuladas.</td><td>Item "Cartão Itau" (pago por Pix) ← fatura do Cartão Itau - Mãe</td></tr>
     <tr><td>Período</td><td>Início e fim (◀ mês ano ▶), ou nº de meses. Vazio = sem limite.</td><td>Curso: mar/2027 a ago/2027</td></tr>
     <tr><td>Valores do ano</td><td>Copiar o valor de um mês para os seguintes, ou reajustar a partir de um mês (em % ou valor novo).</td><td>Reajustar 5% a partir de julho</td></tr>
     <tr><td>Situação</td><td>Desativar a partir de um mês: o histórico é mantido.</td><td>Desativar a partir de out/2027</td></tr>
@@ -141,16 +143,22 @@
 
 <section id="analises">
   <h2>Análises</h2>
-  <p class="pra">Os relatórios do período, em duas abas. Escolha <b>Previsto</b> (orçamento) ou <b>Realizado</b>.</p>
+  <p class="pra">Os relatórios do dashboard do Organizze, em duas abas. No topo, escolha a base:</p>
+  <table><tr><th>Base</th><th>De onde vêm os números</th></tr>
+    <tr><td><b>Previsto</b></td><td>O seu orçamento. Cada item entra onde é pago: no cartão vai para <i>Faturas</i> daquele cartão; fora do cartão, para <i>Consumo (conta)</i> ou <i>Investimentos</i>.</td></tr>
+    <tr><td><b>Realizado</b></td><td>O Organizze: receitas e despesas lançadas na conta corrente (inclusive as futuras já lançadas, como recorrências e parcelas), sem pagamentos de fatura e transferências; a categoria Investimentos à parte; e as faturas dos cartões pelo mês de vencimento.</td></tr></table>
+  <p>O período vai do mês atual até dezembro de daqui a dois anos. <b>Meses sem nenhum dado não aparecem</b>. Filtros: <b>Ano</b>, <b>Mês</b>, <b>Categoria</b> e <b>Limpar filtros</b> (só desta tela). Clicar num mês da régua ou do gráfico também filtra.</p>
   <h3>Análise geral</h3>
   <ul>
-    <li>Receita, despesa, sobra e taxa de poupança; gráfico de receita × despesa com a linha do resultado do mês.</li>
-    <li><b>Maiores categorias de consumo</b> e <b>Orçamento × planejado</b>: gastos reais do Organizze (conta corrente + compras de cartão, sem investimentos) contra o orçamento por categoria. Passe o mouse para ver os lançamentos e clique para listar.</li>
-    <li>Tabela mensal e alertas.</li>
+    <li>Cards: Receita, Despesa, Resultado e Taxa de poupança = (receita − consumo − faturas) ÷ receita.</li>
+    <li>Gráfico <b>Receita × despesa</b> com a linha do resultado do mês (ponto vermelho = negativo).</li>
+    <li><b>Maiores categorias de consumo</b>: passe o mouse para ver o total, o % do consumo, as origens (conta e cartões) e os principais lançamentos; clique para listar.</li>
+    <li><b>Orçamento × planejado</b>: orçamento por categoria do Organizze × o que foi gasto (conta + compras de cartão).</li>
+    <li><b>Tabela mensal</b>: Receita, Consumo (conta), Faturas, Investimentos, Despesa total, Resultado, Acumulado e Poupança.</li>
   </ul>
   <h3>Cartões</h3>
-  <ul><li>Faturas por cartão, composição (recorrente, parcelada, avulsa), cartão × mês com % do limite, gastos por categoria, lista de compras com busca e alertas (≥ 90% do limite, acima do limite, compras diferentes da fatura).</li></ul>
-  <p>A régua de meses no topo filtra a tela; <b>Exportar para Excel</b> salva tudo em Downloads.</p>
+  <ul><li>No Previsto, o orçado de cada cartão; no Realizado, as faturas reais. Composição (recorrente, parcelada, avulsa), cartão × mês com % do limite, gastos por categoria, compras com busca e alertas (≥ 90% do limite, acima do limite, compras diferentes da fatura).</li></ul>
+  <p><b>Exportar para Excel</b> salva tudo em Downloads.</p>
 </section>
 
 <section id="cartoes">
@@ -159,7 +167,7 @@
     <tr><td>Nome</td><td>Cartão X</td></tr>
     <tr><td>Fechamento / Vencimento</td><td>3 / 10 (compras até o dia 3 entram na fatura que vence no dia 10)</td></tr>
     <tr><td>Fonte dos dados</td><td>Organizze ou Importação de fatura</td></tr>
-    <tr><td>Cartão no Organizze</td><td>Escolha de qual cartão do Organizze vêm as faturas (renomear não muda isso)</td></tr>
+    <tr><td>Cartão no Organizze</td><td>Escolha de qual cartão do Organizze vêm as faturas (renomear não muda isso). A lista aparece depois da primeira atualização do Organizze.</td></tr>
     <tr><td>Limite</td><td>Vem do Organizze; se você digitar, vale o seu</td></tr></table>
   <h3>Importar fatura (CSV ou XLSX)</h3>
   <ol><li>Clique em <i>Importar fatura</i> no cartão e escolha o arquivo do banco.</li>
@@ -190,7 +198,7 @@
   <h2>Configurações</h2>
   <ul>
     <li><b>Organizze</b>: e-mail e token (gerado em app.organizze.com.br, Configurações &gt; API keys). Ficam no Gerenciador de Credenciais do Windows. Clique em <b>Testar conexão</b>.</li>
-    <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta e orçamentos. Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
+    <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta (até dezembro de daqui a dois anos) e orçamentos por categoria. Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel e abrir a pasta de backups.</li>
   </ul>
 </section>
