@@ -1,6 +1,8 @@
 "use strict";
 // Tela Análises: as análises do dashboard original sobre os dados do app (cálculo no servidor, desenho aqui).
-const AN = { dados: null, aba: "cartoes", mes: "", off: new Set(), busca: "" };
+// Filtros próprios desta tela (como no dashboard original): Ano, Mês, Categoria. Não usa o filtro global.
+const AN = { dados: null, aba: "cartoes", ano: "", mesN: "", cat: "", off: new Set(), busca: "",
+  get mes() { return this.ano && this.mesN ? `${this.ano}-${this.mesN}` : ""; } };
 const MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const rotM = (k) => `${MES3[+k.slice(5) - 1]}/${k.slice(2, 4)}`;
 const rotML = (k) => `${NOMES_MES[+k.slice(5) - 1]}/${k.slice(0, 4)}`;
@@ -53,26 +55,21 @@ const legenda = (itens) => `<div class="legenda">${itens.map(([n, cls]) => `<spa
 PAGINAS.analises = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
   const h = new Date();
-  // Como o dashboard original: do mês atual até dez de (ano atual + 2). Aqui o início pode ser antes do orçamento.
-  const inicio = q.get("inicio") || `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
-  const padraoMeses = (h.getFullYear() + 2) * 12 + 12 - (+inicio.slice(0, 4) * 12 + +inicio.slice(5, 7)) + 1;
-  const meses = +(q.get("meses") || Math.min(36, padraoMeses));
-  const fg = FILTRO.get();
-  AN.mes = fg && fg.mes ? `${fg.ano}-${String(fg.mes).padStart(2, "0")}` : "";
+  // Período fixo como o dashboard original: do mês atual até dez de (ano atual + 2).
+  const inicio = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
+  const meses = (h.getFullYear() + 2) * 12 + 12 - (h.getFullYear() * 12 + h.getMonth() + 1) + 1;
   const base = q.get("base") || "previsto";
   AN.aba = q.get("aba") || AN.aba;
   AN.dados = await api(`/api/analises?inicio=${inicio}&meses=${meses}&base=${base}`);
   const anos = []; for (let a = h.getFullYear() - 2; a <= h.getFullYear() + 2; a++) anos.push(a);
   const ir = (mud) => {
-    const p = new URLSearchParams({ inicio, meses, base, aba: AN.aba, ...mud });
+    const p = new URLSearchParams({ base, aba: AN.aba, ...mud });
     location.hash = `#analises?${p}`;
   };
   el.innerHTML = `
     <div class="cabecalho">
       <div><h1>Análises</h1><p class="sub">De ${rotML(AN.dados.periodo.inicio)} a ${rotML(AN.dados.periodo.fim)} · base <b>${base === "previsto" ? "Previsto (orçamento)" : "Realizado"}</b></p></div>
       <div class="acoes">
-        <label class="campo">Início${navMes(+inicio.slice(0, 4), +inicio.slice(5, 7), { id: "anIni", livre: true })}</label>
-        <label class="campo">Meses<select id="anMeses">${[...new Set([6, 12, 18, 24, 36, meses])].sort((x, y) => x - y).map((n) => `<option ${n === meses ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <div class="seg" role="group" aria-label="Base dos números">
           <button data-base="previsto" aria-pressed="${base === "previsto"}" title="O seu orçamento">Previsto</button>
           <button data-base="realizado" aria-pressed="${base === "realizado"}" title="Organizze">Realizado</button>
@@ -84,19 +81,21 @@ PAGINAS.analises = async (el) => {
       <button role="tab" data-aba="cartoes" aria-selected="${AN.aba === "cartoes"}">Cartões</button>
     </nav>
     <div class="filtros-an">
-      <label>Mês <select id="anMes"><option value="">todos os meses</option>${AN.dados.periodo.meses.map((m) => `<option value="${m}" ${m === AN.mes ? "selected" : ""}>${rotML(m)}</option>`).join("")}</select></label>
+      <label>Ano <select id="anAno"></select></label>
+      <label>Mês <select id="anMesN"></select></label>
+      <label>Categoria <select id="anCat"></select></label>
       <div class="chips" id="anChips"></div>
       <button id="anLimpar">Limpar filtros</button>
       <button id="anExportar" style="margin-left:auto">Exportar para Excel</button>
     </div>
     <section class="regua-box"><div class="regua-cab"><b id="reguaTit"></b> <span class="muted" id="reguaSub"></span></div><div class="regua" id="anRegua"></div></section>
     <div id="anCorpo"></div>`;
-  el.addEventListener("mudames", (e) => e.detail.id === "anIni" && ir({ inicio: e.detail.valor }));
-  $("#anMeses", el).onchange = (e) => ir({ meses: e.target.value });
   el.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => ir({ base: b.dataset.base })));
   el.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => { AN.aba = b.dataset.aba; ir({ aba: AN.aba }); }));
-  const fixarMes = (m) => { AN.mes = m; if (m) FILTRO.set(+m.slice(0, 4), +m.slice(5)); else { const f = FILTRO.get(); if (f) FILTRO.set(f.ano, null); } };
-  $("#anMes", el).onchange = (e) => { fixarMes(e.target.value); desenharAN(el); };
+  const fixarMes = (m) => { if (m) { AN.ano = m.slice(0, 4); AN.mesN = m.slice(5); } else { AN.mesN = ""; } };
+  $("#anAno", el).onchange = (e) => { AN.ano = e.target.value; desenharAN(el); };
+  $("#anMesN", el).onchange = (e) => { AN.mesN = e.target.value; desenharAN(el); };
+  $("#anCat", el).onchange = (e) => { AN.cat = e.target.value; desenharAN(el); };
   $("#anExportar", el).onclick = async () => {
     try {
       const r = await api("/api/analises/exportar", { json: { inicio, meses, base } });
@@ -104,24 +103,35 @@ PAGINAS.analises = async (el) => {
       api("/api/abrir_pasta", { json: { qual: "exportacao" } }).catch(() => {});
     } catch (err) { avisar(err.message, true); }
   };
-  $("#anLimpar", el).onclick = () => { FILTRO.limpar(); AN.mes = ""; AN.off.clear(); AN.busca = ""; $("#anMes", el).value = ""; desenharAN(el); };
+  $("#anLimpar", el).onclick = () => { AN.ano = ""; AN.mesN = ""; AN.cat = ""; AN.off.clear(); AN.busca = ""; desenharAN(el); };
   el.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-chip]");
     if (chip) { const c = chip.dataset.chip; AN.off.has(c) ? AN.off.delete(c) : AN.off.add(c); desenharAN(el); return; }
     const rg = e.target.closest("[data-rmes]");
-    if (rg) { fixarMes(AN.mes === rg.dataset.rmes ? "" : rg.dataset.rmes); $("#anMes", el).value = AN.mes; desenharAN(el); return; }
+    if (rg) { fixarMes(AN.mes === rg.dataset.rmes ? "" : rg.dataset.rmes); desenharAN(el); return; }
     const r = e.target.closest("[data-mes]");
-    if (r && r.closest("svg")) { fixarMes(AN.mes === r.dataset.mes ? "" : r.dataset.mes); $("#anMes", el).value = AN.mes; desenharAN(el); }
+    if (r && r.closest("svg")) { fixarMes(AN.mes === r.dataset.mes ? "" : r.dataset.mes); desenharAN(el); }
   });
   desenharAN(el);
 };
 
-const noMes = (m) => !AN.mes || m === AN.mes;
+const noMes = (m) => (!AN.ano || m.slice(0, 4) === AN.ano) && (!AN.mesN || m.slice(5) === AN.mesN);
+const naCat = (c) => !AN.cat || c === AN.cat;
+
+function desenharFiltros(el, D) {
+  const anos = [...new Set(D.periodo.meses.map((m) => m.slice(0, 4)))];
+  $("#anAno", el).innerHTML = `<option value="">Todos</option>${anos.map((a) => `<option ${a === AN.ano ? "selected" : ""}>${a}</option>`).join("")}`;
+  $("#anMesN", el).innerHTML = `<option value="">Todos</option>${NOMES_MES.map((n, i) => { const v = String(i + 1).padStart(2, "0"); return `<option value="${v}" ${v === AN.mesN ? "selected" : ""}>${n}</option>`; }).join("")}`;
+  const cats = [...new Set([...D.lancamentos.map((x) => x.categoria), ...D.compras.map((x) => x.categoria)])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  if (AN.cat && !cats.includes(AN.cat)) AN.cat = "";
+  $("#anCat", el).innerHTML = `<option value="">Todas</option>${cats.map((c) => `<option ${c === AN.cat ? "selected" : ""}>${esc(c)}</option>`).join("")}`;
+}
 
 function desenharAN(el) {
   const D = AN.dados;
   $("#anChips", el).innerHTML = AN.aba === "cartoes" ? D.cartoes.map((c, i) =>
     `<button class="chip" data-chip="${esc(c)}" aria-pressed="${!AN.off.has(c)}"><i class="${corSerie(i)}"></i>${esc(c)}</button>`).join("") : "";
+  desenharFiltros(el, D);
   regua(el, D);
   const corpo = $("#anCorpo", el);
   if (AN.aba === "cartoes") corpo.innerHTML = abaCartoes(D);
@@ -150,7 +160,7 @@ function abaCartoes(D) {
   const meses = linhas.map((l) => l.mes);
   const totalMes = (l) => somaA(on, (c) => l.cartoes[c]?.valor || 0);
   const total = somaA(linhas, totalMes);
-  const compras = D.compras.filter((c) => noMes(c.mes) && !AN.off.has(c.cartao));
+  const compras = D.compras.filter((c) => noMes(c.mes) && !AN.off.has(c.cartao) && naCat(c.categoria));
   const tipos = { recorrente: 0, parcelada: 0, avulsa: 0 };
   compras.forEach((c) => (tipos[c.tipo] += c.valor));
   const totCompras = tipos.recorrente + tipos.parcelada + tipos.avulsa;
@@ -200,7 +210,7 @@ function abaCartoes(D) {
 
 function tabelaCompras(D) {
   const b = AN.busca.trim().toLowerCase();
-  const l = D.compras.filter((c) => noMes(c.mes) && !AN.off.has(c.cartao) && (!b || `${c.descricao} ${c.categoria}`.toLowerCase().includes(b)))
+  const l = D.compras.filter((c) => noMes(c.mes) && !AN.off.has(c.cartao) && naCat(c.categoria) && (!b || `${c.descricao} ${c.categoria}`.toLowerCase().includes(b)))
     .sort((a, c) => a.mes.localeCompare(c.mes) || c.valor - a.valor);
   if (!l.length) return VAZIO_AN;
   const lim = 500;
@@ -330,7 +340,7 @@ function regua(el, D) {
   const zero = 100 * hi / amp;
   $("#anRegua", el).innerHTML = pontos.map((p) => {
     const topo = p.v >= 0 ? 100 * (hi - p.v) / amp : zero, alt = Math.max(100 * Math.abs(p.v) / amp, p.v ? 2 : 0);
-    return `<button class="rg${p.alerta ? " alerta" : ""}${AN.mes && AN.mes !== p.m ? " fora" : ""}" data-rmes="${p.m}" aria-pressed="${AN.mes === p.m}"
+    return `<button class="rg${p.alerta ? " alerta" : ""}${(AN.ano || AN.mesN) && !noMes(p.m) ? " fora" : ""}" data-rmes="${p.m}" aria-pressed="${AN.mes === p.m}"
       title="${esc(rotML(p.m))}: ${esc(fmt(p.v))}${p.txt ? ` (${esc(p.txt)})` : ""}">
       <span class="rg-mes">${rotM(p.m)}</span>
       <span class="rg-area"><span class="rg-zero" style="top:${zero}%"></span><span class="rg-bar${p.v < 0 ? " neg" : ""}" style="top:${topo}%;height:${alt}%"></span></span>
@@ -345,7 +355,7 @@ const corOrigem = (D, o) => (o === ORIGEM_CONTA ? "g-ess" : corSerie(Math.max(0,
 
 function agruparCategorias(D) {
   const r = {};
-  D.lancamentos.filter((x) => noMes(x.mes)).forEach((x) => {
+  D.lancamentos.filter((x) => noMes(x.mes) && naCat(x.categoria)).forEach((x) => {
     const k = r[x.categoria] ||= { nome: x.categoria, valor: 0, origem: {}, itens: [] };
     k.valor += x.valor; k.origem[x.origem] = (k.origem[x.origem] || 0) + x.valor; k.itens.push(x);
   });
@@ -409,7 +419,7 @@ function rankingCategorias(D) {
 
 function tabelaOrcOrg(D) {
   const o = {};
-  D.orcamento_org.filter((x) => noMes(x.mes)).forEach((x) => {
+  D.orcamento_org.filter((x) => noMes(x.mes) && naCat(x.categoria)).forEach((x) => {
     const k = o[x.categoria] ||= { c: x.categoria, o: 0, p: 0 };
     k.o += x.orcado; k.p += x.planejado;
   });
