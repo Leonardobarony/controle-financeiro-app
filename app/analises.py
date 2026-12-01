@@ -177,6 +177,18 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
                        "cartao", c["nome"])
         tabela_cartoes.append(linha)
 
+    # Meses sem nenhum dado (tudo zero) não aparecem: nem na régua, nem nos gráficos, nem nas médias.
+    def tem_dados(i):
+        r, c = mensal[i], tabela_cartoes[i]
+        return any(r[x] for x in ("receita", "consumo", "investimentos", "faturas")) or any(
+            v["valor"] or v["fatura"] or v["compras"] for v in c["cartoes"].values())
+    manter = [i for i in range(len(chaves)) if tem_dados(i)] or list(range(len(chaves)))
+    mensal = [mensal[i] for i in manter]
+    tabela_cartoes = [tabela_cartoes[i] for i in manter]
+    chaves = [chaves[i] for i in manter]
+    validos = set(chaves)
+    alertas = [a for a in alertas if a["mes"] is None or a["mes"] in validos]
+
     org = categorias_organizze(con, chaves)
     if base == "previsto":
         org["lancamentos"] = lanc_prev  # ranking por item do orçamento, com a origem onde é pago

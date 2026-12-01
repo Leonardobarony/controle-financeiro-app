@@ -105,7 +105,7 @@ def test_cartoes_previsto_usa_orcado_e_realizado_a_fatura(con, base):
     real = an.calcular(con, "2030-03", 2, "realizado")["tabela_cartoes"]
     assert prev[0]["cartoes"]["Cartao A"]["valor"] == 40000      # orçado, mesmo havendo fatura
     assert real[0]["cartoes"]["Cartao A"]["valor"] == 48000      # fatura real
-    assert real[1]["cartoes"]["Cartao A"]["valor"] == 0          # abril: sem fatura
+    assert len(real) == 1                                        # abril: sem fatura nem lançamentos, some
 
 
 def test_resultado_negativo_vira_alerta(con, base):
@@ -175,3 +175,15 @@ def test_categorias_e_orcamento_do_organizze(con, base):
     assert (orc["Mercado"]["orcado"], orc["Mercado"]["planejado"]) == (60000, 8000 + 30000)  # conta + cartão
     assert (orc["Educacao"]["orcado"], orc["Educacao"]["planejado"]) == (10000, 50000)
     assert r["tem_organizze"] is True
+
+
+
+def test_meses_sem_dados_nao_aparecem(con, base):
+    from app import orcamento as orc
+    for mm in (5, 6):
+        for it in con.execute("SELECT id FROM itens").fetchall():
+            orc.gravar_valor(con, it["id"], 2030, mm, 0)
+    r = an.calcular(con, "2030-03", 6, "previsto")
+    assert r["periodo"]["meses"] == ["2030-03", "2030-04", "2030-07", "2030-08"]
+    assert [x["mes"] for x in r["mensal"]] == r["periodo"]["meses"]
+    assert len(r["tabela_cartoes"]) == 4 and r["kpis"]["periodo"]["meses"] == 4
