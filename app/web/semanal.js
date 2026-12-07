@@ -1,10 +1,10 @@
 "use strict";
 // Tela 2: Controle Semanal (mês) — contas, receitas, cartões, quinzenas e resumo.
-const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const STATUS_CONTA = { a_pagar: "A pagar", pago: "Pago", nao_se_aplica: "Não se aplica" };
 const STATUS_RECEITA = { a_pagar: "A receber", pago: "Recebido", nao_se_aplica: "Não se aplica" };
 const dataBR = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
-const hojeISO = () => new Date().toISOString().slice(0, 10);
+// data local: toISOString() é UTC e depois das 21h já devolvia o dia seguinte
+const hojeISO = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); };
 
 PAGINAS.semanal = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
@@ -27,11 +27,11 @@ function seletorStatus(rotulos, atual) {
     `<option value="${v}" ${v === atual ? "selected" : ""}>${t}</option>`).join("")}</select>`;
 }
 
-function linhaPagavel(l, receita = false) {
+function linhaPagavel(l, receita = false, classe = "") {
   const atrasada = l.status === "a_pagar" && l.vencimento && l.vencimento < hojeISO();
   const parc = l.n_parc > 1 ? ` <span class="muted">(${l.parcela + 1}/${l.n_parc})</span>` : "";
   const forma = receita ? (FORMAS_REC[l.forma_recebimento] || "") : (FORMAS[l.forma_pagamento] || '<span class="etiqueta sug">sem forma</span>');
-  return `<tr data-linha="${l.id}" class="${atrasada ? "atrasada" : ""} ${l.status !== "a_pagar" ? "fechada" : ""}">
+  return `<tr data-linha="${l.id}" class="${classe} ${atrasada ? "atrasada" : ""} ${l.status !== "a_pagar" ? "fechada" : ""}">
     <td><input type="date" name="vencimento" value="${l.vencimento || ""}" title="${l.vencimento_manual ? "Data alterada à mão" : "Data do orçamento"}">${l.vencimento_manual ? ' <span class="etiqueta">manual</span>' : ""}</td>
     ${receita ? "" : `<td class="muted">${esc(l.grupo_nome)}</td>`}
     <td>${esc(l.nome)}${parc}${atrasada ? ' <span class="etiqueta erro">atrasada</span>' : ""}</td>
@@ -41,6 +41,24 @@ function linhaPagavel(l, receita = false) {
     <td><input type="date" name="data_pagamento" value="${l.data_pagamento || ""}" ${l.status === "pago" ? "" : "disabled"}></td>
     <td><input name="valor_pago" class="valor" value="${l.valor_pago_cents !== null ? numBR(l.valor_pago_cents) : ""}" ${l.status === "pago" ? "" : "disabled"}></td>
   </tr>`;
+}
+
+// Contas separadas por quinzena (já vêm ordenadas por data e nome). O total do subtítulo é o mesmo
+// "Pagamentos previstos" da tabela Quinzenas: inclui os cartões e, na 1ª, o que não tem vencimento.
+function linhasContas(d) {
+  const secao = (titulo, contas, q, classe = "") => {
+    if (!contas.length) return "";
+    const inclui = [];
+    if (q && d.cartoes.some((c) => c.quinzena === q && c.efetivo)) inclui.push("cartões");
+    if (q === 1 && d.contas.some((c) => !c.vencimento && c.efetivo)) inclui.push("contas sem vencimento");
+    return `<tr class="grupo ${classe}"><td colspan="4">${titulo}${inclui.length ? ` <span class="nota">total inclui ${inclui.join(" e ")}</span>` : ""}</td>
+      <td class="num">${q ? fmt(d.quinzenas[q - 1].pagamentos_previstos) : ""}</td><td colspan="3"></td></tr>
+      ${contas.map((l) => linhaPagavel(l, false, classe)).join("")}`;
+  };
+  const com = d.contas.filter((c) => c.vencimento);
+  return secao("Até o dia 15", com.filter((c) => c.quinzena === 1), 1)
+    + secao("Depois do dia 15", com.filter((c) => c.quinzena === 2), 2, "q2")
+    + secao("Sem vencimento", d.contas.filter((c) => !c.vencimento), 0);
 }
 
 function linhaCartao(c) {
@@ -100,7 +118,7 @@ function desenharMes(el, d) {
     <h2>Contas</h2>
     <div class="tabela"><table class="mes">
       <thead><tr><th>Vencimento</th><th>Grupo</th><th>Conta</th><th>Forma</th><th class="num">Valor</th><th>Status</th><th>Pago em</th><th>Valor pago</th></tr></thead>
-      <tbody>${d.contas.map((l) => linhaPagavel(l)).join("") || '<tr><td colspan="8" class="muted">Nenhuma conta neste mês.</td></tr>'}</tbody>
+      <tbody>${linhasContas(d) || '<tr><td colspan="8" class="muted">Nenhuma conta neste mês.</td></tr>'}</tbody>
     </table></div>
 
     <h2>Cartões</h2>

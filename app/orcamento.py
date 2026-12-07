@@ -6,6 +6,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.db import GRUPOS, NOMES_GRUPOS, Transacao
+from app.texto import chave_alfabetica, normalizar
 
 GASTOS = ("essencial", "estilo_vida", "investimentos")
 
@@ -65,7 +66,8 @@ def dividir(valor_cents: int, parcelas: list, dia_padrao: int | None) -> list[tu
 
 # ---------------------------------------------------------------- leitura do ano
 def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
-    """Itens com os 12 valores do ano. Itens desativados só aparecem se tiverem valor no ano."""
+    """Itens com os 12 valores do ano. Itens desativados só aparecem se tiverem valor no ano.
+    Ordem (tela e exportações): grupo, nome em ordem alfabética e o item "Outros" por último."""
     valores: dict[int, list[int]] = {}
     fontes: dict[int, list] = {}
     for r in con.execute("SELECT item_id, mes, valor_cents, fonte FROM orcamento WHERE ano = ?", (ano,)):
@@ -91,7 +93,8 @@ def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
                  parcelas=parcelas.get(it["id"], []), excecoes=excecoes.get(it["id"], []),
                  fontes=fontes.get(it["id"], [None] * 12))
         saida.append(d)
-    saida.sort(key=lambda d: (ordem_grupo[d["grupo"]], d["ordem"], d["id"]))
+    saida.sort(key=lambda d: (ordem_grupo[d["grupo"]], normalizar(d["nome"]) == "outros",
+                              chave_alfabetica(d["nome"]), d["id"]))
     return saida
 
 

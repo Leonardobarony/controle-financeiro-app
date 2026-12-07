@@ -171,3 +171,28 @@ def test_aparece_no_controle_semanal(con, base):
     ao.salvar_item(con, {}, {"id": base["reserva"], "nome": "Reserva", "grupo": "investimentos", "dia_vencimento": 21,
                              "forma_pagamento": "debito"})
     assert "Reserva" in nomes(m.ver_mes(con, 2030, 3)["contas"])   # padrão: aparece
+
+
+# ---------------------------------------------------------------- ordem das contas e quinzenas
+def test_contas_por_data_e_depois_por_nome(con):
+    for nome, dia in (("zinco", 5), ("Água", 5), ("Beta", 5), ("Outros", 5), ("Primeiro", 2), ("Sem dia", None)):
+        novo_item(con, nome, "essencial" if nome != "Beta" else "investimentos", ["10"] * 12,
+                  dia_vencimento=dia, forma_pagamento="pix")
+    contas = m.ver_mes(con, 2030, 3)["contas"]
+    assert [c["nome"] for c in contas] == ["Primeiro", "Água", "Beta", "Outros", "zinco", "Sem dia"]
+
+
+def test_cartoes_por_data_e_depois_por_nome(con):
+    for nome, dia in (("Zeta", 8), ("Sem dia", None), ("Ômega", 8), ("Delta", 3)):
+        con.execute("INSERT INTO cartoes (nome, dia_vencimento) VALUES (?, ?)", (nome, dia))
+    assert [c["nome"] for c in m.ver_mes(con, 2030, 3)["cartoes"]] == ["Delta", "Ômega", "Zeta", "Sem dia"]
+
+
+def test_dia_15_na_primeira_quinzena_e_16_na_segunda(con):
+    novo_item(con, "No quinze", "essencial", ["10"] * 12, dia_vencimento=15, forma_pagamento="pix")
+    novo_item(con, "No dezesseis", "essencial", ["20"] * 12, dia_vencimento=16, forma_pagamento="pix")
+    con.execute("INSERT INTO cartoes (nome, dia_vencimento) VALUES ('Cartao A', 20)")
+    v = m.ver_mes(con, 2030, 3)
+    assert {c["nome"]: c["quinzena"] for c in v["contas"]} == {"No quinze": 1, "No dezesseis": 2}
+    assert [q["pagamentos_previstos"] for q in v["quinzenas"]] == [1000, 2000]
+

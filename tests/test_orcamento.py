@@ -1,9 +1,11 @@
 """Regras do orçamento anual: sobra, %, período, parcelas, copiar/reajustar, ano seguinte, itens livres."""
 from decimal import Decimal
 
+import openpyxl
 import pytest
 
 from app import api_orcamento as ao
+from app import backup, modelo_planilha
 from app import orcamento as orc
 from app.api import ErroUsuario
 
@@ -141,19 +143,50 @@ def test_criar_ano_seguinte(con):
 
 
 # ---------------------------------------------------------------- itens livres
-def test_renomear_mover_de_grupo_e_reordenar(con):
+def test_renomear_e_mover_de_grupo(con):
     a = novo_item(con, "A", "essencial", ["10"])
-    b = novo_item(con, "B", "essencial", ["20"])
-    c = novo_item(con, "C", "estilo_vida", ["30"])
-    ao.mover_item(con, {}, {"id": b, "direcao": -1})
-    ordem = [r[0] for r in con.execute("SELECT nome FROM itens WHERE grupo='essencial' ORDER BY ordem")]
-    assert ordem == ["B", "A"]
+    novo_item(con, "C", "estilo_vida", ["30"])
     ao.salvar_item(con, {}, {"id": a, "nome": "A renomeado", "grupo": "estilo_vida"})
     it = con.execute("SELECT * FROM itens WHERE id = ?", (a,)).fetchone()
     assert it["nome"] == "A renomeado" and it["grupo"] == "estilo_vida"
-    assert it["ordem"] > con.execute("SELECT ordem FROM itens WHERE id = ?", (c,)).fetchone()[0]
     assert orc.valor(con, a, 2030, 1) == 1000  # histórico acompanha o item
     assert tot(con)["grupos"]["estilo_vida"][0] == 4000
+
+
+def nomes_do_grupo(con, grupo="essencial"):
+    tela = ao.ver_orcamento(con, {"ano": 2030}, None)
+    return [i["nome"] for g in tela["grupos"] if g["codigo"] == grupo for i in g["itens"]]
+
+
+def test_ordem_alfabetica_ignora_acentos_e_maiusculas(con):
+    for nome in ("zebra", "Água mineral", "agua", "Beta_extra", "Beta", "Beta casa", "ÉGUA"):
+        novo_item(con, nome, "essencial", ["1"])
+    assert nomes_do_grupo(con) == ["agua", "Água mineral", "Beta", "Beta casa", "Beta_extra", "ÉGUA", "zebra"]
+
+
+def test_outros_fica_por_ultimo_so_com_o_nome_exato(con):
+    for nome in ("Seguro", "  OUTROS ", "Imposto", "Outros gastos", "Convênio"):
+        novo_item(con, nome, "essencial", ["1"])
+    novo_item(con, "Zelador", "essencial", ["1"])
+    assert nomes_do_grupo(con) == ["Convênio", "Imposto", "Outros gastos", "Seguro", "Zelador", "OUTROS"]
+
+
+def test_item_renomeado_muda_de_posicao(con):
+    a = novo_item(con, "Alfa", "essencial", ["1"])
+    novo_item(con, "Meio", "essencial", ["1"])
+    ao.salvar_item(con, {}, {"id": a, "nome": "Zulu", "grupo": "essencial"})
+    assert nomes_do_grupo(con) == ["Meio", "Zulu"]
+
+
+def test_exportacoes_em_excel_na_mesma_ordem(con, tmp_path):
+    for nome in ("Outros", "Beta", "álamo"):
+        novo_item(con, nome, "essencial", ["1"])
+    for gerar, arquivo in ((backup.exportar_excel, "a.xlsx"),
+                           (lambda c, d: modelo_planilha.exportar(c, 2030, False, d), "b.xlsx")):
+        gerar(con, tmp_path / arquivo)
+        ws = openpyxl.load_workbook(tmp_path / arquivo)["Orçamento_2030"]
+        coluna = [c.value for c in ws["A"] if c.value in ("Outros", "Beta", "álamo")]
+        assert coluna == ["álamo", "Beta", "Outros"]
 
 
 def test_desativar_mantem_historico(con):

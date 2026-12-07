@@ -99,12 +99,20 @@ details > summary { cursor: pointer; font-weight: 600; }
 
 /* ---------- Orçamento anual (grade) */
 .cabecalho { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+/* a altura da grade deixa a barra de chips sempre na tela, mesmo com a página rolada até o fim */
 .grade-wrap { border: 1px solid var(--linha); border-radius: var(--raio); overflow: auto; max-height: calc(100vh - 250px); background: var(--painel); }
-table.grade { width: max-content; min-width: 100%; }
+.filtro-grupos { margin-bottom: 10px; }
+/* separate: as bordas acompanham as células presas (sem fresta ao rolar) */
+table.grade { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
 table.grade th, table.grade td { padding: 0 6px; height: 30px; border-bottom: 1px solid var(--linha); }
-table.grade thead th { position: sticky; top: 0; z-index: 3; }
+table.grade thead th { position: sticky; top: 0; z-index: 5; }
 table.grade th.rot { position: sticky; left: 0; z-index: 2; background: #fff; min-width: 300px; max-width: 360px; font-weight: 500; color: var(--texto); font-size: 13px; text-align: left; }
-table.grade thead th.rot { z-index: 4; background: var(--cabecalho); }
+table.grade thead th.rot { z-index: 6; background: var(--cabecalho); }
+/* o nome do item só fica preso à esquerda; sem isto o th herdava top: 0 e aparecia atrás do cabeçalho */
+table.grade tbody th.rot { top: auto; }
+table.grade.filtrada #totais tr:not(.sobra), table.grade tbody.recolhido tr.item { display: none; }
+button.titulo-grupo { flex: 1; display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font-weight: 600; text-align: left; }
+.titulo-grupo .seta { width: 10px; color: var(--suave); }
 table.grade td.num { min-width: 92px; }
 table.grade td.tot { font-weight: 600; background: var(--cabecalho); }
 #totais tr th.rot, #totais td { background: var(--totais); }
@@ -121,10 +129,6 @@ tr.desativado th.rot a, tr.desativado td.cel input { color: #9aa39d; }
 .nome-item { display: flex; align-items: center; gap: 6px; }
 .nome-item a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nome-item a:hover { text-decoration: underline; }
-.nome-item > span:first-child:not(.ordem) { flex: 1; }
-.ordem { display: inline-flex; flex-direction: column; visibility: hidden; }
-tr.item:hover .ordem { visibility: visible; }
-.ordem button { border: 0; background: none; padding: 0 2px; font-size: 8px; line-height: 1; color: var(--suave); }
 button.mini { padding: 1px 8px; font-size: 12px; margin-left: auto; }
 
 /* ---------- Diálogo */
@@ -149,7 +153,11 @@ table.mes td { padding: 4px 8px; }
 table.mes input[type=date] { width: 132px; padding: 3px 6px; }
 table.mes input.valor { width: 100px; text-align: right; padding: 3px 6px; }
 table.mes input:disabled { background: transparent; border-color: transparent; color: var(--suave); }
-tr.atrasada td { background: #fff6f4; }
+/* 2ª quinzena em verde (cor de destaque); atrasada continua em vermelho por cima */
+table.mes tr.q2 td { background: color-mix(in srgb, var(--destaque) 7%, var(--painel)); }
+table.mes tr.grupo.q2 td { background: color-mix(in srgb, var(--destaque) 14%, var(--painel)); color: var(--destaque-escuro); border-bottom: 2px solid var(--destaque); }
+tr.grupo .nota { font-weight: 400; font-size: 12px; margin-left: 8px; }
+table.mes tr.atrasada td { background: #fff6f4; }
 tr.fechada td { color: var(--suave); }
 select.st { padding: 3px 6px; }
 select.st-pago { background: var(--destaque-claro); color: var(--destaque); border-color: var(--destaque-borda); }
@@ -205,6 +213,9 @@ table.estilo td.cel input { width: 100px; }
 .chip i, .legenda i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .chip[aria-pressed="false"] { color: var(--suave); text-decoration: line-through; background: transparent; }
 .chip[aria-pressed="false"] i { opacity: .25; }
+/* chips de escolha única: o escolhido fica preenchido, os outros sem risco */
+.chips.unico .chip[aria-pressed="false"] { text-decoration: none; color: var(--texto); background: var(--painel); }
+.chips.unico .chip[aria-pressed="true"] { background: var(--destaque); border-color: var(--destaque); color: #fff; }
 .seg { display: inline-flex; border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; }
 .seg button[aria-pressed="true"] { background: var(--destaque); color: #fff; }
@@ -302,7 +313,8 @@ table.grade tbody:not(#totais) tr.item:nth-child(odd) th.rot,
 table.grade tbody:not(#totais) tr.item:nth-child(odd) td:not(.fora):not(.tot):not(.mes-atual) { background: var(--zebra); }
 table.grade tbody:not(#totais) tr.item td.mes-atual:not(.fora) { background: var(--mes-atual); }
 table.grade thead th.mes-atual { color: var(--destaque); box-shadow: inset 0 -3px 0 var(--destaque); }
-#totais tr.sobra td, #totais tr.sobra th.rot { position: sticky; top: var(--cab-grade, 30px); z-index: 3; box-shadow: inset 0 -2px 0 var(--borda-forte); }
+/* 1px por baixo do cabeçalho: com zoom do Windows a altura é fracionada e sobraria uma fresta */
+#totais tr.sobra td, #totais tr.sobra th.rot { position: sticky; top: calc(var(--cab-grade, 30px) - 1px); z-index: 3; box-shadow: inset 0 -2px 0 var(--borda-forte); }
 #totais tr.sobra th.rot { z-index: 4; }
 #totais tr.sobra td.mes-atual { color: var(--destaque); }
 #totais tr.sobra td.mes-atual.neg { color: var(--erro); }

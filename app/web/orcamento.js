@@ -6,6 +6,14 @@ const numBR = (c) => (c === null || c === undefined ? "" : (c / 100).toLocaleStr
 const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 
 let ORC = null; // último estado carregado
+// Filtro e grupos recolhidos valem só enquanto se está na tela (nada é guardado): trocar de ano ou
+// atualizar do Organizze mantém; sair para outra tela volta para Todos e grupos abertos.
+const VISTA = { filtro: "todos", recolhidos: new Set() };
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#orcamento")) return;
+  VISTA.filtro = "todos";
+  VISTA.recolhidos.clear();
+});
 
 PAGINAS.orcamento = async (el) => {
   let ano = new URLSearchParams(location.hash.split("?")[1] || "").get("ano");
@@ -47,7 +55,6 @@ function linhaItem(it) {
   const forma = formaTexto(it);
   return `<tr class="item ${cls}" data-id="${it.id}">
     <th class="rot"><div class="nome-item">
-      <span class="ordem"><button data-mover="-1" title="Subir">▲</button><button data-mover="1" title="Descer">▼</button></span>
       <a href="#" data-editar="${it.id}">${esc(it.nome)}</a>
       ${forma ? `<span class="etiqueta">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
       ${it.ativo ? "" : '<span class="etiqueta">desativado</span>'}
@@ -61,7 +68,8 @@ function desenharOrcamento(el) {
   const cab = `<tr><th class="rot"></th>${MESES.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Ano</th></tr>`;
   const corpo = grupos.map((g) => `
     <tbody data-grupo="${g.codigo}">
-      <tr class="grupo"><th class="rot"><div class="nome-item"><span>${esc(g.nome)}</span>
+      <tr class="grupo"><th class="rot"><div class="nome-item">
+        <button type="button" class="titulo-grupo" data-recolher="${g.codigo}" aria-expanded="true"><span class="seta" aria-hidden="true">▾</span>${esc(g.nome)}</button>
         <button class="mini" data-novo="${g.codigo}">+ item</button></div></th>
         ${ORC.totais.grupos[g.codigo].map((v) => `<td class="num" data-gtot="${g.codigo}">${numBR(v)}</td>`).join("")}
         <td class="num tot" data-gtot-ano="${g.codigo}">${numBR(ORC.totais.ano[g.codigo])}</td></tr>
@@ -77,14 +85,33 @@ function desenharOrcamento(el) {
       </div>
     </div>
     <div class="cartoes-resumo" id="kpis">${kpis(s)}</div>
+    <div class="filtro-grupos chips unico" role="group" aria-label="Mostrar grupo">
+      ${[{ codigo: "todos", nome: "Todos" }, ...grupos].map((g) => `<button type="button" class="chip" data-filtro="${g.codigo}">${esc(g.nome)}</button>`).join("")}
+    </div>
     <div class="grade-wrap"><table class="grade" id="grade">
       <thead>${cab}</thead>
       <tbody id="totais">${blocoTotais()}</tbody>
       ${corpo}
     </table></div>
     <dialog id="dlg"></dialog>`;
+  aplicarVista(el);
   marcarMesAtual(el);
   ligarGrade(el);
+}
+
+// O filtro e o recolhimento só escondem linhas: totais e cartões continuam com o ano inteiro.
+function aplicarVista(el) {
+  el.querySelectorAll("[data-filtro]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.filtro === VISTA.filtro));
+  $("#grade", el).classList.toggle("filtrada", VISTA.filtro !== "todos"); // com filtro, dos totais fica só a sobra
+  el.querySelectorAll("#grade tbody[data-grupo]").forEach((tb) => {
+    const g = tb.dataset.grupo;
+    const aberto = !VISTA.recolhidos.has(g);
+    tb.hidden = VISTA.filtro !== "todos" && VISTA.filtro !== g;
+    tb.classList.toggle("recolhido", !aberto);
+    const b = $("[data-recolher]", tb);
+    b.setAttribute("aria-expanded", aberto);
+    $(".seta", b).textContent = aberto ? "▾" : "▸";
+  });
 }
 
 function kpis(s) {
@@ -122,7 +149,7 @@ function atualizarTotais(el, dados) {
 function marcarMesAtual(el) {
   const grade = $("#grade", el);
   const cab = grade && grade.tHead;
-  if (cab) grade.style.setProperty("--cab-grade", `${cab.offsetHeight}px`); // a sobra fica logo abaixo do cabeçalho
+  if (cab) grade.style.setProperty("--cab-grade", `${cab.getBoundingClientRect().height}px`); // a sobra fica logo abaixo do cabeçalho
   el.querySelectorAll("#grade .mes-atual").forEach((c) => c.classList.remove("mes-atual")); // janela aberta na virada do mês
   const hoje = new Date();
   if (ORC.ano !== hoje.getFullYear()) return;
@@ -149,6 +176,14 @@ function ligarGrade(el) {
     } catch (e) { avisar(e.message, true); }
   };
 
+  $(".filtro-grupos", el).onclick = (e) => {
+    const b = e.target.closest("[data-filtro]");
+    if (!b) return;
+    VISTA.filtro = b.dataset.filtro;
+    aplicarVista(el);
+    $(".grade-wrap", el).scrollTop = 0;
+  };
+
   const grade = $("#grade", el);
   grade.addEventListener("focusin", (e) => { if (e.target.matches("input[data-item]")) { e.target.dataset.antes = e.target.value; e.target.select(); } });
   grade.addEventListener("change", async (e) => {
@@ -172,23 +207,24 @@ function ligarGrade(el) {
     if (e.key === "Escape") { inp.value = inp.dataset.antes || ""; inp.blur(); }
     if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const todos = [...grade.querySelectorAll(`input[data-mes="${inp.dataset.mes}"]`)];
+      // só os campos visíveis (grupo filtrado ou recolhido fica de fora)
+      const todos = [...grade.querySelectorAll(`input[data-mes="${inp.dataset.mes}"]`)].filter((x) => x.offsetParent);
       const prox = todos[todos.indexOf(inp) + (e.key === "ArrowUp" ? -1 : 1)];
       if (prox) prox.focus(); else inp.blur();
     }
   });
-  grade.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-editar],[data-novo],[data-mover]");
+  grade.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-recolher]");
+    if (t) {
+      const g = t.dataset.recolher;
+      if (!VISTA.recolhidos.delete(g)) VISTA.recolhidos.add(g);
+      return aplicarVista(el);
+    }
+    const b = e.target.closest("[data-editar],[data-novo]");
     if (!b) return;
     e.preventDefault();
     if (b.dataset.editar) return abrirEditor(el, itemPorId(b.dataset.editar));
-    if (b.dataset.novo) return abrirEditor(el, null, b.dataset.novo);
-    const id = b.closest("tr").dataset.id;
-    try {
-      await api("/api/itens/mover", { json: { id: +id, direcao: +b.dataset.mover } });
-      ORC = await api(`/api/orcamento?ano=${ORC.ano}`);
-      desenharOrcamento(el);
-    } catch (err) { avisar(err.message, true); }
+    abrirEditor(el, null, b.dataset.novo);
   });
 }
 
@@ -372,6 +408,9 @@ function abrirEditor(el, it, grupoNovo) {
       await api("/api/itens/salvar", { json: corpo });
       avisar("Item salvo.");
       dlg.close();
+      // o item salvo tem de aparecer: abre o grupo dele e, se o filtro era de outro, passa para ele
+      VISTA.recolhidos.delete(corpo.grupo);
+      if (VISTA.filtro !== "todos") VISTA.filtro = corpo.grupo;
       recarregar();
     } catch (e) { avisar(e.message, true); }
   };

@@ -66,8 +66,8 @@ com pywebview. Fale em português.
   Um novo caminho que altere forma de pagamento precisa dela.
 - Escritas em várias etapas usam `db.Transacao` (não aninhar).
 - Frontend: cada tela se registra em `PAGINAS[hash]` (`app.js`); script novo entra no `index.html`.
-  Mês/ano usa `navMes`/`FILTRO` (`componentes.js`). Há globais entre arquivos (ex.: `NOMES_MES`
-  fica em `semanal.js`).
+  Mês/ano usa `navMes`/`FILTRO` (`componentes.js`). Há globais entre arquivos: o que
+  `app.js`/`componentes.js` usam ao carregar não pode ser declarado nos scripts das telas.
 - Duas importações de planilha: a original e o modelo padrão (`modelo_planilha.py`).
 - Dados em `%LOCALAPPDATA%\ControleFinanceiro` (ou `CF_DADOS`).
 

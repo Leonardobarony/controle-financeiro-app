@@ -248,21 +248,3 @@ def salvar_item(con, params, c):
         if vf is not None:  # depois dos valores digitados: mês com fatura fechada fica com o total dela
             orc.aplicar_valores_de_fatura(con, int(item_id))
     return {"id": int(item_id)}
-
-
-@rota("POST", "/api/itens/mover")
-def mover_item(con, params, c):
-    it = con.execute("SELECT * FROM itens WHERE id = ?", (_int(c.get("id"), "Item"),)).fetchone()
-    if it is None:
-        raise ErroUsuario("Item não encontrado.")
-    direcao = -1 if _int(c.get("direcao"), "Direção") < 0 else 1
-    with Transacao(con):
-        lista = [r["id"] for r in con.execute(
-            "SELECT id FROM itens WHERE grupo = ? ORDER BY ordem, id", (it["grupo"],))]
-        i = lista.index(it["id"])
-        j = i + direcao
-        if 0 <= j < len(lista):
-            lista[i], lista[j] = lista[j], lista[i]
-        for ordem, iid in enumerate(lista):
-            con.execute("UPDATE itens SET ordem = ? WHERE id = ?", (ordem, iid))
-    return {"ok": True}

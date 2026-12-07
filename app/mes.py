@@ -15,6 +15,7 @@ from datetime import date
 
 from app import orcamento as orc
 from app.db import NOMES_GRUPOS, Transacao
+from app.texto import chave_alfabetica
 
 GRUPOS_CONTA = ("essencial", "estilo_vida", "investimentos")
 
@@ -104,6 +105,11 @@ def _quinzena(venc: str | None) -> int:
     return 1 if venc is None or int(venc[8:10]) <= 15 else 2
 
 
+def _por_data_e_nome(linha: dict) -> tuple:
+    """Vencimento mais cedo primeiro (sem vencimento no fim) e, na mesma data, o nome."""
+    return linha["vencimento"] or "9999", chave_alfabetica(linha["nome"])
+
+
 # ---------------------------------------------------------------- visão do mês
 def ver_mes(con: sqlite3.Connection, ano: int, mes: int) -> dict:
     gerar_mes(con, ano, mes)
@@ -118,7 +124,7 @@ def ver_mes(con: sqlite3.Connection, ano: int, mes: int) -> dict:
         d["efetivo"] = valor_efetivo(r["status"], r["valor_previsto_cents"], r["valor_pago_cents"])
         d["quinzena"] = _quinzena(r["vencimento"])
         linhas.append(d)
-    contas = [l for l in linhas if l["tipo"] == "conta"]
+    contas = sorted((l for l in linhas if l["tipo"] == "conta"), key=_por_data_e_nome)
     receitas = [l for l in linhas if l["tipo"] == "receita"]
 
     cartoes = []
@@ -140,6 +146,7 @@ def ver_mes(con: sqlite3.Connection, ano: int, mes: int) -> dict:
             "efetivo": valor_efetivo(status, base, st["valor_pago_cents"] if st else None),
             "quinzena": _quinzena(venc),
         })
+    cartoes.sort(key=_por_data_e_nome)
 
     # Quinzenas: vencimentos até o dia 15 e depois do dia 15 x receitas de cada quinzena.
     quinzenas = []

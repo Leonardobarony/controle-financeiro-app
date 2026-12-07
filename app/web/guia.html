@@ -84,11 +84,15 @@
 
 <section id="orcamento">
   <h2>Orçamento anual</h2>
-  <p class="pra">A grade igual à planilha: uma linha por item, colunas de janeiro a dezembro. No ano atual, a coluna do mês de hoje fica realçada em verde; ao rolar a grade para baixo, a linha <b>Sobra Mensal</b> fica presa logo abaixo dos meses. A sobra do ano aparece em destaque no bloco escuro acima da grade.</p>
+  <p class="pra">A grade igual à planilha: uma linha por item, colunas de janeiro a dezembro. No ano atual, a coluna do mês de hoje fica realçada em verde; ao rolar a grade para baixo, os meses e a linha <b>Sobra Mensal</b> ficam presos no topo. A sobra do ano aparece em destaque no bloco escuro acima da grade.</p>
   <ul>
     <li>Clique numa célula, digite o valor e tecle <b>Enter</b> (desce para a linha de baixo). Pode digitar <code>1.234,56</code> ou <code>1234.56</code>.</li>
     <li>No topo: Receita, Gastos Total, <b>Sobra Mensal</b> (vermelha quando negativa) e o % de cada grupo sobre a receita.</li>
     <li><code>+ item</code> em cada grupo cria um item novo; clicar no nome abre o <a href="#item">Editar item</a>.</li>
+    <li>Em cada grupo os itens ficam em <b>ordem alfabética</b> (sem diferenciar acentos e maiúsculas). O item chamado exatamente <b>Outros</b> fica sempre por último. A exportação para Excel usa a mesma ordem.</li>
+    <li>Acima da grade, os botões <b>Todos, Receitas, Essencial, Estilo de vida e Investimentos</b> mostram um grupo por vez. A Sobra Mensal continua visível, e os blocos do topo continuam com o ano inteiro.</li>
+    <li>Clique no nome do grupo (▾) para <b>recolher</b> os itens; a linha com os totais por mês continua. Clique de novo (▸) para abrir.</li>
+    <li>Ao sair da tela e voltar, tudo aparece aberto, em <i>Todos</i>.</li>
     <li>Use ◀ ▶ para trocar de ano e <b>Criar 2028 a partir de 2027</b> para copiar o ano.</li>
   </ul>
   <h3>Exemplo</h3>
@@ -123,7 +127,8 @@
   <p class="pra">O mês montado a partir do orçamento, para marcar o que pagou e recebeu.</p>
   <ul>
     <li><b>Receitas</b>: data, valor e status (A receber / Recebido / Não se aplica).</li>
-    <li><b>Contas</b>: os itens pagos fora do cartão, uma linha por data. Ao marcar <b>Pago</b>, entra a data de hoje e o valor previsto (pode mudar). Conta vencida aparece como <span class="tag">atrasada</span>.</li>
+    <li><b>Contas</b>: os itens pagos fora do cartão, uma linha por data, em ordem de vencimento e, no mesmo dia, pelo nome. Ao marcar <b>Pago</b>, entra a data de hoje e o valor previsto (pode mudar). Conta vencida aparece como <span class="tag">atrasada</span>.</li>
+    <li>As contas são separadas em <b>Até o dia 15</b> e <b>Depois do dia 15</b> (em verde). O total de cada subtítulo é o mesmo de <i>Pagamentos previstos</i> em Quinzenas, por isso <b>inclui as faturas dos cartões</b>. Contas sem dia ficam no fim, em <i>Sem vencimento</i>, e somam na primeira quinzena.</li>
     <li><b>Cartões</b>: uma linha por cartão com ORÇADO (soma dos itens pagos nele), REALIZADO (fatura que vence no mês), diferença e status. A fatura aparece como <span class="tag">prévia</span> até fechar. Clique no nome para ver as compras por categoria, ou em <i>importar</i> para trazer o arquivo da fatura.</li>
     <li><b>Quinzenas</b>: vencimentos até o dia 15 e depois do dia 15, com saldo previsto e realizado.</li>
   </ul>

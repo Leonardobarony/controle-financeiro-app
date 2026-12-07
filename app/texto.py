@@ -15,5 +15,10 @@ def normalizar(texto: object) -> str:
     return t
 
 
+def chave_alfabetica(nome: object) -> tuple[str, str]:
+    """Chave de ordenação por nome: ignora maiúsculas e acentos (o original só desempata)."""
+    return normalizar(nome), str(nome)
+
+
 def palavras(texto: object) -> set[str]:
     return {p for p in re.split(r"[^a-z0-9]+", normalizar(texto)) if p}

@@ -2,6 +2,26 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-07
+
+### Orçamento anual
+- Itens em ordem alfabética em cada grupo, sem diferenciar acentos e maiúsculas, com o item "Outros"
+  (nome exato) por último. Vale para a tela e para as exportações em Excel.
+- Removidas as setas de mover item e a rota correspondente.
+- Filtro por grupo em botões acima da grade e grupos recolhíveis (também pelo teclado). Nada é guardado
+  ao sair da tela.
+- Corrigido: nomes de itens apareciam por trás do cabeçalho e da Sobra Mensal ao rolar a grade.
+
+### Controle Semanal
+- Contas por vencimento e, no mesmo dia, pelo nome; a tabela Cartões segue a mesma regra.
+- Separação "Até o dia 15", "Depois do dia 15" (em verde) e "Sem vencimento", com o total da quinzena
+  igual ao da tabela Quinzenas (inclui os cartões).
+
+### Correções
+- A tela podia abrir em branco quando havia um filtro de mês salvo.
+- Depois das 21h, a data de hoje virava a de amanhã (conta marcada como atrasada e pagamento gravado
+  no dia seguinte).
+
 ## 2026-11-30
 
 ### Trava de dupla contagem no cartão

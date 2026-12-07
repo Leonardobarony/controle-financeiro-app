@@ -3,6 +3,8 @@
 // O mês/ano escolhido numa tela vale para todas (guardado no navegador do app). "Limpar filtros" limpa para todas.
 // ANO_MIN = primeiro ano do orçamento: nada antes disso aparece nos seletores nem como padrão.
 let ANO_MIN = null;
+// aqui, e não numa tela: o filtro global usa os nomes antes de os scripts das telas terminarem de carregar
+const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const FILTRO = {
   get() { try { return JSON.parse(localStorage.getItem("cf_filtro") || "null"); } catch { return null; } },
   set(ano, mes) { localStorage.setItem("cf_filtro", JSON.stringify({ ano: +ano, mes: mes ? +mes : null })); mostrarFiltro(); },
