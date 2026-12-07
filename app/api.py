@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from app import importar_planilha as imp
+from app import orcamento as orc
 from app.db import FORMAS, GRUPOS, NOMES_GRUPOS, Transacao
 
 
@@ -132,8 +133,8 @@ def revisao(con, params, corpo):
     ano = relatorio["ano"] if relatorio else None
     cartoes = con.execute("SELECT * FROM cartoes WHERE ativo = 1 ORDER BY ordem, id").fetchall()
     itens = []
-    for it in con.execute("SELECT * FROM itens ORDER BY CASE grupo WHEN 'receitas' THEN 0 WHEN 'essencial' THEN 1 "
-                          "WHEN 'estilo_vida' THEN 2 ELSE 3 END, ordem, id"):
+    for it in sorted(con.execute("SELECT * FROM itens ORDER BY id"),
+                     key=lambda i: (GRUPOS.index(i["grupo"]), orc.chave_item(i["nome"]))):
         d = dict(it)
         d["grupo_nome"] = NOMES_GRUPOS[it["grupo"]]
         d["parcelas"] = _linhas(con.execute(

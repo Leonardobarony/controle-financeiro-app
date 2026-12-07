@@ -64,6 +64,11 @@ def dividir(valor_cents: int, parcelas: list, dia_padrao: int | None) -> list[tu
     return [(d, sinal * v) for d, v in partes if v]
 
 
+def chave_item(nome: str) -> tuple:
+    """Ordem dos itens nas telas: alfabética, com o item chamado exatamente "Outros" por último."""
+    return normalizar(nome) == "outros", chave_alfabetica(nome)
+
+
 # ---------------------------------------------------------------- leitura do ano
 def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
     """Itens com os 12 valores do ano. Itens desativados só aparecem se tiverem valor no ano.
@@ -93,8 +98,7 @@ def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
                  parcelas=parcelas.get(it["id"], []), excecoes=excecoes.get(it["id"], []),
                  fontes=fontes.get(it["id"], [None] * 12))
         saida.append(d)
-    saida.sort(key=lambda d: (ordem_grupo[d["grupo"]], normalizar(d["nome"]) == "outros",
-                              chave_alfabetica(d["nome"]), d["id"]))
+    saida.sort(key=lambda d: (ordem_grupo[d["grupo"]], chave_item(d["nome"]), d["id"]))
     return saida
 
 

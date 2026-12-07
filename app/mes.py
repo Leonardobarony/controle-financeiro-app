@@ -118,14 +118,14 @@ def ver_mes(con: sqlite3.Connection, ano: int, mes: int) -> dict:
             "SELECT c.*, i.nome, i.grupo, i.forma_pagamento, i.forma_recebimento, "
             "(SELECT COUNT(*) FROM contas_mes x WHERE x.ano = c.ano AND x.mes = c.mes AND x.item_id = c.item_id) n_parc "
             "FROM contas_mes c JOIN itens i ON i.id = c.item_id WHERE c.ano = ? AND c.mes = ? "
-            "ORDER BY COALESCE(c.vencimento, '9999'), i.grupo, i.ordem, c.parcela", (ano, mes)):
+            "ORDER BY c.parcela, c.id", (ano, mes)):
         d = dict(r)
         d["grupo_nome"] = NOMES_GRUPOS[r["grupo"]]
         d["efetivo"] = valor_efetivo(r["status"], r["valor_previsto_cents"], r["valor_pago_cents"])
         d["quinzena"] = _quinzena(r["vencimento"])
         linhas.append(d)
     contas = sorted((l for l in linhas if l["tipo"] == "conta"), key=_por_data_e_nome)
-    receitas = [l for l in linhas if l["tipo"] == "receita"]
+    receitas = sorted((l for l in linhas if l["tipo"] == "receita"), key=_por_data_e_nome)
 
     cartoes = []
     for c in con.execute("SELECT * FROM cartoes WHERE ativo = 1 ORDER BY ordem, id").fetchall():

@@ -4,6 +4,11 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-07
 
+### Ordem alfabética nas outras telas
+- Estilo de vida, revisão da importação e ligação de categorias seguem a ordem do Orçamento
+  ("Outros" por último; na ligação, itens ativos primeiro).
+- Controle Semanal, Receitas: por data e, no mesmo dia, pelo nome (como as Contas).
+
 ### Orçamento anual
 - Itens em ordem alfabética em cada grupo, sem diferenciar acentos e maiúsculas, com o item "Outros"
   (nome exato) por último. Vale para a tela e para as exportações em Excel.

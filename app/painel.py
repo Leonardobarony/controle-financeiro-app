@@ -22,8 +22,9 @@ def ligacoes(con: sqlite3.Connection) -> dict:
         cats.append({"categoria": r["cat"], "compras": r["n"], "total": r["total"], "ultima": r["ultima"],
                      "item_id": lig["item_id"] if lig else None, "ignorar": bool(lig and lig["ignorar"]),
                      "nova": lig is None})
-    itens = [dict(r) for r in con.execute(
-        "SELECT id, nome, ativo FROM itens WHERE grupo = 'estilo_vida' ORDER BY ativo DESC, ordem, id")]
+    itens = sorted((dict(r) for r in con.execute(
+        "SELECT id, nome, ativo FROM itens WHERE grupo = 'estilo_vida' ORDER BY id")),
+        key=lambda i: (not i["ativo"], orc.chave_item(i["nome"])))
     return {"categorias": cats, "itens": itens, "novas": sum(1 for c in cats if c["nova"])}
 
 
@@ -44,8 +45,9 @@ SEMANAS = ((1, 1, 7), (2, 8, 14), (3, 15, 21), (4, 22, 28), (5, 29, 31))
 def estilo_de_vida(con: sqlite3.Connection, ano: int, mes: int) -> dict:
     """Por item de Estilo de vida: limite (orçamento do mês), gasto lançado à mão por semana,
     saldo, % usado e alerta (80% e 100%). Não usa os dados do cartão."""
-    itens = [it for it in con.execute("SELECT * FROM itens WHERE grupo = 'estilo_vida' ORDER BY ordem, id").fetchall()
+    itens = [it for it in con.execute("SELECT * FROM itens WHERE grupo = 'estilo_vida' ORDER BY id").fetchall()
              if orc.no_periodo(it, ano, mes) and (it["ativo"] or orc.valor(con, it["id"], ano, mes))]
+    itens.sort(key=lambda it: orc.chave_item(it["nome"]))
     lanc: dict[int, dict[int, int]] = {}
     for r in con.execute("SELECT * FROM gastos_semana WHERE ano = ? AND mes = ?", (ano, mes)):
         lanc.setdefault(r["item_id"], {})[r["semana"]] = r["valor_cents"]

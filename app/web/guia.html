@@ -126,7 +126,7 @@
   <h2>Controle Semanal</h2>
   <p class="pra">O mês montado a partir do orçamento, para marcar o que pagou e recebeu.</p>
   <ul>
-    <li><b>Receitas</b>: data, valor e status (A receber / Recebido / Não se aplica).</li>
+    <li><b>Receitas</b>: data, valor e status (A receber / Recebido / Não se aplica), em ordem de data e, no mesmo dia, pelo nome.</li>
     <li><b>Contas</b>: os itens pagos fora do cartão, uma linha por data, em ordem de vencimento e, no mesmo dia, pelo nome. Ao marcar <b>Pago</b>, entra a data de hoje e o valor previsto (pode mudar). Conta vencida aparece como <span class="tag">atrasada</span>.</li>
     <li>As contas são separadas em <b>Até o dia 15</b> e <b>Depois do dia 15</b> (em verde). O total de cada subtítulo é o mesmo de <i>Pagamentos previstos</i> em Quinzenas, por isso <b>inclui as faturas dos cartões</b>. Contas sem dia ficam no fim, em <i>Sem vencimento</i>, e somam na primeira quinzena.</li>
     <li><b>Cartões</b>: uma linha por cartão com ORÇADO (soma dos itens pagos nele), REALIZADO (fatura que vence no mês), diferença e status. A fatura aparece como <span class="tag">prévia</span> até fechar. Clique no nome para ver as compras por categoria, ou em <i>importar</i> para trazer o arquivo da fatura.</li>
@@ -139,6 +139,7 @@
   <h2>Estilo de vida</h2>
   <p class="pra">Os gastos variáveis, lançados à mão, semana a semana.</p>
   <ul>
+    <li>Os itens ficam em ordem alfabética, com o item <b>Outros</b> por último (como no Orçamento).</li>
     <li>Semana 1 = dias 1 a 7, semana 2 = 8 a 14, semana 3 = 15 a 21, semana 4 = 22 a 28, semana 5 = 29 em diante.</li>
     <li>Digite o quanto gastou na semana e tecle Enter. A tela soma, mostra o saldo do limite, o % usado e alerta em <b>80%</b> e <b>100%</b>.</li>
   </ul>
@@ -183,7 +184,7 @@
 <section id="importar">
   <h2>Importar planilha</h2>
   <p>Aceita a planilha original (abas Orçamento_AAAA e Controle Semanal) e o modelo de <a href="#exportar">Exportar planilha</a>. Fórmulas como <code>=1200+300</code> entram com o valor calculado. Itens com o mesmo nome no mesmo grupo são atualizados, nunca duplicados.</p>
-  <p>Depois de importar, confira a tabela de revisão e salve a forma de pagamento dos itens que estiverem como <span class="tag">sugestão</span>.</p>
+  <p>Depois de importar, confira a tabela de revisão (por grupo, em ordem alfabética, com <i>Outros</i> por último) e salve a forma de pagamento dos itens que estiverem como <span class="tag">sugestão</span>.</p>
 </section>
 
 <section id="exportar">

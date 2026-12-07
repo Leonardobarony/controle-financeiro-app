@@ -64,7 +64,8 @@ def test_estilo_manual_por_semana(con, base):
     assert e["por_semana"][1] == 25000 and e["total_gasto"] == 42000 + 11500 + 5000
     # editar a mesma semana troca o valor
     api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 1, "valor": "100"})
-    assert painel.estilo_de_vida(con, 2030, 3)["itens"][0]["gasto"] == 27000
+    mercado = next(l for l in painel.estilo_de_vida(con, 2030, 3)["itens"] if l["nome"] == "Mercado")
+    assert mercado["gasto"] == 27000
     # fevereiro tem só 4 semanas
     assert len(painel.estilo_de_vida(con, 2030, 2)["semanas"]) == 4
     with pytest.raises(ErroUsuario):
