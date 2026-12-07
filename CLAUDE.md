@@ -23,7 +23,8 @@ com pywebview. Fale em português.
 1. Implementar e rodar os testes.
 2. Revisar: `/code-review` sempre; `/frontend-design:frontend-design` se o diff tocar `app/web/`. Corrigir e testar de novo.
 3. Instalar a versão nova (`construir.ps1` + `instalar.ps1`), listar o que mudou e o que conferir, e **pedir ao usuário para testar. Parar aqui.**
-4. Só após "aprovado": atualizar `app/web/guia.html` (Como usar) e o `README.md` se afetar instalação/etapas;
+4. Só após "aprovado": atualizar `app/web/guia.html` (Como usar; `docs/guia.html` é cópia gerada por
+   `criar_setup.ps1`, não editar à mão) e o `README.md` se afetar instalação/etapas;
    acrescentar a entrada no `CHANGELOG.md` (topo, por data, sem nomes/valores reais); commit com resumo em pt-BR; `git push origin main`.
 5. Reprovado: corrigir e voltar ao passo 1.
 
@@ -37,6 +38,13 @@ com pywebview. Fale em português.
 - Executável e instalação: `instalador\construir.ps1` e `instalador\instalar.ps1` (PyInstaller onedir; instala em %LOCALAPPDATA%\Programs, sem admin)
 - Setup para distribuir: `instalador\criar_setup.ps1` (build + testes, gera `dist\ControleFinanceiro-Setup.exe` via IExpress e copia o guia)
 - App instalado sem console: erros em `%LOCALAPPDATA%\ControleFinanceiro\app.log`. A janela leva ~15 s na primeira abertura (WebView2).
+- Sem `CF_DADOS`, `app.principal`, `app.servidor` e `app.importar_planilha` usam o banco REAL em
+  `%LOCALAPPDATA%\ControleFinanceiro` (migrações novas rodam nele). Para experimentar:
+  `$env:CF_DADOS = "<pasta temporária>"`.
+- `CF_DADOS` não isola as credenciais: com token salvo e cartão ativo de fonte Organizze, abrir a
+  interface sincroniza sozinho se ainda não sincronizou no dia.
+- `instalador\instalar.ps1` fecha o app se estiver aberto e substitui a instalação.
+- Não há linter configurado. `construir.ps1` roda os testes antes do build.
 
 ## Arquitetura
 
@@ -48,7 +56,19 @@ com pywebview. Fale em português.
 - Frontend `app/web/`: JS puro sem build, scripts globais carregados em ordem no `index.html` (`app.js` e `componentes.js` primeiro, um arquivo por tela). O guia do usuário é `app/web/guia.html` (editar ali; `criar_setup.ps1` copia para `docs/guia.html` e `dist/`).
 - `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
 - `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: CSV/XLSX. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30) e Excel.
-- Comentários dentro das migrações não podem ter `;` dentro de comandos (o separador é `;`).
+- Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
+  (linhas inteiras de comentário são removidas antes).
+- GET também grava: `mes.ver_mes` chama `gerar_mes` (usado pelo Controle Semanal e pelo Início).
+- Valor vindo de fatura: sincronização, importação de fatura e salvar item chamam
+  `orcamento.aplicar_valores_de_fatura` (só fatura fechada; marca `orcamento.fonte='organizze'`).
+- Trava de dupla contagem (`orcamento.conflitos_fatura` / `cartoes_com_dupla_contagem`): vale ao
+  salvar item (`api_orcamento.py`), na revisão (`api.py`) e no modelo de planilha (`modelo_planilha.py`).
+  Um novo caminho que altere forma de pagamento precisa dela.
+- Escritas em várias etapas usam `db.Transacao` (não aninhar).
+- Frontend: cada tela se registra em `PAGINAS[hash]` (`app.js`); script novo entra no `index.html`.
+  Mês/ano usa `navMes`/`FILTRO` (`componentes.js`). Há globais entre arquivos (ex.: `NOMES_MES`
+  fica em `semanal.js`).
+- Duas importações de planilha: a original e o modelo padrão (`modelo_planilha.py`).
 - Dados em `%LOCALAPPDATA%\ControleFinanceiro` (ou `CF_DADOS`).
 
 ## Regras de negócio
