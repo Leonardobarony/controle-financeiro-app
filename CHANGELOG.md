@@ -2,6 +2,14 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-08
+
+### Correções
+- A atualização automática do Organizze usa a data local: depois das 21h ela registrava o dia seguinte.
+
+### Desenvolvimento
+- CLAUDE.md com ambiente, testes, rotas, datas no JavaScript, ordenação e cuidados com o Git.
+
 ## 2026-12-07
 
 ### Ordem alfabética nas outras telas

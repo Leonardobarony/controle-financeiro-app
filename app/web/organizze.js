@@ -43,7 +43,7 @@ $("#btSync").onclick = () => atualizarOrganizze();
 // Ao abrir: se os dados não forem de hoje, atualiza sozinho (uma vez por dia por janela, para não entrar em loop se a API falhar).
 window.addEventListener("DOMContentLoaded", async () => {
   const e = await infoSync();
-  const chave = `cf_auto_${new Date().toISOString().slice(0, 10)}`;
+  const chave = `cf_auto_${hojeISO()}`; // semanal.js (carregado antes): data local
   if (e && e.precisa_atualizar && !sessionStorage.getItem(chave)) {
     sessionStorage.setItem(chave, "1");
     atualizarOrganizze({ silencioso: true });
