@@ -30,7 +30,7 @@ foreach ($lnk in $atalhos) {
     $a = $shell.CreateShortcut($lnk)
     $a.TargetPath = $exe
     $a.WorkingDirectory = $destino
-    $a.IconLocation = "$exe,0"
+    $a.IconLocation = "$destino\icone-marinho.ico,0"
     $a.Description = "Controle Financeiro"
     $a.Save()
 }

@@ -9,7 +9,7 @@ PAGINAS.exportar = async (el) => {
       <div class="cartoes-resumo respiro-topo">
         <div class="kpi"><div class="rot">Para quem vai começar do zero</div>
           <p>Modelo vazio, com as seções, os meses, a aba de cartões e as listas para escolher.</p>
-          <button class="primario" id="btVazio">Baixar modelo vazio</button></div>
+          <button id="btVazio">Baixar modelo vazio</button></div>
         <div class="kpi"><div class="rot">Para editar o seu orçamento no Excel</div>
           <p>O orçamento do ano já preenchido (itens, valores, vencimentos, parcelas, formas de pagamento e cartões).</p>
           <button class="primario" id="btMeu">Exportar meu orçamento</button></div>

@@ -2,7 +2,15 @@
 // ------------------------------------------------------------ utilidades
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const fmt = (c) => (c === null || c === undefined ? "" : brl.format(c / 100).replace(/ /g, " "));
+// Um formato só no app: R$ 1.234,56, negativo −R$ 1.234,56 e zero como "—".
+// (campos de digitação usam numBR, com "-" comum, que o servidor entende)
+const fmt = (c) => {
+  if (c === null || c === undefined) return "";
+  if (!c) return "—";
+  return (c < 0 ? "−" : "") + brl.format(Math.abs(c) / 100).replace(/\s/g, " ");
+};
+// nos cartões de resumo o "R$" fica menor
+const fmtKpi = (c) => fmt(c).replace(/R\$\s?/, "<small>R$</small>");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const FORMAS = { boleto: "Boleto", pix: "Pix", debito: "Débito" };
 
@@ -25,13 +33,30 @@ async function api(caminho, { json, arquivo } = {}) {
 }
 
 let tempoAviso;
-function avisar(msg, erro = false) {
-  const el = $("#aviso");
-  el.textContent = msg;
-  el.className = "aviso" + (erro ? " erro" : "");
-  el.hidden = false;
+let SYNC_PENDENTE = false; // o Organizze atualizou enquanto a gaveta estava aberta
+
+// Um diálogo modal deixa inerte tudo o que está fora dele: o aviso vai para dentro enquanto ele estiver aberto.
+// A referência fica guardada: se um diálogo se redesenhar com o aviso dentro, ele é recolocado no próximo uso.
+const AVISO = $("#aviso");
+function porAviso(destino) {
+  if (AVISO.parentElement === destino) return;
+  const visivel = AVISO.matches(":popover-open");
+  destino.append(AVISO);
+  if (visivel) AVISO.showPopover();
+}
+document.addEventListener("close", (e) => { if (e.target.contains(AVISO)) porAviso(document.body); }, true);
+// tipo: "sucesso" ou "info". Erro fica na tela até ser fechado. popover: aparece por cima dos diálogos.
+function avisar(msg, erro = false, tipo = "sucesso") {
+  const el = AVISO;
+  el.className = `aviso ${erro ? "erro" : tipo}`;
+  el.textContent = "";
+  el.append(Object.assign(document.createElement("span"), { textContent: msg }));
+  if (erro) el.append(Object.assign(document.createElement("button"), { type: "button", textContent: "Fechar", onclick: () => el.hidePopover() }));
+  if (el.matches(":popover-open")) el.hidePopover();
+  porAviso($("dialog[open]") || document.body);
+  el.showPopover();
   clearTimeout(tempoAviso);
-  tempoAviso = setTimeout(() => (el.hidden = true), erro ? 7000 : Math.max(3500, msg.length * 70));  // aviso longo fica mais tempo
+  if (!erro) tempoAviso = setTimeout(() => el.hidePopover(), Math.max(4000, msg.length * 70));  // aviso longo fica mais tempo
 }
 
 async function atualizarSelo() {
@@ -104,7 +129,7 @@ function relatorioHTML(r, quando) {
   const lista = (titulo, xs, aberto = false) => xs && xs.length
     ? `<details ${aberto ? "open" : ""}><summary>${titulo} (${xs.length})</summary><ul class="lista">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
   const grupos = Object.entries(r.resumo || {}).map(([g, v]) =>
-    `<div class="kpi"><div class="rot">${esc({ receitas: "Receitas", essencial: "Essencial", estilo_vida: "Estilo de vida", investimentos: "Investimentos" }[g])} · ${v.itens} itens</div><div class="val">${fmt(v.total_ano_cents)}</div><div class="rot">total em ${r.ano}</div></div>`).join("");
+    `<div class="kpi"><div class="rot">${esc({ receitas: "Receitas", essencial: "Essencial", estilo_vida: "Estilo de Vida", investimentos: "Investimentos" }[g])} · ${v.itens} itens</div><div class="val">${fmtKpi(v.total_ano_cents)}</div><div class="det">total em ${r.ano}</div></div>`).join("");
   return `<div class="painel">
     <b>Última importação:</b> ${esc(r.arquivo)} · orçamento ${r.ano} <span class="muted">(${esc(quando || "")})</span>
     <div class="cartoes-resumo respiro-topo">${grupos}</div>
@@ -179,6 +204,8 @@ function vencimentoTexto(it) {
 PAGINAS.importar = async (el) => {
   const [rv, recentes] = await Promise.all([api("/api/revisao"), api("/api/importacoes").catch(() => [])]);
   const semCartao = !rv.cartoes.length;
+  // um só botão dourado: salvar a revisão enquanto há sugestão por salvar; senão, importar
+  const aRevisar = rv.itens.some((it) => it.grupo !== "receitas" && !it.forma_pagamento);
   let grupoAtual = null;
   const linhas = rv.itens.map((it) => {
     let cab = "";
@@ -203,7 +230,7 @@ PAGINAS.importar = async (el) => {
     ${semCartao ? '<div class="painel">Cadastre os cartões antes (menu <a href="#cartoes">Cartões</a>) para poder escolhê-los como forma de pagamento.</div>' : ""}
     <div class="painel acoes">
       <input type="file" id="arq" accept=".xlsx,.xlsm">
-      <button class="primario" id="btImportar">Importar</button>
+      <button class="${aRevisar ? "" : "primario"}" id="btImportar">Importar</button>
     </div>
     ${recentesHTML(recentes)}
     ${relatorioHTML(rv.relatorio, rv.importado_em)}
@@ -211,7 +238,7 @@ PAGINAS.importar = async (el) => {
       <h2>Revisão: forma de pagamento de cada item</h2>
       <p class="muted">Itens pagos no cartão entram no ORÇADO desse cartão e não viram conta separada no Controle Semanal.
         As linhas marcadas como <span class="etiqueta sug">sugestão</span> ainda não foram salvas.</p>
-      <div class="acoes"><button class="primario" id="btSalvar">Salvar formas de pagamento</button></div>
+      <div class="acoes"><button class="${aRevisar ? "primario" : ""}" id="btSalvar">Salvar formas de pagamento</button></div>
       <div class="tabela"><table>
         <thead><tr><th>Item</th><th>Vencimento</th><th class="num">Total no ano</th><th>Forma de pagamento</th><th></th></tr></thead>
         <tbody>${linhas}</tbody>
@@ -252,7 +279,10 @@ async function abrir() {
   document.querySelectorAll("#menu a").forEach((a) => a.classList.toggle("ativo", a.dataset.pag === pag));
   const antigo = $("#conteudo");
   const el = antigo.cloneNode(false); // descarta listeners da página anterior
+  porAviso(document.body); // se o aviso estiver num diálogo da tela anterior, não vai embora junto
   antigo.replaceWith(el);
+  el.dataset.pag = PAGINAS[pag] ? pag : "inicio";
+  el.innerHTML = '<div class="esqueleto" aria-label="Carregando"><i></i><i></i><i></i><i></i><i></i></div>';
   try {
     await (PAGINAS[pag] || PAGINAS.inicio)(el);
   } catch (e) {
@@ -261,4 +291,20 @@ async function abrir() {
   atualizarSelo();
 }
 window.addEventListener("hashchange", abrir);
+
+// ------------------------------------------------------------ atalhos de teclado
+// Alt+1…5 troca de tela; Ctrl+←/→ volta ou avança o mês (ou ano). Ctrl+N e Ctrl+S ficam no Orçamento.
+const TELAS_ATALHO = ["inicio", "orcamento", "semanal", "estilo", "analises"];
+document.addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open]")) return;
+  if (e.altKey && !e.ctrlKey && TELAS_ATALHO[+e.key - 1]) {
+    e.preventDefault();
+    location.hash = `#${TELAS_ATALHO[+e.key - 1]}`;
+  }
+  // dentro de um campo, Ctrl+seta continua pulando palavras
+  if (e.ctrlKey && !e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input,select,textarea")) {
+    const b = document.querySelector(`#conteudo .nav-mes [data-passo="${e.key === "ArrowLeft" ? -1 : 1}"]`);
+    if (b) { e.preventDefault(); b.click(); }
+  }
+});
 window.addEventListener("DOMContentLoaded", abrir); // depois de carregar os scripts das telas

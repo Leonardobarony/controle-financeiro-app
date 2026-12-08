@@ -5,32 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Como usar o Controle Financeiro</title>
 <style>
-  :root { --verde: #1f7a5a; --verde-claro: #e3f2ec; --texto: #1f2a24; --suave: #66736b; --linha: #e3e7e2; --fundo: #f6f7f5; --alerta: #b7791f; --alerta-claro: #fdf3e1; }
+  /* mesmas cores do app (paleta Marinho & Ouro). Repetidas aqui porque o guia abre sozinho, fora do app */
+  :root { --marinho-800: #142844; --marinho-700: #1e3a5f; --marinho-100: #e4e9f1; --marinho-50: #f1f4f8; --marfim: #f3efe6; --marfim-claro: #faf8f3;
+    --superficie: #ffffff; --linha: #e4dfd3; --texto: #142033; --suave: #5e6b7d; --ouro: #b8904a; --alerta: #a8521a; --alerta-claro: #fceee2; --sm-suave: #9fb1cb; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; color: var(--texto); background: var(--fundo); }
-  .topo { background: #17241d; color: #fff; padding: 28px 32px; }
+  body { margin: 0; font: 15px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--texto); background: var(--marfim); }
+  a { color: var(--marinho-700); }
+  :focus-visible { outline: 2px solid var(--marinho-700); outline-offset: 2px; }
+  .topo { background: var(--marinho-800); color: var(--superficie); padding: 28px 32px; border-bottom: 3px solid var(--ouro); }
   .topo h1 { margin: 0 0 6px; font-size: 26px; }
-  .topo p { margin: 0; color: #a9c7b8; }
+  .topo p { margin: 0; color: var(--sm-suave); }
   .corpo { display: grid; grid-template-columns: 230px 1fr; gap: 28px; max-width: 1180px; margin: 0 auto; padding: 24px 24px 60px; }
   nav { position: sticky; top: 16px; align-self: start; font-size: 14px; }
-  nav a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--texto); text-decoration: none; }
-  nav a:hover { background: var(--verde-claro); }
-  section { background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
-  h2 { margin: 0 0 4px; font-size: 20px; }
-  h3 { font-size: 15px; margin: 16px 0 6px; }
+  nav a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--texto); text-decoration: none; }
+  nav a:hover { background: var(--marinho-100); }
+  section { background: var(--superficie); border: 1px solid var(--linha); border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
+  h2 { margin: 0 0 4px; font-size: 20px; color: var(--marinho-800); }
+  h3 { font-size: 15px; margin: 16px 0 6px; color: var(--marinho-800); }
   .pra { color: var(--suave); margin: 0 0 12px; }
   table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
   th, td { border-bottom: 1px solid var(--linha); padding: 6px 10px; text-align: left; }
-  th { background: #fafbf9; color: var(--suave); font-size: 12px; }
+  th { background: var(--marfim-claro); color: var(--suave); font-size: 12px; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; }
-  code { background: #eef1ee; padding: 1px 6px; border-radius: 4px; font-size: 13px; }
-  .dica { background: var(--verde-claro); border-left: 4px solid var(--verde); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  code { background: var(--marinho-50); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  .dica { background: var(--marinho-50); border-left: 4px solid var(--marinho-800); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
   .atencao { background: var(--alerta-claro); border-left: 4px solid var(--alerta); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
   ol li, ul li { margin: 4px 0; }
   .passos { counter-reset: p; list-style: none; padding: 0; }
   .passos li { counter-increment: p; padding-left: 40px; position: relative; margin: 10px 0; }
-  .passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--verde); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
-  .tag { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 10px; background: #eef1ee; color: var(--suave); }
+  .passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--marinho-800); color: var(--superficie); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  .tag { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 10px; background: var(--marinho-100); color: var(--marinho-800); }
   @media (max-width: 800px) { .corpo { grid-template-columns: 1fr; } nav { position: static; } }
 </style>
 </head>
@@ -46,12 +50,13 @@
   <a href="#orcamento">Orçamento anual</a>
   <a href="#item">Editar item</a>
   <a href="#semanal">Controle Semanal</a>
-  <a href="#estilo">Estilo de vida</a>
+  <a href="#estilo">Estilo de Vida</a>
   <a href="#analises">Análises</a>
   <a href="#cartoes">Cartões</a>
   <a href="#importar">Importar planilha</a>
   <a href="#exportar">Exportar planilha</a>
   <a href="#config">Configurações</a>
+  <a href="#atalhos">Atalhos do teclado</a>
   <a href="#regras">Regras importantes</a>
   <a href="#dados">Dados, backup e instalação</a>
 </nav>
@@ -65,9 +70,9 @@
     <li><b>Monte o orçamento</b>: baixe o modelo em <i>Exportar planilha</i>, preencha no Excel e importe em <i>Importar planilha</i>. Ou crie os itens direto na tela <i>Orçamento anual</i> com o botão <code>+ item</code>.</li>
     <li><b>Diga como cada item é pago</b> (Boleto, Pix, Débito ou um cartão). Item pago no cartão entra só na fatura.</li>
     <li><b>Faturas dos cartões</b>: com Organizze, informe e-mail e token em <i>Configurações</i> e clique em <i>Atualizar do Organizze</i>. Sem Organizze, importe o arquivo da fatura (CSV ou XLSX) em cada cartão.</li>
-    <li><b>No dia a dia</b>: marque o que pagou e recebeu no <i>Controle Semanal</i>, lance os gastos variáveis em <i>Estilo de vida</i> e acompanhe em <i>Início</i> e <i>Análises</i>.</li>
+    <li><b>No dia a dia</b>: marque o que pagou e recebeu no <i>Controle Semanal</i>, lance os gastos variáveis em <i>Estilo de Vida</i> e acompanhe em <i>Início</i> e <i>Análises</i>.</li>
   </ol>
-  <div class="dica"><b>Filtro de mês único:</b> o mês e o ano escolhidos em Início, Orçamento, Controle Semanal ou Estilo de vida valem para essas telas. O filtro ativo aparece embaixo do menu, com o botão <i>limpar</i>. A tela <i>Análises</i> tem filtros próprios (Ano, Mês e Categoria).</div>
+  <div class="dica"><b>Filtro de mês único:</b> o mês e o ano escolhidos em Início, Orçamento, Controle Semanal ou Estilo de Vida valem para essas telas. O filtro ativo aparece embaixo do menu, com o botão <i>limpar</i>. A tela <i>Análises</i> tem filtros próprios (Ano, Mês e Categoria).</div>
   <div class="dica">Os seletores de mês usam sempre o mesmo formato: <b>◀ mês ano ▶</b>. Datas com dia abrem o mesmo calendário em todo o app. Nada aparece antes do primeiro ano do orçamento.</div>
 </section>
 
@@ -78,50 +83,54 @@
     <li><b>Sobra prevista</b>: receitas do mês menos contas e cartões (pelo orçamento).</li>
     <li><b>Sobra realizada</b>: o que já foi recebido menos o que já foi pago.</li>
     <li><b>Atrasadas</b> e <b>próximos 7 dias</b>: contas e faturas a pagar, a partir de hoje.</li>
-    <li><b>Faturas dos cartões</b> (orçado × realizado), itens de <b>Estilo de vida acima de 80%</b> e o <b>total investido no ano</b>.</li>
+    <li><b>Faturas dos cartões</b> (orçado × realizado), itens de <b>Estilo de Vida acima de 80%</b> e o <b>total investido no ano</b>.</li>
   </ul>
 </section>
 
 <section id="orcamento">
   <h2>Orçamento anual</h2>
-  <p class="pra">A grade igual à planilha: uma linha por item, colunas de janeiro a dezembro. No ano atual, a coluna do mês de hoje fica realçada em verde; ao rolar a grade para baixo, os meses e a linha <b>Sobra Mensal</b> ficam presos no topo. A sobra do ano aparece em destaque no bloco escuro acima da grade.</p>
+  <p class="pra">A grade igual à planilha: uma linha por item, colunas de janeiro a dezembro. No ano atual, a coluna do mês de hoje fica realçada, com um traço dourado no nome do mês; ao rolar a grade para baixo, os meses e a linha <b>Sobra Mensal</b> ficam presos no topo. As linhas dos grupos ficam em azul-marinho, e a Sobra Mensal em um azul mais claro. Acima da grade há quatro resumos do ano: Receita, Gastos (com investimentos), Investimentos e <b>Sobra do ano</b>, no bloco escuro, com o número de meses no vermelho.</p>
   <ul>
-    <li>Clique numa célula, digite o valor e tecle <b>Enter</b> (desce para a linha de baixo). Pode digitar <code>1.234,56</code> ou <code>1234.56</code>.</li>
+    <li>Clique numa célula, digite o valor e tecle <b>Enter</b> (desce para a linha de baixo). Pode digitar <code>1.234,56</code> ou <code>1234.56</code>. Em milhares, digite também os centavos: <code>3.000</code> sem eles é lido como 3,00. Zero aparece como <b>—</b>.</li>
     <li>No topo: Receita, Gastos Total, <b>Sobra Mensal</b> (vermelha quando negativa) e o % de cada grupo sobre a receita.</li>
-    <li><code>+ item</code> em cada grupo cria um item novo; clicar no nome abre o <a href="#item">Editar item</a>.</li>
+    <li><b>Novo item</b> (ou <code>+ item</code> em cada grupo) cria um item; clicar no nome abre o <a href="#item">Editar item</a>. <b>Exportar</b> leva para a tela de exportação.</li>
     <li>Em cada grupo os itens ficam em <b>ordem alfabética</b> (sem diferenciar acentos e maiúsculas). O item chamado exatamente <b>Outros</b> fica sempre por último. A exportação para Excel usa a mesma ordem.</li>
-    <li>Acima da grade, os botões <b>Todos, Receitas, Essencial, Estilo de vida e Investimentos</b> mostram um grupo por vez. A Sobra Mensal continua visível, e os blocos do topo continuam com o ano inteiro.</li>
+    <li>Acima da grade, os botões <b>Todos, Receitas, Essencial, Estilo de Vida e Investimentos</b> mostram um grupo por vez. A Sobra Mensal continua visível, e os blocos do topo continuam com o ano inteiro.</li>
     <li>Clique no nome do grupo (▾) para <b>recolher</b> os itens; a linha com os totais por mês continua. Clique de novo (▸) para abrir.</li>
     <li>Ao sair da tela e voltar, tudo aparece aberto, em <i>Todos</i>.</li>
     <li>Cada ano mostra <b>só os itens do seu período</b>: um item que termina em out/2027 não aparece em 2028. Quem decide é o <b>Início</b> e o <b>Fim</b> do item; sem Fim, ele segue para os anos seguintes.</li>
     <li>Item <b>desativado</b> fica em cinza, só para consulta: não dá para digitar, e os meses hachurados não somam em nenhuma conta.</li>
-    <li>Use ◀ ▶ para trocar de ano e <b>Criar 2028 a partir de 2027</b> para copiar o ano: vão só os itens e os meses que somam no ano novo.</li>
+    <li>Use ◀ ▶ para trocar de ano e <b>Criar 2028</b> para copiar o ano de 2027: vão só os itens e os meses que somam no ano novo.</li>
   </ul>
   <h3>Exemplo</h3>
   <table><tr><th>Item</th><th>Grupo</th><th>Jan</th><th>Fev</th><th>Mar</th></tr>
     <tr><td>Salário</td><td>Receitas</td><td class="n">8.000,00</td><td class="n">8.000,00</td><td class="n">8.000,00</td></tr>
     <tr><td>Aluguel</td><td>Essencial</td><td class="n">1.800,00</td><td class="n">1.800,00</td><td class="n">1.800,00</td></tr>
-    <tr><td>Mercado</td><td>Estilo de vida</td><td class="n">900,00</td><td class="n">900,00</td><td class="n">900,00</td></tr>
+    <tr><td>Mercado</td><td>Estilo de Vida</td><td class="n">900,00</td><td class="n">900,00</td><td class="n">900,00</td></tr>
     <tr><td>Reserva</td><td>Investimentos</td><td class="n">500,00</td><td class="n">500,00</td><td class="n">500,00</td></tr></table>
 </section>
 
 <section id="item">
   <h2>Editar item</h2>
-  <p class="pra">Tudo sobre um item do orçamento.</p>
+  <p class="pra">Tudo sobre um item do orçamento, num painel que abre à direita.</p>
+  <ul>
+    <li>Aba <b>Geral e valores</b>: dados do item, período, os 12 meses do ano e a situação. Aba <b>Divisão no mês</b>: datas e exceções.</li>
+    <li>Nada é gravado até <b>Salvar</b>, menos a exceção num mês, que é salva na hora. Se fechar com alterações, o app pergunta antes de descartar.</li>
+  </ul>
   <table>
     <tr><th>Campo</th><th>O que é</th><th>Exemplo</th></tr>
-    <tr><td>Nome e Grupo</td><td>Grupos: Receitas, Essencial, Estilo de vida, Investimentos. Mudar o grupo leva o histórico junto.</td><td>Aluguel · Essencial</td></tr>
+    <tr><td>Nome e Grupo</td><td>Grupos: Receitas, Essencial, Estilo de Vida, Investimentos. Mudar o grupo leva o histórico junto.</td><td>Aluguel · Essencial</td></tr>
     <tr><td>Dia (um só)</td><td>Dia em que vence (ou, para receitas, em que cai).</td><td>10</td></tr>
     <tr><td>Datas no mês</td><td>Divide o valor do mês em várias datas: valor fixo, percentual ou o restante.</td><td>Pensão: R$ 650 no dia 5 + restante no dia 20 · Salário: 50% dia 5 + restante dia 20</td></tr>
     <tr><td>Exceção num mês</td><td>Naquele mês o valor cai inteiro num dia só.</td><td>Janeiro/2027: tudo no dia 5</td></tr>
     <tr><td>Forma de pagamento</td><td>Boleto, Pix, Débito ou um cartão. No cartão, o item entra no ORÇADO da fatura.</td><td>Mercado → Cartão X</td></tr>
     <tr><td>Forma de recebimento</td><td>Só para receitas.</td><td>Transferência</td></tr>
     <tr><td>Aparece no Controle Semanal</td><td>Sim ou não. Item no cartão nunca aparece como conta.</td><td>Investimento debitado no cartão: Não</td></tr>
-    <tr><td>Valor vem da fatura do cartão</td><td>O item passa a mostrar <b>só as faturas</b> do cartão (Organizze ou importadas), pelo mês de vencimento, inclusive as abertas e as futuras. Mês sem fatura (ou com crédito) mostra <b>—</b> e conta zero. Na grade essas células ficam azuladas, com <b>↻</b>, e não são editáveis; passe o mouse para ver de qual fatura vieram. O que você tinha digitado fica guardado e volta se você tirar o vínculo. A importação de planilha ignora os valores desse item. Se o cartão está ativo (já entra no orçamento), a forma de pagamento do item precisa ser esse mesmo cartão, para a fatura não contar duas vezes. Esse item passa a representar a fatura inteira: no mesmo período, nenhum outro item pode ser pago nesse cartão (o app avisa e não salva).</td><td>Item "Fatura cartão B" (pago no Cartão B) ← fatura do Cartão B</td></tr>
+    <tr><td>Valor vem da fatura do cartão</td><td>O item passa a mostrar <b>só as faturas</b> do cartão (Organizze ou importadas), pelo mês de vencimento, inclusive as abertas e as futuras. Mês sem fatura (ou com crédito) mostra <b>—</b> e conta zero. Na grade essas células ficam azuladas, o item leva a etiqueta <span class="tag">fatura</span>, e não são editáveis; passe o mouse para ver de qual fatura vieram. O que você tinha digitado fica guardado e volta se você tirar o vínculo. A importação de planilha ignora os valores desse item. Se o cartão está ativo (já entra no orçamento), a forma de pagamento do item precisa ser esse mesmo cartão, para a fatura não contar duas vezes. Esse item passa a representar a fatura inteira: no mesmo período, nenhum outro item pode ser pago nesse cartão (o app avisa e não salva).</td><td>Item "Fatura cartão B" (pago no Cartão B) ← fatura do Cartão B</td></tr>
     <tr><td>Período</td><td>Início e fim (◀ mês ano ▶), ou nº de meses. Vazio = sem limite. Item novo já vem com o Início em janeiro do ano que está na tela. Se, ao salvar, o item deixar de fazer parte desse ano, o app avisa.</td><td>Curso: mar/2027 a ago/2027</td></tr>
-    <tr><td>Valores do ano</td><td>Copiar o valor de um mês para os seguintes, ou reajustar a partir de um mês (em % ou valor novo).</td><td>Reajustar 5% a partir de julho</td></tr>
+    <tr><td>Valores do ano</td><td>Os 12 meses do ano para digitar (meses fora do período ficam travados). Clique num mês preenchido e use <b>Repetir nos meses seguintes</b>. Reajustar a partir de um mês (em % ou valor novo) vale sobre o que está salvo.</td><td>Reajustar 5% a partir de julho</td></tr>
     <tr><td>Situação</td><td>Desmarque <b>ativo</b> e escolha <b>a partir de</b> qual mês. Desse mês em diante o item não soma (nem nos totais, nem no Controle Semanal, nem nas Análises) e não gera conta; os meses anteriores continuam somando. Sem data, não soma em nenhum mês. Ele continua visível em cinza até o ano da desativação. A data não pode ser antes do Início. <b>Reativar</b> apaga a data.</td><td>Desativar a partir de out/2027: soma até setembro</td></tr>
-    <tr><td>Excluir item</td><td>Botão no rodapé, com confirmação. Apaga o item de <b>todos os anos</b>, com valores, datas, exceções e contas ainda não pagas (em Estilo de vida, também os gastos por semana). As contas já pagas continuam no Controle Semanal. Cartões, faturas e compras não mudam. Não há botão para desfazer; o app guarda uma cópia do banco antes, na pasta de backups.</td><td>Item criado por engano</td></tr>
+    <tr><td>Excluir item</td><td>Botão no rodapé, com confirmação. Apaga o item de <b>todos os anos</b>, com valores, datas, exceções e contas ainda não pagas (em Estilo de Vida, também os gastos por semana). As contas já pagas continuam no Controle Semanal. Cartões, faturas e compras não mudam. Não há botão para desfazer; o app guarda uma cópia do banco antes, na pasta de backups.</td><td>Item criado por engano</td></tr>
   </table>
 </section>
 
@@ -130,8 +139,8 @@
   <p class="pra">O mês montado a partir do orçamento, para marcar o que pagou e recebeu.</p>
   <ul>
     <li><b>Receitas</b>: data, valor e status (A receber / Recebido / Não se aplica), em ordem de data e, no mesmo dia, pelo nome.</li>
-    <li><b>Contas</b>: os itens pagos fora do cartão, uma linha por data, em ordem de vencimento e, no mesmo dia, pelo nome. Ao marcar <b>Pago</b>, entra a data de hoje e o valor previsto (pode mudar). Conta vencida aparece como <span class="tag">atrasada</span>.</li>
-    <li>As contas são separadas em <b>Até o dia 15</b> e <b>Depois do dia 15</b> (em verde). O total de cada subtítulo é o mesmo de <i>Pagamentos previstos</i> em Quinzenas, por isso <b>inclui as faturas dos cartões</b>. Contas sem dia ficam no fim, em <i>Sem vencimento</i>, e somam na primeira quinzena.</li>
+    <li><b>Contas</b>: os itens pagos fora do cartão, uma linha por data, em ordem de vencimento e, no mesmo dia, pelo nome. Ao marcar <b>Pago</b>, entra a data de hoje e o valor previsto (pode mudar). Conta vencida mostra o status <span class="tag">Atrasada</span>.</li>
+    <li>As contas são separadas em <b>Até o dia 15</b> e <b>Depois do dia 15</b> (em azul claro). O total de cada subtítulo é o mesmo de <i>Pagamentos previstos</i> em Quinzenas, por isso <b>inclui as faturas dos cartões</b>. Contas sem dia ficam no fim, em <i>Sem vencimento</i>, e somam na primeira quinzena.</li>
     <li><b>Cartões</b>: uma linha por cartão com ORÇADO (soma dos itens pagos nele), REALIZADO (fatura que vence no mês), diferença e status. A fatura aparece como <span class="tag">prévia</span> até fechar. Clique no nome para ver as compras por categoria, ou em <i>importar</i> para trazer o arquivo da fatura.</li>
     <li><b>Quinzenas</b>: vencimentos até o dia 15 e depois do dia 15, com saldo previsto e realizado.</li>
   </ul>
@@ -139,7 +148,7 @@
 </section>
 
 <section id="estilo">
-  <h2>Estilo de vida</h2>
+  <h2>Estilo de Vida</h2>
   <p class="pra">Os gastos variáveis, lançados à mão, semana a semana.</p>
   <ul>
     <li>Os itens ficam em ordem alfabética, com o item <b>Outros</b> por último (como no Orçamento).</li>
@@ -211,9 +220,19 @@
   <h2>Configurações</h2>
   <ul>
     <li><b>Organizze</b>: e-mail e token (gerado em app.organizze.com.br, Configurações &gt; API keys). Ficam no Gerenciador de Credenciais do Windows. Clique em <b>Testar conexão</b>.</li>
-    <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta (até dezembro de daqui a dois anos) e orçamentos por categoria. Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
+    <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta (até dezembro de daqui a dois anos) e orçamentos por categoria. A bolinha abaixo do botão mostra a situação: verde (sincronizado hoje), laranja (desatualizado) ou vermelha (a última tentativa falhou; o motivo aparece em Configurações). Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel e abrir a pasta de backups.</li>
   </ul>
+</section>
+
+<section id="atalhos">
+  <h2>Atalhos do teclado</h2>
+  <table><tr><th>Atalho</th><th>O que faz</th></tr>
+    <tr><td><code>Alt+1</code> a <code>Alt+5</code></td><td>Início, Orçamento anual, Controle Semanal, Estilo de Vida e Análises</td></tr>
+    <tr><td><code>Ctrl+←</code> / <code>Ctrl+→</code></td><td>Mês (ou ano) anterior e seguinte, fora dos campos de digitação</td></tr>
+    <tr><td><code>Ctrl+N</code></td><td>Novo item, no Orçamento anual</td></tr>
+    <tr><td><code>Ctrl+S</code></td><td>Salva o item aberto</td></tr>
+    <tr><td><code>Esc</code></td><td>Fecha o painel (pergunta antes se houver alteração)</td></tr></table>
 </section>
 
 <section id="regras">

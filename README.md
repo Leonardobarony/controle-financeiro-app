@@ -14,7 +14,7 @@ dados ficam num banco SQLite local. A única conexão externa é a API do Organi
 | 3 | Controle Semanal (contas, receitas, cartões, quinzenas, resumo; exceção de data por mês) | pronta |
 | 4 | Cartões via Organizze (Configurações, token no Gerenciador de Credenciais, faturas e compras) | pronta (falta seu token) |
 | 5 | Importação de fatura CSV/XLSX (mapeamento salvo por banco, prévia, sem duplicar) | pronta |
-| 6 | Estilo de vida (ligação de categorias, limites, alertas, semanas) e Início | pronta |
+| 6 | Estilo de Vida (ligação de categorias, limites, alertas, semanas) e Início | pronta |
 | 7 | Instalador Windows (atalhos na área de trabalho e no menu Iniciar), backup diário e exportar para Excel | pronta |
 
 ## Instalar (com o instalador)
@@ -71,7 +71,7 @@ powershell -ExecutionPolicy Bypass -File instalador\instalar.ps1    # copia e cr
    Credenciais do Windows) e **Testar conexão**. Depois, **Atualizar do Organizze**
    (no menu). Ao abrir, o app atualiza sozinho se os dados não forem de hoje.
 4. Sem Organizze: **Importar fatura (CSV ou XLSX)** em cada cartão.
-5. **Orçamento anual**, **Controle Semanal**, **Estilo de vida** e **Início** no dia a dia.
+5. **Orçamento anual**, **Controle Semanal**, **Estilo de Vida** e **Início** no dia a dia.
 
 ## Dados, backup e Excel
 

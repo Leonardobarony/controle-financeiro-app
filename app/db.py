@@ -10,7 +10,7 @@ GRUPOS = ("receitas", "essencial", "estilo_vida", "investimentos")
 NOMES_GRUPOS = {
     "receitas": "Receitas",
     "essencial": "Essencial",
-    "estilo_vida": "Estilo de vida",
+    "estilo_vida": "Estilo de Vida",
     "investimentos": "Investimentos",
 }
 FORMAS = ("boleto", "pix", "debito", "cartao")
@@ -160,7 +160,7 @@ MIGRACOES: list[str] = [
     );
     CREATE INDEX compras_fatura ON compras(fatura_id);
     """,
-    # 5: ligação categoria (Organizze ou arquivo importado) -> item de Estilo de vida
+    # 5: ligação categoria (Organizze ou arquivo importado) -> item de Estilo de Vida
     """
     CREATE TABLE categoria_item (
         categoria TEXT PRIMARY KEY,
@@ -168,7 +168,7 @@ MIGRACOES: list[str] = [
         ignorar INTEGER NOT NULL DEFAULT 0
     );
     """,
-    # 6: item pode ficar fora do Controle Semanal; gasto de Estilo de vida lançado à mão por semana
+    # 6: item pode ficar fora do Controle Semanal; gasto de Estilo de Vida lançado à mão por semana
     """
     ALTER TABLE itens ADD COLUMN aparece_semanal INTEGER NOT NULL DEFAULT 1;
 

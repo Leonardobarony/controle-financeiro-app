@@ -22,7 +22,7 @@ def para_centavos(valor: object) -> int:
 
 
 def _texto_para_decimal(texto: str) -> Decimal:
-    t = texto.strip().replace("R$", "").replace(" ", "").replace(" ", "")
+    t = texto.strip().replace("\u2212", "-").replace("R$", "").replace(" ", "").replace(" ", "")
     negativo = False
     if t.startswith("(") and t.endswith(")"):
         negativo, t = True, t[1:-1]

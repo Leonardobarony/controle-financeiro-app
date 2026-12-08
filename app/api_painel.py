@@ -1,4 +1,4 @@
-"""Rotas de Estilo de vida e Início."""
+"""Rotas de Estilo de Vida e Início."""
 from __future__ import annotations
 
 from datetime import date
@@ -21,7 +21,7 @@ def lancar_gasto(con, params, c):
     from app.api_orcamento import _centavos
     item = con.execute("SELECT * FROM itens WHERE id = ? AND grupo = 'estilo_vida'", (_int(c.get("item_id"), "Item"),)).fetchone()
     if item is None:
-        raise ErroUsuario("Item de Estilo de vida não encontrado.")
+        raise ErroUsuario("Item de Estilo de Vida não encontrado.")
     semana = _int(c.get("semana"), "Semana")
     if not 1 <= semana <= 5:
         raise ErroUsuario("Semana inválida.")
@@ -48,7 +48,7 @@ def salvar_ligacoes(con, params, c):
             if item is not None:
                 item = int(item)
                 if item not in itens_ok:
-                    raise ErroUsuario("Escolha um item de Estilo de vida.")
+                    raise ErroUsuario("Escolha um item de Estilo de Vida.")
             painel.salvar_ligacao(con, cat, item, bool(x.get("ignorar")))
     return painel.ligacoes(con)
 

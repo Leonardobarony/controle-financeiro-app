@@ -4,6 +4,19 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### Visual novo (Marinho & Ouro) e Editar item em painel lateral
+- Cores, menu com ícones, cartões de resumo, botões, tabelas, etiquetas e avisos novos em todo o app,
+  no guia e no ícone (azul-marinho). Avisos de erro ficam na tela até serem fechados.
+- Orçamento anual: quatro resumos do ano, linhas dos grupos em azul-marinho e Sobra Mensal em um azul
+  mais claro, presa no topo ao rolar.
+- "Estilo de vida" passou a se chamar "Estilo de Vida".
+- Editar item abre à direita, com os 12 meses do ano, "Repetir nos meses seguintes" e confirmação
+  antes de descartar alterações.
+- Atalhos: Alt+1 a Alt+5, Ctrl+← e Ctrl+→, Ctrl+N, Ctrl+S e Esc.
+- Indicador da situação da sincronização com o Organizze.
+- Corrigido: um valor negativo copiado da tela ("−") era recusado ao ser colado num campo.
+- Os atalhos do Windows passam a usar um arquivo de ícone próprio, para o ícone novo aparecer.
+
 ### Desativar não soma, e botão Excluir item
 - Item desativado aparece em cinza, somente leitura, e não entra em nenhum total, no Controle Semanal
   nem nas Análises a partir da data escolhida (sem data, em nenhum mês).

@@ -22,9 +22,10 @@ function irMes(ano, mes) {
   location.hash = `#semanal?ano=${ano}&mes=${mes}`;
 }
 
-function seletorStatus(rotulos, atual) {
-  return `<select name="status" class="st st-${atual}">${Object.entries(rotulos).map(([v, t]) =>
-    `<option value="${v}" ${v === atual ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+// Parece uma etiqueta e abre a lista ao clicar. Em atraso, "a pagar" aparece como Atrasada.
+function seletorStatus(rotulos, atual, atrasada = false) {
+  return `<select name="status" class="st st-${atrasada ? "atrasado" : atual}" aria-label="Status">${Object.entries(rotulos).map(([v, t]) =>
+    `<option value="${v}" ${v === atual ? "selected" : ""}>${atrasada && v === "a_pagar" ? "Atrasada" : t}</option>`).join("")}</select>`;
 }
 
 function linhaPagavel(l, receita = false, classe = "") {
@@ -34,10 +35,10 @@ function linhaPagavel(l, receita = false, classe = "") {
   return `<tr data-linha="${l.id}" class="${classe} ${atrasada ? "atrasada" : ""} ${l.status !== "a_pagar" ? "fechada" : ""}">
     <td><input type="date" name="vencimento" value="${l.vencimento || ""}" title="${l.vencimento_manual ? "Data alterada à mão" : "Data do orçamento"}">${l.vencimento_manual ? ' <span class="etiqueta">manual</span>' : ""}</td>
     ${receita ? "" : `<td class="muted">${esc(l.grupo_nome)}</td>`}
-    <td>${esc(l.nome)}${parc}${atrasada ? ' <span class="etiqueta erro">atrasada</span>' : ""}</td>
+    <td>${esc(l.nome)}${parc}</td>
     <td class="muted">${forma}</td>
     <td class="num">${fmt(l.valor_previsto_cents)}</td>
-    <td>${seletorStatus(receita ? STATUS_RECEITA : STATUS_CONTA, l.status)}</td>
+    <td>${seletorStatus(receita ? STATUS_RECEITA : STATUS_CONTA, l.status, atrasada)}</td>
     <td><input type="date" name="data_pagamento" value="${l.data_pagamento || ""}" ${l.status === "pago" ? "" : "disabled"}></td>
     <td><input name="valor_pago" class="valor" value="${l.valor_pago_cents !== null ? numBR(l.valor_pago_cents) : ""}" ${l.status === "pago" ? "" : "disabled"}></td>
   </tr>`;
@@ -96,11 +97,11 @@ function desenharMes(el, d) {
     </div>
     ${r.sem_forma ? `<div class="painel alerta">${r.sem_forma} conta(s) sem forma de pagamento. Defina em <a href="#importar">Importar planilha</a> ou no <a href="#orcamento">Orçamento</a>: itens de cartão não devem aparecer aqui.</div>` : ""}
     <div class="cartoes-resumo">
-      <div class="kpi"><div class="rot">Receitas previstas</div><div class="val">${fmt(r.receitas_previstas)}</div><div class="rot">recebido ${fmt(r.receitas_recebidas)}</div></div>
-      <div class="kpi"><div class="rot">Total a pagar</div><div class="val">${fmt(r.total_a_pagar)}</div><div class="rot">pago ${fmt(r.total_pago)}</div></div>
-      <div class="kpi"><div class="rot">Em aberto</div><div class="val">${fmt(r.total_em_aberto)}</div></div>
-      <div class="kpi principal"><div class="rot">Sobra prevista</div><div class="val ${r.sobra_prevista < 0 ? "neg" : ""}">${fmt(r.sobra_prevista)}</div></div>
-      <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${r.sobra_realizada < 0 ? "neg" : ""}">${fmt(r.sobra_realizada)}</div></div>
+      <div class="kpi"><div class="rot">Receitas previstas</div><div class="val">${fmtKpi(r.receitas_previstas)}</div><div class="det">recebido ${fmt(r.receitas_recebidas)}</div></div>
+      <div class="kpi"><div class="rot">Total a pagar</div><div class="val">${fmtKpi(r.total_a_pagar)}</div><div class="det">pago ${fmt(r.total_pago)}</div></div>
+      <div class="kpi"><div class="rot">Em aberto</div><div class="val">${fmtKpi(r.total_em_aberto)}</div></div>
+      <div class="kpi principal"><div class="rot">Sobra prevista</div><div class="val ${r.sobra_prevista < 0 ? "neg" : ""}">${fmtKpi(r.sobra_prevista)}</div></div>
+      <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${r.sobra_realizada < 0 ? "neg" : ""}">${fmtKpi(r.sobra_realizada)}</div></div>
     </div>
 
     <h2>Quinzenas</h2>
@@ -112,26 +113,26 @@ function desenharMes(el, d) {
     <h2>Receitas</h2>
     <div class="tabela"><table class="mes">
       <thead><tr><th>Data</th><th>Receita</th><th>Forma</th><th class="num">Valor</th><th>Status</th><th>Recebido em</th><th>Valor recebido</th></tr></thead>
-      <tbody>${d.receitas.map((l) => linhaPagavel(l, true)).join("") || '<tr><td colspan="7" class="muted">Nenhuma receita neste mês.</td></tr>'}</tbody>
+      <tbody>${d.receitas.map((l) => linhaPagavel(l, true)).join("") || '<tr><td colspan="7" class="vazio-linha">Nenhuma receita neste mês. <a href="#orcamento">Cadastrar no Orçamento</a></td></tr>'}</tbody>
     </table></div>
 
     <h2>Contas</h2>
     <div class="tabela"><table class="mes">
       <thead><tr><th>Vencimento</th><th>Grupo</th><th>Conta</th><th>Forma</th><th class="num">Valor</th><th>Status</th><th>Pago em</th><th>Valor pago</th></tr></thead>
-      <tbody>${linhasContas(d) || '<tr><td colspan="8" class="muted">Nenhuma conta neste mês.</td></tr>'}</tbody>
+      <tbody>${linhasContas(d) || '<tr><td colspan="8" class="vazio-linha">Nenhuma conta neste mês. <a href="#orcamento">Cadastrar no Orçamento</a></td></tr>'}</tbody>
     </table></div>
 
     <h2>Cartões</h2>
     <div class="tabela"><table class="mes">
       <thead><tr><th>Vencimento</th><th>Cartão</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th><th class="num">%</th><th>Status</th><th>Pago em</th><th>Valor pago</th></tr></thead>
-      <tbody>${d.cartoes.map(linhaCartao).join("") || '<tr><td colspan="9" class="muted">Nenhum cartão ativo.</td></tr>'}</tbody>
+      <tbody>${d.cartoes.map(linhaCartao).join("") || '<tr><td colspan="9" class="vazio-linha">Nenhum cartão ativo. <a href="#cartoes">Cadastrar cartão</a></td></tr>'}</tbody>
     </table></div>
     <p class="muted">Orçado = soma dos itens do orçamento pagos nesse cartão, de qualquer grupo. Realizado = fatura que vence neste mês (vem do Organizze ou da importação de fatura).</p>
 
     <h2>Resumo</h2>
     <div class="cartoes-resumo">
-      ${Object.entries(r.por_grupo).map(([g, v]) => `<div class="kpi"><div class="rot">Contas · ${{ essencial: "Essencial", estilo_vida: "Estilo de vida", investimentos: "Investimentos" }[g]}</div><div class="val">${fmt(v)}</div></div>`).join("")}
-      ${Object.entries(r.por_cartao).map(([n, v]) => `<div class="kpi"><div class="rot">Cartão · ${esc(n)}</div><div class="val">${fmt(v)}</div></div>`).join("")}
+      ${Object.entries(r.por_grupo).map(([g, v]) => `<div class="kpi" data-grupo="${g}"><div class="rot">Contas · ${{ essencial: "Essencial", estilo_vida: "Estilo de Vida", investimentos: "Investimentos" }[g]}</div><div class="val">${fmtKpi(v)}</div></div>`).join("")}
+      ${Object.entries(r.por_cartao).map(([n, v]) => `<div class="kpi"><div class="rot">Cartão · ${esc(n)}</div><div class="val">${fmtKpi(v)}</div></div>`).join("")}
     </div>`;
 
   if (!el._navLigado) {

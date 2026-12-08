@@ -7,7 +7,7 @@ const MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "ou
 const rotM = (k) => `${MES3[+k.slice(5) - 1]}/${k.slice(2, 4)}`;
 const rotML = (k) => `${NOMES_MES[+k.slice(5) - 1]}/${k.slice(0, 4)}`;
 const somaA = (a, f) => a.reduce((s, x) => s + f(x), 0);
-const curtoBR = (c) => { const v = c / 100, a = Math.abs(v); return (v < 0 ? "-" : "") + "R$ " + (a >= 1000 ? (a / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : a.toFixed(0)); };
+const curtoBR = (c) => { const v = c / 100, a = Math.abs(v); return (v < 0 ? "−" : "") + "R$ " + (a >= 1000 ? (a / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : a.toFixed(0)); };
 const pctBR = (p) => (p === null || p === undefined || !isFinite(p) ? "—" : `${p.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const VAZIO_AN = '<p class="vazio">Nada neste filtro.</p>';
 
@@ -167,9 +167,9 @@ function abaCartoes(D) {
   const alertas = D.alertas.filter((a) => a.tipo === "cartao" && noMes(a.mes) && !AN.off.has(a.cartao));
   const maior = linhas.length ? linhas.reduce((a, b) => (totalMes(b) > totalMes(a) ? b : a)) : null;
   const kpis = `<div class="cartoes-resumo">
-    <div class="kpi"><div class="rot">Faturas no filtro</div><div class="val">${fmt(total)}</div><div class="rot">${linhas.length} mês(es) · média ${fmt(linhas.length ? Math.round(total / linhas.length) : 0)}</div></div>
-    <div class="kpi"><div class="rot">Maior mês</div><div class="val">${maior ? fmt(totalMes(maior)) : "—"}</div><div class="rot">${maior ? rotML(maior.mes) : ""}</div></div>
-    <div class="kpi"><div class="rot">Já comprometido (recorrente + parcelado)</div><div class="val">${pctBR(totCompras ? (tipos.recorrente + tipos.parcelada) * 100 / totCompras : null)}</div><div class="rot">${fmt(tipos.recorrente + tipos.parcelada)} das compras</div></div>
+    <div class="kpi"><div class="rot">Faturas no filtro</div><div class="val">${fmtKpi(total)}</div><div class="det">${linhas.length} mês(es) · média ${fmt(linhas.length ? Math.round(total / linhas.length) : 0)}</div></div>
+    <div class="kpi"><div class="rot">Maior mês</div><div class="val">${maior ? fmtKpi(totalMes(maior)) : "—"}</div><div class="det">${maior ? rotML(maior.mes) : ""}</div></div>
+    <div class="kpi"><div class="rot">Já comprometido (recorrente + parcelado)</div><div class="val">${pctBR(totCompras ? (tipos.recorrente + tipos.parcelada) * 100 / totCompras : null)}</div><div class="det">${fmt(tipos.recorrente + tipos.parcelada)} das compras</div></div>
     <div class="kpi"><div class="rot">Alertas de cartão</div><div class="val ${alertas.length ? "neg" : ""}">${alertas.length}</div></div>
   </div>`;
 
@@ -220,7 +220,7 @@ function tabelaCompras(D) {
 }
 
 // ---------------------------------------------------------------- aba Análise geral
-const SERIES_DESP = [["Essencial", "g-ess", "essencial"], ["Estilo de vida", "g-est", "estilo_vida"], ["Faturas dos cartões", "g-fat", "faturas"], ["Investimentos", "g-inv", "investimentos"]];
+const SERIES_DESP = [["Essencial", "g-ess", "essencial"], ["Estilo de Vida", "g-est", "estilo_vida"], ["Faturas dos cartões", "g-fat", "faturas"], ["Investimentos", "g-inv", "investimentos"]];
 
 // Igual ao dashboard original: barra de Receita, barra de Despesa e linha do Resultado do mês.
 const fmtSinal = (c) => (c > 0 ? "+" : "") + fmt(c);
@@ -249,10 +249,10 @@ function abaGeral(D) {
   const nNeg = rows.filter((r) => r.resultado < 0).length;
   const real = D.base === "realizado";
   const kpis = `<div class="cartoes-resumo">
-    <div class="kpi"><div class="rot">Receita</div><div class="val">${fmt(rec)}</div><div class="rot">média ${fmt(n ? Math.round(rec / n) : 0)}/mês</div></div>
-    <div class="kpi"><div class="rot">Despesa</div><div class="val">${fmt(desp)}</div><div class="rot">consumo e faturas ${fmt(cons)}; investimentos ${fmt(inv)}</div></div>
-    <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res)}</div><div class="rot">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${nNeg} mês(es) negativo(s)` : "nenhum mês negativo"}</div></div>
-    <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="rot">(receita − consumo − faturas) ÷ receita</div></div>
+    <div class="kpi"><div class="rot">Receita</div><div class="val">${fmtKpi(rec)}</div><div class="det">média ${fmt(n ? Math.round(rec / n) : 0)}/mês</div></div>
+    <div class="kpi"><div class="rot">Despesa</div><div class="val">${fmtKpi(desp)}</div><div class="det">consumo e faturas ${fmt(cons)}; investimentos ${fmt(inv)}</div></div>
+    <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res).replace(/R\$\s?/, "<small>R$</small>")}</div><div class="det">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${nNeg} mês(es) negativo(s)` : "nenhum mês negativo"}</div></div>
+    <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="det">(receita − consumo − faturas) ÷ receita</div></div>
   </div>
   <p class="muted">${real ? "Realizado = Organizze: lançamentos da conta corrente (inclusive os futuros já lançados) e faturas dos cartões."
     : "Previsto = o seu orçamento, cada item onde é pago: no cartão entra em Faturas; fora do cartão, em Consumo ou Investimentos."}</p>`;
@@ -308,7 +308,7 @@ async function carregarLigacoes(el) {
   const lig = await api("/api/ligacoes");
   if (!lig.categorias.length) { box.innerHTML = '<p class="muted">Ainda não há compras de cartão.</p>'; return; }
   const ops = (atual) => `<option value="">—</option>${lig.itens.map((i) => `<option value="${i.id}" ${i.id === atual ? "selected" : ""}>${esc(i.nome)}</option>`).join("")}`;
-  box.innerHTML = `<table><thead><tr><th>Categoria</th><th class="num">Total</th><th>Item de Estilo de vida</th><th>Ignorar</th></tr></thead><tbody>
+  box.innerHTML = `<table><thead><tr><th>Categoria</th><th class="num">Total</th><th>Item de Estilo de Vida</th><th>Ignorar</th></tr></thead><tbody>
     ${lig.categorias.map((c) => `<tr data-cat="${esc(c.categoria)}"><td>${esc(c.categoria)}</td><td class="num">${fmt(c.total)}</td><td><select name="item">${ops(c.item_id)}</select></td><td><input type="checkbox" name="ignorar" ${c.ignorar ? "checked" : ""}></td></tr>`).join("")}
     </tbody></table><div class="acoes"><button class="primario" id="anLigSalvar">Salvar ligações</button></div>`;
   $("#anLigSalvar", box).onclick = async () => {

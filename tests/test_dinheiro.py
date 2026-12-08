@@ -37,3 +37,7 @@ def test_formula_com_numeros():
 @pytest.mark.parametrize("f", ["=B9", "=SUM(B1:B3)", "=B4-B5", "=__import__('os')", "=1/0"])
 def test_formula_com_referencia_ou_invalida_devolve_none(f):
     assert avaliar_formula(f) is None
+
+
+def test_para_centavos_sinal_copiado_da_tela():
+    assert para_centavos("\u2212R$ 50,00") == -5000

@@ -7,10 +7,24 @@ function quandoBR(iso) {
   return `${dataBR(d)} ${h ? h.slice(0, 5) : ""}`.trim();
 }
 
+// bolinha + texto: verde = hoje, terracota = desatualizado, vermelho = a última tentativa falhou
+function estadoSync(e) {
+  if (!e.configurado) return ["", "Organizze não configurado"];
+  if (sessionStorage.getItem("cf_sync_falhou")) return ["falhou", "Falhou: ver Configurações"];
+  if (!e.ultima) return ["velho", "Ainda não sincronizado"];
+  const [dia, hora] = e.ultima.split("T");
+  const dias = Math.round((new Date(`${hojeISO()}T00:00`) - new Date(`${dia}T00:00`)) / 864e5);
+  if (dias <= 0) return ["ok", `Sincronizado hoje às ${(hora || "").slice(0, 5)}`];
+  return ["velho", `Última sincronização há ${dias} ${dias === 1 ? "dia" : "dias"}`];
+}
+
 async function infoSync() {
   try {
     const e = await api("/api/organizze/estado");
-    $("#syncInfo").textContent = e.configurado ? `Dados de ${quandoBR(e.ultima)}` : "Organizze não configurado";
+    const [classe, texto] = estadoSync(e);
+    $("#syncPonto").className = `ponto ${classe}`;
+    $("#syncInfo").textContent = texto;
+    $("#syncInfo").title = e.ultima ? `Dados de ${quandoBR(e.ultima)}` : "";
     return e;
   } catch { return null; }
 }
@@ -27,8 +41,11 @@ async function atualizarOrganizze({ silencioso = false } = {}) {
     let msg = `Organizze: ${r.faturas} faturas e ${r.compras} compras atualizadas.`;
     if (r.sem_par.length) msg += ` Sem par no Organizze: ${r.sem_par.join(", ")}.`;
     avisar(msg, r.sem_par.length > 0);
-    abrir();
+    sessionStorage.removeItem("cf_sync_falhou");
+    if (document.querySelector("dialog.gaveta[open]")) SYNC_PENDENTE = true; // não apaga uma edição em andamento
+    else abrir();
   } catch (e) {
+    if (!/Configure|em andamento/.test(e.message)) sessionStorage.setItem("cf_sync_falhou", e.message);
     if (!silencioso || !/Configure/.test(e.message)) avisar(e.message, true);
   } finally {
     sincronizando = false;
@@ -65,6 +82,7 @@ PAGINAS.config = async (el) => {
         <button id="btRemover" ${e.configurado ? "" : "disabled"}>Remover</button>
       </div>
       <p class="muted">O token é gerado em app.organizze.com.br, em Configurações &gt; API keys. Última atualização: ${quandoBR(e.ultima)}.</p>
+      ${sessionStorage.getItem("cf_sync_falhou") ? `<p class="neg">A última tentativa falhou: ${esc(sessionStorage.getItem("cf_sync_falhou"))}</p>` : ""}
       <div id="resTeste"></div>
     </div>
     <div class="painel" id="painelDados"></div>`;
@@ -72,7 +90,7 @@ PAGINAS.config = async (el) => {
     $("#painelDados", el).innerHTML = `<h2>Dados e backup</h2>
       <p>Banco: <code>${esc(d.banco)}</code></p>
       <p>Backup automático diário (os 30 últimos): ${d.qtd_backups} arquivo(s)${d.ultimo_backup ? `, o último de ${dataBR(d.ultimo_backup)}` : ""}.</p>
-      <div class="acoes"><button class="primario" id="btExportar">Exportar para Excel</button>
+      <div class="acoes"><button id="btExportar">Exportar para Excel</button>
         <button id="btPastaBk">Abrir pasta de backups</button><span id="resExport" class="muted"></span></div>`;
     $("#btPastaBk", el).onclick = () => api("/api/abrir_pasta", { json: { qual: "backups" } }).catch((e) => avisar(e.message, true));
     $("#btExportar", el).onclick = async () => {

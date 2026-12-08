@@ -1,4 +1,4 @@
-"""Gera instalador/icone.ico (quadrado verde com "R$")."""
+"""Gera instalador/icone.ico (quadrado azul-marinho com "R$")."""
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -10,7 +10,7 @@ def desenhar(tam: int) -> Image.Image:
     img = Image.new("RGBA", (tam, tam), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     r = max(2, tam // 5)
-    d.rounded_rectangle([0, 0, tam - 1, tam - 1], radius=r, fill=(31, 122, 90, 255))
+    d.rounded_rectangle([0, 0, tam - 1, tam - 1], radius=r, fill=(20, 40, 68, 255))  # --marinho-800 do app.css
     try:
         fonte = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", int(tam * 0.46))
     except OSError:
