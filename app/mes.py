@@ -43,7 +43,7 @@ def gerar_mes(con: sqlite3.Connection, ano: int, mes: int) -> None:
             esperado: dict[int, tuple[int | None, int]] = {}
             # cartão: entra só na fatura; "aparece no Controle Semanal = não": fica de fora
             if it["aparece_semanal"] and (receita or it["forma_pagamento"] != "cartao"):
-                valor = orc.valor(con, it["id"], ano, mes) if orc.no_periodo(it, ano, mes) else 0
+                valor = orc.valor(con, it["id"], ano, mes) if orc.soma_no_mes(it, ano, mes) else 0
                 esperado = dict(enumerate(_parcelas_do_item(con, it, ano, mes, valor)))
             existentes = {r["parcela"]: r for r in con.execute(
                 "SELECT * FROM contas_mes WHERE ano = ? AND mes = ? AND item_id = ?", (ano, mes, it["id"]))}
@@ -96,7 +96,7 @@ def orcado_cartao(con, cartao_id: int, ano: int, mes: int) -> int:
     total = 0
     for it in con.execute("SELECT * FROM itens WHERE forma_pagamento = 'cartao' AND cartao_id = ?",
                           (cartao_id,)).fetchall():
-        if orc.no_periodo(it, ano, mes):
+        if orc.soma_no_mes(it, ano, mes):
             total += orc.valor(con, it["id"], ano, mes)
     return total
 
@@ -115,9 +115,11 @@ def ver_mes(con: sqlite3.Connection, ano: int, mes: int) -> dict:
     gerar_mes(con, ano, mes)
     linhas = []
     for r in con.execute(
-            "SELECT c.*, i.nome, i.grupo, i.forma_pagamento, i.forma_recebimento, "
+            "SELECT c.*, COALESCE(i.nome, c.nome_item) nome, COALESCE(i.grupo, c.grupo_item) grupo, "
+            "COALESCE(i.forma_pagamento, c.forma_item) forma_pagamento, "
+            "COALESCE(i.forma_recebimento, c.forma_item) forma_recebimento, "
             "(SELECT COUNT(*) FROM contas_mes x WHERE x.ano = c.ano AND x.mes = c.mes AND x.item_id = c.item_id) n_parc "
-            "FROM contas_mes c JOIN itens i ON i.id = c.item_id WHERE c.ano = ? AND c.mes = ? "
+            "FROM contas_mes c LEFT JOIN itens i ON i.id = c.item_id WHERE c.ano = ? AND c.mes = ? "
             "ORDER BY c.parcela, c.id", (ano, mes)):
         d = dict(r)
         d["grupo_nome"] = NOMES_GRUPOS[r["grupo"]]
@@ -186,6 +188,8 @@ def atualizar_linha(con, linha_id: int, status: str, data_pagamento: str | None,
     r = con.execute("SELECT * FROM contas_mes WHERE id = ?", (linha_id,)).fetchone()
     if r is None:
         raise ValueError("Linha não encontrada.")
+    if r["item_id"] is None and status != "pago":
+        raise ValueError("Esta conta é o histórico de um item excluído: ela continua como paga.")
     if status == "pago":
         data_pagamento = data_pagamento or date.today().isoformat()
         valor_pago = r["valor_previsto_cents"] if valor_pago is None else valor_pago

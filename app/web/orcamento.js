@@ -57,10 +57,20 @@ function celulaFatura(it, valor, i) {
   return `<td class="num do-org" title="${esc(titulo)}"><span class="marca-org" aria-hidden="true">↻</span>${numBR(valor)}</td>`;
 }
 
+const mesAnoCurto = (chave) => `${MESES[+chave.slice(5) - 1].toLowerCase()}/${chave.slice(0, 4)}`;
+
+// Item desativado: valores só para consulta. Os meses anteriores à desativação ainda somam.
+function celulaInativa(it, valor, i) {
+  const titulo = it.soma[i] ? `Desativado a partir de ${mesAnoCurto(it.desativado_de)}: este mês ainda soma.`
+    : "Item desativado: não entra nos totais.";
+  return `<td class="num ${it.soma[i] ? "" : "nao-soma"}" title="${titulo}">${valor ? numBR(valor) : ""}</td>`;
+}
+
 function linhaItem(it) {
   const cls = it.ativo ? "" : "desativado";
   const celulas = it.valores.map((v, i) => {
     if (!it.no_periodo[i]) return `<td class="cel fora" title="Fora do período do item">${!it.faturas && v ? numBR(v) : ""}</td>`;
+    if (!it.ativo) return celulaInativa(it, v, i);
     if (it.faturas) return celulaFatura(it, v, i);
     return `<td class="cel"><input data-item="${it.id}" data-mes="${i + 1}" value="${v ? numBR(v) : ""}" inputmode="decimal"></td>`;
   }).join("");
@@ -268,6 +278,12 @@ function abrirEditor(el, it, grupoNovo) {
   const formaAtual = it ? (it.forma_pagamento === "cartao" ? `cartao:${it.cartao_id}` : it.forma_pagamento || "") : "";
   const parcelas = it && it.parcelas.length ? it.parcelas : [];
   const hoje = new Date();
+  // "desativar a partir de": no desativado, o que está gravado. No ativo, a sugestão é o mês seguinte ao de
+  // hoje; vendo um ano futuro, janeiro dele; nunca antes do início
+  const seguinte = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
+  const proximoMes = `${seguinte.getFullYear()}-${String(seguinte.getMonth() + 1).padStart(2, "0")}`;
+  const sugestao = [proximoMes, `${ORC.ano}-01`, it?.inicio || ""].sort()[2];
+  const desativarDe = it && !it.ativo ? it.desativado_de || "" : sugestao;
   const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
   dlg.innerHTML = `<form method="dialog" class="editor">
     <h2>${novo ? "Novo item" : "Editar item"}</h2>
@@ -314,7 +330,7 @@ function abrirEditor(el, it, grupoNovo) {
 
     <fieldset><legend>Período</legend>
       <div class="linha-campos">
-        <label class="campo">Início${navMes(it?.inicio ? +it.inicio.slice(0, 4) : null, it?.inicio ? +it.inicio.slice(5) : null, { id: "inicio", opcional: true, nome: "inicio" })}</label>
+        <label class="campo">Início${navMes(novo ? ORC.ano : it.inicio ? +it.inicio.slice(0, 4) : null, novo ? 1 : it.inicio ? +it.inicio.slice(5) : null, { id: "inicio", opcional: true, nome: "inicio" })}</label>
         <label class="campo">Fim${navMes(it?.fim ? +it.fim.slice(0, 4) : null, it?.fim ? +it.fim.slice(5) : null, { id: "fim", opcional: true, nome: "fim" })}</label>
         <label class="campo">ou nº de meses<input type="number" min="1" name="meses" placeholder="—"></label>
       </div>
@@ -337,14 +353,29 @@ function abrirEditor(el, it, grupoNovo) {
 
     <fieldset><legend>Situação</legend>
       <label><input type="checkbox" name="ativo" ${it.ativo ? "checked" : ""}> ativo</label>
-      <label class="campo afastado">Ao desativar, a partir de${navMes(hoje.getFullYear(), hoje.getMonth() + 1, { id: "desativar", nome: "desativar_a_partir" })}</label>
-      <p class="muted">Desativar não apaga o histórico: o item deixa de valer a partir do mês escolhido.</p>
+      <p class="muted" data-dica-ativo>Desmarque para o item parar de somar sem apagar o histórico.${!it.ativo && it.fim
+        ? ` O <b>Fim</b> em Período (${mesAnoCurto(it.fim)}) continua valendo: limpe-o para o item somar depois disso.` : ""}</p>
+      <div data-desativacao>
+        <label class="campo">Ao desativar, a partir de${navMes(desativarDe ? +desativarDe.slice(0, 4) : null, desativarDe ? +desativarDe.slice(5) : null, { id: "desativar", nome: "desativar_a_partir", opcional: true, livre: true })}</label>
+        <p class="muted">Deste mês em diante o item aparece em cinza e não soma. Os meses anteriores continuam somando. Vazio: não soma em nenhum mês.</p>
+      </div>
     </fieldset>`}
 
-    <div class="acoes fim">
+    <div class="acoes fim" data-rodape>
+      ${novo ? "" : '<button type="button" class="perigo a-esquerda" id="btExcluir">Excluir item</button>'}
       <button value="cancelar" formnovalidate>Cancelar</button>
       <button class="primario" id="btSalvarItem" value="salvar">Salvar</button>
     </div>
+    ${novo ? "" : `
+    <div class="confirmar-exclusao" data-confirmar hidden>
+      <p><b>Excluir ${esc(it.nome)} de todos os anos?</b> Os valores do orçamento e as contas ainda não pagas deste item serão apagados. Isso não pode ser desfeito.</p>
+      <p class="muted">As contas já pagas continuam no Controle Semanal.${it.grupo === "estilo_vida"
+        ? " Os gastos por semana lançados nele em Estilo de vida também serão apagados." : ""}</p>
+      <div class="acoes fim">
+        <button type="button" id="btNaoExcluir">Cancelar</button>
+        <button type="button" class="perigo cheio" id="btSimExcluir">Excluir</button>
+      </div>
+    </div>`}
   </form>`;
   const f = $("form", dlg);
   f.grupo.onchange = () => {
@@ -363,11 +394,13 @@ function abrirEditor(el, it, grupoNovo) {
     if (novo) return;
     const marcado = !receita(f.grupo.value) && !!f.valor_fatura.value;
     const salvo = !!it.valor_de_fatura_cartao_id; // copiar e reajustar valem pelo que está salvo
-    dlg.querySelector("[data-valores]").hidden = marcado || salvo;
+    const parado = !it.ativo;
+    dlg.querySelector("[data-valores]").hidden = marcado || salvo || parado;
     const aviso = dlg.querySelector("[data-valores-fatura]");
-    aviso.hidden = !(marcado || salvo);
+    aviso.hidden = !(marcado || salvo || parado);
     aviso.textContent = marcado ? "Os valores vêm das faturas do cartão no Organizze."
-      : "Salve o item para voltar a usar os valores digitados.";
+      : salvo ? "Salve o item para voltar a usar os valores digitados."
+      : "Item desativado: reative e salve para mudar os valores.";
   };
   f.valor_fatura.addEventListener("change", ajustarValores);
   f.grupo.addEventListener("change", ajustarValores);
@@ -387,6 +420,28 @@ function abrirEditor(el, it, grupoNovo) {
 
   const recarregar = async () => { ORC = await api(`/api/orcamento?ano=${ORC.ano}`); desenharOrcamento(el); };
   if (!novo) {
+    const ajustarSituacao = () => {
+      dlg.querySelector("[data-desativacao]").hidden = f.ativo.checked;
+      dlg.querySelector("[data-dica-ativo]").hidden = !f.ativo.checked;
+    };
+    f.ativo.addEventListener("change", ajustarSituacao);
+    ajustarSituacao();
+    const confirmar = (sim) => {
+      dlg.querySelector("[data-confirmar]").hidden = !sim;
+      dlg.querySelector("[data-rodape]").hidden = sim;
+      $(sim ? "#btNaoExcluir" : "#btExcluir", dlg).focus();
+    };
+    $("#btExcluir", dlg).onclick = () => confirmar(true);
+    $("#btNaoExcluir", dlg).onclick = () => confirmar(false);
+    $("#btSimExcluir", dlg).onclick = async (ev) => {
+      ev.target.disabled = true;
+      try {
+        const r = await api("/api/itens/excluir", { json: { id: it.id } });
+        dlg.close();
+        avisar(`${r.nome} excluído.`);
+        recarregar();
+      } catch (e) { ev.target.disabled = false; avisar(e.message, true); }
+    };
     const excecao = async (ano, mes, dia) => {
       try {
         await api("/api/itens/excecao", { json: { item_id: it.id, ano, mes, dia } });
@@ -431,11 +486,12 @@ function abrirEditor(el, it, grupoNovo) {
       forma_recebimento: f.forma_recebimento.value,
       aparece_semanal: f.aparece_semanal.checked,
       valor_de_fatura_cartao_id: f.valor_fatura.value || null,
-      ativo: novo ? true : f.ativo.checked, desativar_a_partir: novo ? null : f.desativar_a_partir.value,
+      ano_tela: ORC.ano,
+      ativo: novo ? true : f.ativo.checked, ...(novo ? {} : { desativar_a_partir: f.desativar_a_partir.value }),
     };
     try {
-      await api("/api/itens/salvar", { json: corpo });
-      avisar("Item salvo.");
+      const r = await api("/api/itens/salvar", { json: corpo });
+      avisar(r.aviso || "Item salvo.");
       dlg.close();
       // o item salvo tem de aparecer: abre o grupo dele e, se o filtro era de outro, passa para ele
       VISTA.recolhidos.delete(corpo.grupo);

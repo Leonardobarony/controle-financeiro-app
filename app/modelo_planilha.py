@@ -30,6 +30,8 @@ EXTRAS = [
     ("Aparece no Controle Semanal", "aparece"),
     ("Início (mês/ano)", "inicio"),
     ("Fim (mês/ano)", "fim"),
+    ("Ativo", "ativo"),
+    ("Desativado a partir de (mês/ano)", "desativado_de"),
 ]
 FORMAS_TXT = {"boleto": "boleto", "pix": "pix", "debito": "debito", "cartao": "cartao", "cartao de credito": "cartao"}
 FORMAS_ROT = {"boleto": "Boleto", "pix": "Pix", "debito": "Débito", "cartao": "Cartão"}
@@ -173,9 +175,9 @@ def aplicar_extras(con: sqlite3.Connection, item_id: int, grupo: str, extras: di
                     c = next((x for x in con.execute("SELECT * FROM cartoes")
                               if normalizar(x["nome"]) == normalizar(nome_c)), None)
                 it = con.execute("SELECT * FROM itens WHERE id = ?", (item_id,)).fetchone()
-                fat = [] if c is None else orc.conflitos_fatura(
-                    con, c["id"], item_id, it["inicio"], it["fim"],
-                    e_fatura=it["valor_de_fatura_cartao_id"] == c["id"])
+                periodo = orc.periodo_que_soma(it)  # o que não soma não conta duas vezes
+                fat = [] if c is None or periodo is None else orc.conflitos_fatura(
+                    con, c["id"], item_id, *periodo, e_fatura=it["valor_de_fatura_cartao_id"] == c["id"])
                 if c is None:
                     aviso(f"forma Cartão sem um cartão cadastrado válido ({nome_c!r}); forma não alterada")
                 elif fat:
@@ -198,6 +200,30 @@ def aplicar_extras(con: sqlite3.Connection, item_id: int, grupo: str, extras: di
                 con.execute(f"UPDATE itens SET {campo} = ? WHERE id = ?", (v, item_id))
         except ErroCampo as e:
             aviso(str(e))
+    try:
+        _aplicar_situacao(con, item_id, extras)
+    except ErroCampo as e:
+        aviso(str(e))
+
+
+def _aplicar_situacao(con: sqlite3.Connection, item_id: int, extras: dict) -> None:
+    """Colunas Ativo e "Desativado a partir de". Qualquer problema deixa o item como estava."""
+    ativo = ler_sim_nao(extras.get("ativo"))
+    if ativo is None:
+        return
+    it = con.execute("SELECT * FROM itens WHERE id = ?", (item_id,)).fetchone()
+    if ativo == 0:
+        desde = ler_mes_ano(extras.get("desativado_de")) or it["desativado_de"]
+        if desde and it["inicio"] and desde < it["inicio"]:
+            raise ErroCampo("a desativação não pode ser antes do início; o item não foi desativado")
+        con.execute("UPDATE itens SET ativo = 0, desativado_de = ? WHERE id = ?", (desde, item_id))
+        return
+    if not it["ativo"] and it["forma_pagamento"] == "cartao":
+        outros = orc.conflitos_fatura(con, it["cartao_id"], item_id, it["inicio"], it["fim"],
+                                      e_fatura=it["valor_de_fatura_cartao_id"] == it["cartao_id"])
+        if outros:
+            raise ErroCampo(f"reativar contaria duas vezes com \"{outros[0]}\" no cartão; o item continua desativado")
+    con.execute("UPDATE itens SET ativo = 1, desativado_de = NULL WHERE id = ?", (item_id,))
 
 
 def importar_cartoes(con: sqlite3.Connection, wb, rel: dict) -> None:
@@ -298,6 +324,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
         ("   Forma de recebimento (só receitas): Pix, Transferência, Depósito, Dinheiro ou Outro.", False),
         ("   Aparece no Controle Semanal: Sim (padrão) ou Não.", False),
         ("   Início e Fim: mês/ano em que o item começa e termina (ex.: 03/2027). Vazio = sem limite.", False),
+        ("   Ativo: Não = item desativado (aparece em cinza e não soma). Desativado a partir de: o primeiro mês que deixa de somar (vazio = não soma em nenhum).", False),
         ("3. Salve e importe no app: menu Importar planilha > escolher o arquivo > Importar.", False),
         ("   Importar de novo não duplica: itens com o mesmo nome no mesmo grupo são atualizados. Célula vazia nas colunas extras não muda nada.", False),
     ]
@@ -354,7 +381,8 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
                 None if it["parcelas"] else it["dia_vencimento"],
                 _texto_parcelas(it["parcelas"]) if it["parcelas"] else None,
                 forma, cartao, receb, "Sim" if it["aparece_semanal"] else "Não",
-                it["inicio"], it["fim"]])
+                it["inicio"], it["fim"], "Sim" if it["ativo"] else "Não",
+                None if it["ativo"] else it["desativado_de"]])
         for _ in range(3 if do_grupo else 8):  # linhas livres para preencher
             wo.append([])
         wo.append([])
@@ -369,6 +397,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
         ("cartao", "='Cartões'!$A$2:$A$60"),
         ("recebimento", '"Pix,Transferência,Depósito,Dinheiro,Outro"'),
         ("aparece", '"Sim,Não"'),
+        ("ativo", '"Sim,Não"'),
     ]
     for chave, formula in validacoes:
         dv = DataValidation(type="list", formula1=formula, allow_blank=True)
@@ -378,7 +407,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
     for j in range(2, 14):
         wo.column_dimensions[get_column_letter(j)].width = 11
     for k, w in (("dia", 12), ("parcelas", 26), ("forma", 18), ("cartao", 24), ("recebimento", 18),
-                 ("aparece", 16), ("inicio", 14), ("fim", 14)):
+                 ("aparece", 16), ("inicio", 14), ("fim", 14), ("ativo", 8), ("desativado_de", 24)):
         wo.column_dimensions[letra[k]].width = w
     wo.row_dimensions[3].height = 32
     wo.freeze_panes = "B4"

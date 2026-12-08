@@ -194,7 +194,7 @@ def test_desativar_mantem_historico(con):
     ao.salvar_item(con, {}, {"id": a, "nome": "A", "grupo": "essencial", "ativo": False,
                              "desativar_a_partir": "2030-05"})
     it = con.execute("SELECT * FROM itens WHERE id = ?", (a,)).fetchone()
-    assert it["ativo"] == 0 and it["fim"] == "2030-04"
+    assert it["ativo"] == 0 and it["desativado_de"] == "2030-05" and it["fim"] is None
     assert tot(con)["grupos"]["essencial"] == [1000] * 4 + [0] * 8
     assert orc.valor(con, a, 2030, 8) == 1000  # valores não foram apagados
     assert [i["nome"] for i in orc.itens_do_ano(con, 2030)] == ["A"]   # ainda aparece em 2030
@@ -245,9 +245,11 @@ def test_cartao_com_item_fatura_nao_aceita_outros_itens(con):
     # item comum pago no mesmo cartão: recusado
     with pytest.raises(ErroUsuario, match="representa a fatura inteira"):
         novo_item(con, "Mercado", "estilo_vida", ["400"] * 12, forma_pagamento="cartao", cartao_id=k)
-    # desativado sem fim continua somando no orçado do cartão: também recusado
+    # desativado não soma no orçado do cartão: aceito, mas não pode ser reativado
+    antigo = novo_item(con, "Antigo", "estilo_vida", ["1"] * 12, forma_pagamento="cartao", cartao_id=k, ativo=False)
     with pytest.raises(ErroUsuario, match="representa a fatura inteira"):
-        novo_item(con, "Antigo", "estilo_vida", ["1"] * 12, forma_pagamento="cartao", cartao_id=k, ativo=False)
+        ao.salvar_item(con, {}, {"id": antigo, "nome": "Antigo", "grupo": "estilo_vida",
+                                 "forma_pagamento": "cartao", "cartao_id": k, "ativo": True})
     # o próprio item fatura continua editável
     ao.salvar_item(con, {}, {"id": fat, "nome": "Fatura K (renomeada)", "grupo": "essencial",
                              "forma_pagamento": "cartao", "cartao_id": k, "valor_de_fatura_cartao_id": k})

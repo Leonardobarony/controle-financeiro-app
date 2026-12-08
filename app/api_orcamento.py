@@ -4,10 +4,14 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
+from app import backup
 from app import orcamento as orc
 from app.api import ErroUsuario, _dia, rota
 from app.db import FORMAS, FORMAS_RECEBIMENTO, GRUPOS, NOMES_GRUPOS, Transacao
 from app.dinheiro import para_centavos
+
+
+MESES_CURTOS = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
 
 def _int(v, campo: str) -> int:
@@ -135,14 +139,16 @@ def _ler_parcelas(lista) -> list[tuple[int, int | None, int | None]]:
     return parcelas
 
 
-def _conferir_cartao_com_item_de_fatura(con, atual, forma, cartao, vf, inicio, fim) -> None:
+def _conferir_cartao_com_item_de_fatura(con, atual, forma, cartao, vf, situacao) -> None:
     """Sem dupla contagem (ver orcamento.conflitos_fatura). Só confere quando forma, cartão, ligação
-    ou período mudam: um item antigo continua editável."""
-    if forma != "cartao" or cartao is None:
+    ou o período que soma mudam: um item antigo continua editável."""
+    periodo = orc.periodo_que_soma(situacao)
+    if forma != "cartao" or cartao is None or periodo is None:  # o que não soma não conta duas vezes
         return
     if atual is not None and (atual["forma_pagamento"], atual["cartao_id"], atual["valor_de_fatura_cartao_id"],
-                              atual["inicio"], atual["fim"]) == (forma, cartao, vf, inicio, fim):
+                              orc.periodo_que_soma(atual)) == (forma, cartao, vf, periodo):
         return
+    inicio, fim = periodo
     nome = con.execute("SELECT nome FROM cartoes WHERE id = ?", (cartao,)).fetchone()["nome"]
     item_id = atual["id"] if atual is not None else None
     if vf == cartao:  # este item passa a ser "a fatura do cartão": não pode haver outros pagos nele
@@ -157,6 +163,38 @@ def _conferir_cartao_com_item_de_fatura(con, atual, forma, cartao, vf, inicio, f
         if fat:
             raise ErroUsuario(f"O item \"{fat[0]}\" já representa a fatura inteira do cartão {nome} "
                               f"(valor vem da fatura). Um item pago nesse cartão no mesmo período seria contado duas vezes.")
+
+
+def _mes_ano(chave: str) -> str:
+    return f"{MESES_CURTOS[int(chave[5:]) - 1]}/{chave[:4]}"
+
+
+def _aviso_fora_do_ano(con, item_id: int, nome: str, situacao: dict, ano: int) -> str | None:
+    """Mensagem para quando o item salvo deixa de aparecer no ano que está na tela."""
+    if orc.item_vale_no_ano(situacao, ano):
+        return None
+    inicio, fim, desde = situacao["inicio"], situacao["fim"], situacao["desativado_de"]
+    if inicio and inicio > orc.chave_mes(ano, 12):
+        return f"{nome} começa em {_mes_ano(inicio)} e não faz parte de {ano}."
+    if desde and ano > int(desde[:4]):
+        aviso, ultimo = f"{nome} está desativado desde {_mes_ano(desde)} e não faz parte de {ano}.", int(desde[:4])
+    else:
+        aviso, ultimo = f"{nome} termina em {_mes_ano(fim)} e não faz parte de {ano}.", int(fim[:4])
+    if (con.execute("SELECT 1 FROM orcamento WHERE ano = ?", (ultimo,)).fetchone()
+            and any(i["id"] == item_id for i in orc.itens_do_ano(con, ultimo))):
+        aviso += f" Continua no orçamento de {ultimo}."
+    return aviso
+
+
+@rota("POST", "/api/itens/excluir")
+def excluir_item(con, params, c):
+    item_id = _int(c.get("id"), "Item")
+    it = con.execute("SELECT nome FROM itens WHERE id = ?", (item_id,)).fetchone()
+    if it is None:
+        raise ErroUsuario("Item não encontrado.")
+    backup.copiar_antes_de_excluir(con)
+    orc.excluir_item(con, item_id)
+    return {"nome": it["nome"]}
 
 
 @rota("POST", "/api/itens/salvar")
@@ -184,8 +222,19 @@ def salvar_item(con, params, c):
         if n < 1 or not inicio:
             raise ErroUsuario("Para usar número de meses, informe o início e um número a partir de 1.")
         fim = orc.somar_meses(inicio, n - 1)
+    ativo = bool(c.get("ativo", True))
     if inicio and fim and fim < inicio:
         raise ErroUsuario("O fim do período vem antes do início.")
+    # Situação: a data de desativação é própria e não mexe no período. Reativar a apaga.
+    desativado_de = None
+    if not ativo:
+        if "desativar_a_partir" in c:
+            desativado_de = _chave(c.get("desativar_a_partir"), "Desativar a partir de")
+        elif atual is not None:
+            desativado_de = atual["desativado_de"]
+        if desativado_de and inicio and desativado_de < inicio:
+            raise ErroUsuario(f"{nome} começa em {_mes_ano(inicio)}: a desativação não pode ser antes disso.")
+    situacao = {"inicio": inicio, "fim": fim, "ativo": ativo, "desativado_de": desativado_de}
 
     forma, cartao, receb = None, None, None
     if grupo == "receitas":
@@ -217,24 +266,17 @@ def salvar_item(con, params, c):
             raise ErroUsuario(f"A fatura do cartão {k['nome']} já entra no orçamento pelo cartão. "
                               f"Para o valor vir dessa fatura, a forma de pagamento do item precisa ser o cartão {k['nome']}.")
 
-    # Desativar não apaga nada: o item some dos meses a partir da data escolhida.
-    ativo = bool(c.get("ativo", True))
-    if not ativo and c.get("desativar_a_partir"):
-        ultimo = orc.mes_anterior(_chave(c.get("desativar_a_partir"), "Desativar a partir de"))
-        if fim is None or fim > ultimo:
-            fim = ultimo
-        if inicio and fim < inicio:
-            fim = inicio
-
     with Transacao(con):
-        _conferir_cartao_com_item_de_fatura(con, atual, forma, cartao, vf, inicio, fim)  # dentro do lock
+        _conferir_cartao_com_item_de_fatura(con, atual, forma, cartao, vf, situacao)  # dentro do lock
         if atual is None:
             ordem = con.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM itens WHERE grupo = ?",
                                 (grupo,)).fetchone()[0]
             item_id = con.execute(
                 "INSERT INTO itens (nome, grupo, ordem, ativo, dia_vencimento, forma_pagamento, cartao_id, "
-                "forma_recebimento, inicio, fim, origem, aparece_semanal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'app', ?)",
-                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece)).lastrowid
+                "forma_recebimento, inicio, fim, origem, aparece_semanal, desativado_de) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'app', ?, ?)",
+                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece,
+                 desativado_de)).lastrowid
         else:
             ordem = atual["ordem"]
             if grupo != atual["grupo"]:
@@ -242,8 +284,9 @@ def salvar_item(con, params, c):
                                     (grupo,)).fetchone()[0]
             con.execute(
                 "UPDATE itens SET nome=?, grupo=?, ordem=?, ativo=?, dia_vencimento=?, forma_pagamento=?, "
-                "cartao_id=?, forma_recebimento=?, inicio=?, fim=?, aparece_semanal=? WHERE id=?",
-                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece, int(item_id)))
+                "cartao_id=?, forma_recebimento=?, inicio=?, fim=?, aparece_semanal=?, desativado_de=? WHERE id=?",
+                (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece,
+                 desativado_de, int(item_id)))
         con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (vf, int(item_id)))
         con.execute("DELETE FROM item_parcelas WHERE item_id = ?", (int(item_id),))
         for i, (dia, v, pct) in enumerate(parcelas):
@@ -255,4 +298,9 @@ def salvar_item(con, params, c):
             for m, v in enumerate(valores[:12], start=1):
                 if v not in (None, ""):
                     orc.gravar_valor(con, int(item_id), int(ano), m, _centavos(v))
-    return {"id": int(item_id)}
+    resposta = {"id": int(item_id)}
+    if c.get("ano_tela"):
+        aviso = _aviso_fora_do_ano(con, int(item_id), nome, situacao, _int(c.get("ano_tela"), "Ano"))
+        if aviso:
+            resposta["aviso"] = aviso
+    return resposta

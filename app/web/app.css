@@ -126,7 +126,7 @@ td.cel input { width: 92px; border: 0; border-radius: 0; background: transparent
 td.cel input:hover { background: var(--realce); }
 td.cel input:focus { outline: 2px solid var(--destaque); outline-offset: -2px; background: #fff; }
 td.fora { background: repeating-linear-gradient(45deg, #f7f7f7, #f7f7f7 4px, #efefef 4px, #efefef 8px); color: #aaa; text-align: right; padding-right: 8px !important; }
-tr.desativado th.rot a, tr.desativado td.cel input { color: #9aa39d; }
+tr.desativado th.rot a, tr.desativado td.num, tr.desativado td.cel input { color: #8a948d; }
 .nome-item { display: flex; align-items: center; gap: 6px; }
 .nome-item a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nome-item a:hover { text-decoration: underline; }
@@ -145,6 +145,13 @@ dialog::backdrop { background: rgba(20, 30, 25, .35); }
 .parcela { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 4px; }
 .parcela button.mini { margin-left: 0; margin-bottom: 4px; }
 .acoes.fim { justify-content: flex-end; margin-bottom: 0; }
+.acoes .a-esquerda { margin-right: auto; }
+button.perigo { color: var(--erro); border-color: var(--erro); }
+button.perigo:hover { background: var(--erro-claro); border-color: var(--erro); }
+button.perigo.cheio { background: var(--erro); color: #fff; }
+button.perigo.cheio:hover { filter: brightness(.92); }
+.confirmar-exclusao { margin-top: 16px; padding: 12px 16px; border: 1px solid var(--erro); border-radius: var(--raio); background: var(--erro-claro); }
+.confirmar-exclusao p { margin: 0 0 6px; }
 [hidden] { display: none !important; }
 
 /* ---------- Controle Semanal */
@@ -317,6 +324,9 @@ table.grade tbody:not(#totais) tr.item:nth-child(odd) td:not(.fora):not(.tot):no
 table.grade tbody:not(#totais) tr.item td.mes-atual:not(.fora) { background: var(--mes-atual); }
 /* valor vindo de fatura (não editável): precisa vencer a zebra e o mês atual */
 table.grade tbody:not(#totais) tr.item:nth-child(n) td.do-org:not(.fora):not(.tot) { background: #e9f3fb; }
+/* mês de item desativado que não soma: mesma hachura de fora do período, com o valor legível */
+table.grade tbody:not(#totais) tr.item:nth-child(n) td.nao-soma:not(.fora):not(.tot) {
+  background: repeating-linear-gradient(45deg, #f7f7f7, #f7f7f7 4px, #efefef 4px, #efefef 8px); }
 table.grade thead th.mes-atual { color: var(--destaque); box-shadow: inset 0 -3px 0 var(--destaque); }
 /* 1px por baixo do cabeçalho: com zoom do Windows a altura é fracionada e sobraria uma fresta */
 #totais tr.sobra td, #totais tr.sobra th.rot { position: sticky; top: calc(var(--cab-grade, 30px) - 1px); z-index: 3; box-shadow: inset 0 -2px 0 var(--borda-forte); }

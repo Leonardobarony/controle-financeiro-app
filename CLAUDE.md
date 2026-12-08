@@ -54,7 +54,7 @@ com pywebview. Fale em português.
 ## Arquitetura
 
 - `app/db.py`: migrações por `PRAGMA user_version` (só acrescente migrações novas no fim de `MIGRACOES`).
-  Grupos fixos: receitas, essencial, estilo_vida, investimentos. Itens nunca são apagados: desativar (`ativo=0`).
+  Grupos fixos: receitas, essencial, estilo_vida, investimentos.
 - `item_parcelas`: divisão do item no mês; `valor_cents NULL` = o restante do valor do mês.
 - `orcamento(item_id, ano, mes, valor_cents)`: valores mensais.
 - `app/api*.py`: rotas JSON (`@rota`, definido em `api.py`), registradas no import em `servidor.py` (módulo `api_*` novo precisa entrar nesse import). POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
@@ -70,6 +70,13 @@ com pywebview. Fale em português.
 - Item ligado a um cartão (`itens.valor_de_fatura_cartao_id`): o valor não é gravado, é lido de
   `faturas` a cada consulta (aberta ou futura inclusive; total <= 0 conta como sem fatura) e não é
   editável. Use `orcamento.valor` / `valores_do_ano`: ler a tabela `orcamento` direto só dá o digitado.
+- Itens são globais: cada ano mostra só os que `orcamento.item_vale_no_ano` aceita (grade, criar ano,
+  exportações). O que entra nas contas é `orcamento.soma_no_mes` / `periodo_que_soma` (use-os, não
+  `no_periodo`): desativado (`ativo=0`) soma só antes de `desativado_de`, e sem essa data não soma nada.
+  Ele continua na grade em cinza, somente leitura, até o ano da desativação.
+- Excluir item (`orcamento.excluir_item`) é definitivo: faça `backup.copiar_antes_de_excluir` antes.
+  Contas pagas ficam em `contas_mes` com `item_id NULL` e `nome_item`/`grupo_item`: consultas de
+  `contas_mes` que podem trazer contas pagas usam `LEFT JOIN itens`.
 - Trava de dupla contagem (`orcamento.conflitos_fatura` / `cartoes_com_dupla_contagem`): vale ao
   salvar item (`api_orcamento.py`), na revisão (`api.py`) e no modelo de planilha (`modelo_planilha.py`).
   Um novo caminho que altere forma de pagamento precisa dela.

@@ -31,7 +31,7 @@ function avisar(msg, erro = false) {
   el.className = "aviso" + (erro ? " erro" : "");
   el.hidden = false;
   clearTimeout(tempoAviso);
-  tempoAviso = setTimeout(() => (el.hidden = true), erro ? 7000 : 3500);
+  tempoAviso = setTimeout(() => (el.hidden = true), erro ? 7000 : Math.max(3500, msg.length * 70));  // aviso longo fica mais tempo
 }
 
 async function atualizarSelo() {

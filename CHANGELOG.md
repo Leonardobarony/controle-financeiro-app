@@ -4,6 +4,20 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### Desativar não soma, e botão Excluir item
+- Item desativado aparece em cinza, somente leitura, e não entra em nenhum total, no Controle Semanal
+  nem nas Análises a partir da data escolhida (sem data, em nenhum mês).
+- Corrigido: o mês de "Ao desativar, a partir de" não era gravado. Agora a data é própria, não altera o
+  Fim do período e some ao reativar.
+- "Excluir item": apaga o item de todos os anos, com cópia do banco antes. Contas pagas ficam como
+  histórico, e cartões, faturas e compras não são tocados.
+- O modelo de planilha ganhou as colunas "Ativo" e "Desativado a partir de".
+
+### Cada ano mostra só os seus itens
+- Grade, "Criar ano" e exportações levam só os itens cujo período tem algum mês no ano.
+- Item novo vem com Início em janeiro do ano na tela, e o app avisa quando o item salvo sai desse ano.
+- Item novo importado de planilha começa no ano dela quando já há orçamento de um ano anterior.
+
 ### Item ligado a um cartão mostra só as faturas
 - Cada mês mostra a fatura que vence nele, inclusive aberta e futura. Sem fatura (ou com crédito): "—",
   contando zero. Antes só a fatura fechada substituía o valor digitado.

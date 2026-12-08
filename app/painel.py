@@ -46,7 +46,7 @@ def estilo_de_vida(con: sqlite3.Connection, ano: int, mes: int) -> dict:
     """Por item de Estilo de vida: limite (orçamento do mês), gasto lançado à mão por semana,
     saldo, % usado e alerta (80% e 100%). Não usa os dados do cartão."""
     itens = [it for it in con.execute("SELECT * FROM itens WHERE grupo = 'estilo_vida' ORDER BY id").fetchall()
-             if orc.no_periodo(it, ano, mes) and (it["ativo"] or orc.valor(con, it["id"], ano, mes))]
+             if orc.soma_no_mes(it, ano, mes)]
     itens.sort(key=lambda it: orc.chave_item(it["nome"]))
     lanc: dict[int, dict[int, int]] = {}
     for r in con.execute("SELECT * FROM gastos_semana WHERE ano = ? AND mes = ?", (ano, mes)):
@@ -107,8 +107,8 @@ def inicio(con: sqlite3.Connection, hoje: date | None = None, ano: int | None = 
     estilo = estilo_de_vida(con, ano, mes)
     acima = [l for l in estilo["itens"] if l["alerta"]]
     investido = 0
-    for r in con.execute("SELECT c.* FROM contas_mes c JOIN itens i ON i.id = c.item_id WHERE c.ano = ? "
-                         "AND i.grupo = 'investimentos' AND c.status = 'pago'", (ano,)):
+    for r in con.execute("SELECT c.* FROM contas_mes c LEFT JOIN itens i ON i.id = c.item_id WHERE c.ano = ? "
+                         "AND COALESCE(i.grupo, c.grupo_item) = 'investimentos' AND c.status = 'pago'", (ano,)):
         investido += m.valor_efetivo(r["status"], r["valor_previsto_cents"], r["valor_pago_cents"])
     orcado_inv = orc.totais(orc.itens_do_ano(con, ano))["ano"]["investimentos"]
     return {"ano": ano, "mes": mes, "hoje": h,

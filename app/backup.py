@@ -183,6 +183,30 @@ def refazer_importacao(con: sqlite3.Connection, ident: str) -> None:
     (pasta / f"{ident}.refazer").unlink(missing_ok=True)
 
 
+# ---------------------------------------------------------------- ajuste único dos itens sem início
+def ajustar_inicio_dos_itens(con: sqlite3.Connection) -> tuple[Path | None, list[dict]]:
+    """Grava o início nos itens de orc.itens_sem_inicio, uma vez só, com cópia do banco antes.
+    Devolve (cópia, itens ajustados). Rodar só depois de o usuário conferir a lista."""
+    chave = "ajuste_inicio_itens"
+    if con.execute("SELECT 1 FROM config WHERE chave = ?", (chave,)).fetchone():
+        return None, []
+    copia = pasta_backups() / f"antes_do_ajuste_de_inicio_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+    _copiar(con, copia)
+    with Transacao(con):
+        itens = orc.itens_sem_inicio(con)
+        for it in itens:
+            con.execute("UPDATE itens SET inicio = ? WHERE id = ?", (it["inicio"], it["id"]))
+        con.execute("INSERT INTO config (chave, valor) VALUES (?, ?)", (chave, _agora()))
+    return copia, itens
+
+
+# ---------------------------------------------------------------- antes de excluir um item
+def copiar_antes_de_excluir(con: sqlite3.Connection) -> Path:
+    alvo = pasta_backups() / f"antes_de_excluir_{datetime.now():%Y-%m-%d_%H%M%S_%f}.db"
+    _copiar(con, alvo)
+    return alvo
+
+
 # ---------------------------------------------------------------- Excel
 def _pasta_saida() -> Path:
     for nome in ("Downloads", "Documents"):
@@ -223,7 +247,7 @@ def exportar_excel(con: sqlite3.Connection, destino: Path | None = None) -> Path
                 c.font = negrito
                 c.fill = faixa
             for it in (i for i in itens if i["grupo"] == grupo):
-                ws.append([it["nome"] + ("" if it["ativo"] else " (desativado)")] + [v / 100 for v in it["efetivos"]] + [it["total"] / 100])
+                ws.append([it["nome"] + ("" if it["ativo"] else " (desativado)")] + [v / 100 for v in it["efetivos"]] + [sum(it["efetivos"]) / 100])
         for row in ws.iter_rows(min_row=2, min_col=2):
             for c in row:
                 c.number_format = moeda
@@ -253,8 +277,8 @@ def exportar_excel(con: sqlite3.Connection, destino: Path | None = None) -> Path
            ((r["ano"], r["mes"], "Receita" if r["tipo"] == "receita" else "Conta", NOMES_GRUPOS[r["grupo"]], r["nome"],
              r["parcela"] + 1, r["vencimento"], r["valor_previsto_cents"] / 100, status[r["status"]], r["data_pagamento"],
              None if r["valor_pago_cents"] is None else r["valor_pago_cents"] / 100)
-            for r in con.execute("SELECT c.*, i.nome, i.grupo FROM contas_mes c JOIN itens i ON i.id = c.item_id "
-                                 "ORDER BY c.ano, c.mes, c.vencimento")), moedas=(8, 11))
+            for r in con.execute("SELECT c.*, COALESCE(i.nome, c.nome_item) nome, COALESCE(i.grupo, c.grupo_item) grupo "
+                                 "FROM contas_mes c LEFT JOIN itens i ON i.id = c.item_id ORDER BY c.ano, c.mes, c.vencimento")), moedas=(8, 11))
     tabela("Faturas", ["Cartão", "Ano", "Mês", "Vencimento", "Fechamento", "Total", "Fonte"],
            ((r["nome"], r["ano"], r["mes"], r["vencimento"], r["fechamento"], r["total_cents"] / 100,
              "Organizze" if r["fonte"] == "organizze" else "Importação")

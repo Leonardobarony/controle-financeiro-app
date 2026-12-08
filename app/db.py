@@ -216,6 +216,40 @@ MIGRACOES: list[str] = [
     ALTER TABLE itens ADD COLUMN valor_de_fatura_cartao_id INTEGER REFERENCES cartoes(id);
     ALTER TABLE orcamento ADD COLUMN fonte TEXT;
     """,
+    # 10: data própria de desativação, e contas pagas que sobrevivem à exclusão do item
+    """
+    ALTER TABLE itens ADD COLUMN desativado_de TEXT
+        CHECK (desativado_de IS NULL OR desativado_de GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]');
+    -- antes, desativar gravava o fim: o item continua somando exatamente até ele
+    UPDATE itens SET desativado_de = strftime('%Y-%m', fim || '-01', '+1 month') WHERE ativo = 0 AND fim IS NOT NULL;
+
+    -- nome_item, grupo_item e forma_item só são preenchidos quando o item é excluído (item_id fica NULL)
+    CREATE TABLE contas_mes_nova (
+        id INTEGER PRIMARY KEY,
+        ano INTEGER NOT NULL,
+        mes INTEGER NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        item_id INTEGER REFERENCES itens(id) ON DELETE CASCADE,
+        parcela INTEGER NOT NULL DEFAULT 0,
+        tipo TEXT NOT NULL CHECK (tipo IN ('conta', 'receita')),
+        valor_previsto_cents INTEGER NOT NULL,
+        vencimento TEXT,
+        vencimento_manual INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'a_pagar' CHECK (status IN ('a_pagar', 'pago', 'nao_se_aplica')),
+        data_pagamento TEXT,
+        valor_pago_cents INTEGER,
+        nome_item TEXT,
+        grupo_item TEXT,
+        forma_item TEXT,
+        UNIQUE (ano, mes, item_id, parcela)
+    );
+    INSERT INTO contas_mes_nova (id, ano, mes, item_id, parcela, tipo, valor_previsto_cents, vencimento,
+        vencimento_manual, status, data_pagamento, valor_pago_cents)
+        SELECT id, ano, mes, item_id, parcela, tipo, valor_previsto_cents, vencimento,
+        vencimento_manual, status, data_pagamento, valor_pago_cents FROM contas_mes;
+    DROP TABLE contas_mes;
+    ALTER TABLE contas_mes_nova RENAME TO contas_mes;
+    CREATE INDEX contas_mes_mes ON contas_mes(ano, mes);
+    """,
 ]
 
 

@@ -278,14 +278,17 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
 
         # Itens e valores mensais
         ordem_grupo: dict[str, int] = {}
+        # Item novo só ganha Início se já há orçamento de um ano anterior, onde ele não deve aparecer.
+        inicio_novo = (f"{ano}-01" if con.execute("SELECT 1 FROM orcamento WHERE ano < ?", (ano,)).fetchone()
+                       else None)
         for it in itens:
             existentes = con.execute("SELECT * FROM itens WHERE grupo = ?", (it.grupo,)).fetchall()
             atual = next((e for e in existentes if normalizar(e["nome"]) == normalizar(it.nome)), None)
             ordem = ordem_grupo.get(it.grupo, 0)
             ordem_grupo[it.grupo] = ordem + 1
             if atual is None:
-                cur = con.execute("INSERT INTO itens (nome, grupo, ordem, origem) VALUES (?, ?, ?, 'planilha')",
-                                  (it.nome, it.grupo, ordem))
+                cur = con.execute("INSERT INTO itens (nome, grupo, ordem, origem, inicio) "
+                                  "VALUES (?, ?, ?, 'planilha', ?)", (it.nome, it.grupo, ordem, inicio_novo))
                 item_id = cur.lastrowid
                 rel["criados"].append(it.nome)
             else:
@@ -301,6 +304,12 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
                     (item_id, ano, mes, 0 if ligado else it.valores.get(mes, 0)))
             if it.extras:
                 aplicar_extras(con, item_id, it.grupo, it.extras, rel, it.nome)
+            if atual is None and not (it.extras or {}).get("inicio"):  # o Fim da planilha vem antes do padrão
+                con.execute("UPDATE itens SET inicio = NULL WHERE id = ? AND fim < inicio", (item_id,))
+            gravado = con.execute("SELECT inicio, fim, ativo, desativado_de FROM itens WHERE id = ?", (item_id,)).fetchone()
+            if not ligado and any(it.valores.values()) and not orcamento.item_vale_no_ano(gravado, ano):
+                rel["avisos"].append(
+                    f"{it.nome}: o período do item não inclui {ano}, então os valores não aparecem nesse ano.")
 
         # Vencimentos e parcelas (aba Controle Semanal)
         todos = con.execute("SELECT * FROM itens").fetchall()

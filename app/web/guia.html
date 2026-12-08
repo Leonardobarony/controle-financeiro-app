@@ -93,7 +93,9 @@
     <li>Acima da grade, os botões <b>Todos, Receitas, Essencial, Estilo de vida e Investimentos</b> mostram um grupo por vez. A Sobra Mensal continua visível, e os blocos do topo continuam com o ano inteiro.</li>
     <li>Clique no nome do grupo (▾) para <b>recolher</b> os itens; a linha com os totais por mês continua. Clique de novo (▸) para abrir.</li>
     <li>Ao sair da tela e voltar, tudo aparece aberto, em <i>Todos</i>.</li>
-    <li>Use ◀ ▶ para trocar de ano e <b>Criar 2028 a partir de 2027</b> para copiar o ano.</li>
+    <li>Cada ano mostra <b>só os itens do seu período</b>: um item que termina em out/2027 não aparece em 2028. Quem decide é o <b>Início</b> e o <b>Fim</b> do item; sem Fim, ele segue para os anos seguintes.</li>
+    <li>Item <b>desativado</b> fica em cinza, só para consulta: não dá para digitar, e os meses hachurados não somam em nenhuma conta.</li>
+    <li>Use ◀ ▶ para trocar de ano e <b>Criar 2028 a partir de 2027</b> para copiar o ano: vão só os itens e os meses que somam no ano novo.</li>
   </ul>
   <h3>Exemplo</h3>
   <table><tr><th>Item</th><th>Grupo</th><th>Jan</th><th>Fev</th><th>Mar</th></tr>
@@ -116,9 +118,10 @@
     <tr><td>Forma de recebimento</td><td>Só para receitas.</td><td>Transferência</td></tr>
     <tr><td>Aparece no Controle Semanal</td><td>Sim ou não. Item no cartão nunca aparece como conta.</td><td>Investimento debitado no cartão: Não</td></tr>
     <tr><td>Valor vem da fatura do cartão</td><td>O item passa a mostrar <b>só as faturas</b> do cartão (Organizze ou importadas), pelo mês de vencimento, inclusive as abertas e as futuras. Mês sem fatura (ou com crédito) mostra <b>—</b> e conta zero. Na grade essas células ficam azuladas, com <b>↻</b>, e não são editáveis; passe o mouse para ver de qual fatura vieram. O que você tinha digitado fica guardado e volta se você tirar o vínculo. A importação de planilha ignora os valores desse item. Se o cartão está ativo (já entra no orçamento), a forma de pagamento do item precisa ser esse mesmo cartão, para a fatura não contar duas vezes. Esse item passa a representar a fatura inteira: no mesmo período, nenhum outro item pode ser pago nesse cartão (o app avisa e não salva).</td><td>Item "Fatura cartão B" (pago no Cartão B) ← fatura do Cartão B</td></tr>
-    <tr><td>Período</td><td>Início e fim (◀ mês ano ▶), ou nº de meses. Vazio = sem limite.</td><td>Curso: mar/2027 a ago/2027</td></tr>
+    <tr><td>Período</td><td>Início e fim (◀ mês ano ▶), ou nº de meses. Vazio = sem limite. Item novo já vem com o Início em janeiro do ano que está na tela. Se, ao salvar, o item deixar de fazer parte desse ano, o app avisa.</td><td>Curso: mar/2027 a ago/2027</td></tr>
     <tr><td>Valores do ano</td><td>Copiar o valor de um mês para os seguintes, ou reajustar a partir de um mês (em % ou valor novo).</td><td>Reajustar 5% a partir de julho</td></tr>
-    <tr><td>Situação</td><td>Desativar a partir de um mês: o histórico é mantido.</td><td>Desativar a partir de out/2027</td></tr>
+    <tr><td>Situação</td><td>Desmarque <b>ativo</b> e escolha <b>a partir de</b> qual mês. Desse mês em diante o item não soma (nem nos totais, nem no Controle Semanal, nem nas Análises) e não gera conta; os meses anteriores continuam somando. Sem data, não soma em nenhum mês. Ele continua visível em cinza até o ano da desativação. A data não pode ser antes do Início. <b>Reativar</b> apaga a data.</td><td>Desativar a partir de out/2027: soma até setembro</td></tr>
+    <tr><td>Excluir item</td><td>Botão no rodapé, com confirmação. Apaga o item de <b>todos os anos</b>, com valores, datas, exceções e contas ainda não pagas (em Estilo de vida, também os gastos por semana). As contas já pagas continuam no Controle Semanal. Cartões, faturas e compras não mudam. Não há botão para desfazer; o app guarda uma cópia do banco antes, na pasta de backups.</td><td>Item criado por engano</td></tr>
   </table>
 </section>
 
@@ -132,7 +135,7 @@
     <li><b>Cartões</b>: uma linha por cartão com ORÇADO (soma dos itens pagos nele), REALIZADO (fatura que vence no mês), diferença e status. A fatura aparece como <span class="tag">prévia</span> até fechar. Clique no nome para ver as compras por categoria, ou em <i>importar</i> para trazer o arquivo da fatura.</li>
     <li><b>Quinzenas</b>: vencimentos até o dia 15 e depois do dia 15, com saldo previsto e realizado.</li>
   </ul>
-  <div class="dica">Mudou o orçamento? As contas ainda não pagas se atualizam sozinhas. As já pagas não mudam.</div>
+  <div class="dica">Mudou o orçamento? As contas ainda não pagas se atualizam sozinhas. As já pagas não mudam, mesmo que o item seja excluído.</div>
 </section>
 
 <section id="estilo">
@@ -185,6 +188,7 @@
   <h2>Importar planilha</h2>
   <p>Aceita a planilha original (abas Orçamento_AAAA e Controle Semanal) e o modelo de <a href="#exportar">Exportar planilha</a>. Fórmulas como <code>=1200+300</code> entram com o valor calculado. Itens com o mesmo nome no mesmo grupo são atualizados, nunca duplicados.</p>
   <p>Depois de importar, confira a tabela de revisão (por grupo, em ordem alfabética, com <i>Outros</i> por último) e salve a forma de pagamento dos itens que estiverem como <span class="tag">sugestão</span>.</p>
+  <p>Item novo vindo da planilha, sem a coluna Início, começa em janeiro do ano dela quando o app já tem orçamento de um ano anterior. A coluna <b>Ativo</b> é respeitada (célula vazia não muda nada).</p>
   <p>O ano do orçamento é o das <b>datas do cabeçalho dos meses</b>. Renomear a aba ou o título não muda o ano.</p>
   <h3>Desfazer uma importação</h3>
   <p>Antes de cada importação o app guarda uma cópia dos dados. Em <b>Importações recentes</b>, clique em <b>Desfazer</b> na mais recente. Orçamento, Controle Semanal, cartões, faturas e compras voltam juntos, e <b>tudo o que você alterou depois da importação também é desfeito</b>. Se desfizer sem querer, use <b>Refazer</b> (disponível até a próxima importação). Ficam guardadas as 5 últimas.</p>
@@ -192,7 +196,7 @@
 
 <section id="exportar">
   <h2>Exportar planilha</h2>
-  <p><b>Baixar modelo vazio</b> para começar do zero ou <b>Exportar meu orçamento</b> para editar no Excel. A planilha tem as abas <b>Leia-me</b>, <b>Cartões</b> e <b>Orçamento_AAAA</b>.</p>
+  <p><b>Baixar modelo vazio</b> para começar do zero ou <b>Exportar meu orçamento</b> para editar no Excel. A planilha tem as abas <b>Leia-me</b>, <b>Cartões</b> e <b>Orçamento_AAAA</b>. Vão só os itens daquele ano. Depois de Fim vêm as colunas <b>Ativo</b> (Sim ou Não) e <b>Desativado a partir de</b> (mês/ano).</p>
   <h3>Exemplo de linhas na aba Orçamento</h3>
   <table><tr><th>Item</th><th>Jan…Dez</th><th>Dia</th><th>Parcelas no mês</th><th>Forma</th><th>Cartão</th><th>Recebimento</th><th>No semanal</th><th>Início</th><th>Fim</th></tr>
     <tr><td>Salário</td><td>8000</td><td></td><td><code>5: 50%; 20: restante</code></td><td></td><td></td><td>Transferência</td><td>Sim</td><td></td><td></td></tr>
@@ -218,7 +222,7 @@
     <li><b>Sem contar duas vezes</b>: item pago no cartão entra no ORÇADO do cartão e nunca vira conta separada. As compras do cartão não somam de novo com a fatura.</li>
     <li>As compras entram no <b>mês da fatura</b> (vencimento), não no mês da compra.</li>
     <li><b>Sobra</b> = receitas − (contas + faturas dos cartões). Investimentos contam como despesa do mês e como poupança na taxa de poupança.</li>
-    <li>Desativar um item não apaga o histórico.</li>
+    <li><b>Desativar</b> para o item de somar sem apagar o histórico. <b>Excluir</b> apaga o item de todos os anos e só mantém as contas já pagas.</li>
   </ul>
 </section>
 

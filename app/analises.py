@@ -66,7 +66,7 @@ def _previsto_mes(con, itens, nome_cartao: dict, a: int, mm: int, k: str) -> tup
     tot = {"receita": 0, "consumo": 0, "investimentos": 0, "faturas": 0}
     lanc = []
     for it in itens:
-        if not orc.no_periodo(it, a, mm):
+        if not orc.soma_no_mes(it, a, mm):
             continue
         v = orc.valor(con, it["id"], a, mm)
         if not v:
