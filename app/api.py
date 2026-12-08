@@ -163,9 +163,7 @@ def revisao(con, params, corpo):
         d["grupo_nome"] = NOMES_GRUPOS[it["grupo"]]
         d["parcelas"] = _linhas(con.execute(
             "SELECT dia, valor_cents, percentual_bp FROM item_parcelas WHERE item_id = ? ORDER BY ordem", (it["id"],)))
-        d["total_ano_cents"] = con.execute(
-            "SELECT COALESCE(SUM(valor_cents), 0) FROM orcamento WHERE item_id = ? AND ano = ?",
-            (it["id"], ano)).fetchone()[0] if ano else 0
+        d["total_ano_cents"] = sum(orc.valores_do_ano(con, it, ano)) if ano else 0
         sf, sc = imp.sugestao_forma(it, cartoes)
         d["sugestao_forma"], d["sugestao_cartao_id"] = sf, sc
         itens.append(d)

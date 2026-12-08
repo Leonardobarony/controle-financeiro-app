@@ -128,8 +128,6 @@ def sincronizar(con: sqlite3.Connection, api, hoje: date | None = None) -> dict:
                     rel["compras"] += 1
                 rel["faturas"] += 1
         _gravar_conta_e_orcamentos(con, conta, orcs, cats, inicio, fim)
-        from app.orcamento import aplicar_valores_de_fatura
-        rel["meses_atualizados_por_fatura"] = aplicar_valores_de_fatura(con, hoje=hoje)
         con.execute("INSERT INTO config (chave, valor) VALUES ('organizze_ultima', ?) "
                     "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
                     (datetime.now().isoformat(timespec="seconds"),))

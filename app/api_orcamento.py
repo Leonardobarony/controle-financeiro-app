@@ -47,6 +47,13 @@ def _chave(v, campo: str) -> str | None:
     return v
 
 
+def _digitavel(con, item_id: int) -> None:
+    try:
+        orc.exigir_digitavel(con, item_id)
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+
+
 @rota("GET", "/api/orcamento")
 def ver_orcamento(con, params, corpo):
     anos = [r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento ORDER BY ano")]
@@ -55,6 +62,7 @@ def ver_orcamento(con, params, corpo):
     cartoes = {c["id"]: c["nome"] for c in con.execute("SELECT id, nome FROM cartoes")}
     for it in itens:
         it["cartao_nome"] = cartoes.get(it["cartao_id"])
+        it["fatura_cartao_nome"] = cartoes.get(it["valor_de_fatura_cartao_id"])
     grupos = [{"codigo": g, "nome": NOMES_GRUPOS[g], "itens": [i for i in itens if i["grupo"] == g]}
               for g in GRUPOS]
     return {"ano": ano, "anos": sorted(set(anos) | {ano}), "grupos": grupos, "totais": orc.totais(itens),
@@ -65,15 +73,19 @@ def ver_orcamento(con, params, corpo):
 @rota("POST", "/api/orcamento/valor")
 def salvar_valor(con, params, c):
     ano, mes = _int(c.get("ano"), "Ano"), _mes(c.get("mes"))
+    item_id, v = _int(c.get("item_id"), "Item"), _centavos(c.get("valor"))
     with Transacao(con):
-        orc.gravar_valor(con, _int(c.get("item_id"), "Item"), ano, mes, _centavos(c.get("valor")))
+        _digitavel(con, item_id)
+        orc.gravar_valor(con, item_id, ano, mes, v)
     return ver_orcamento(con, {"ano": ano}, None)
 
 
 @rota("POST", "/api/orcamento/copiar")
 def copiar_valor(con, params, c):
     ano = _int(c.get("ano"), "Ano")
-    orc.copiar_para_seguintes(con, _int(c.get("item_id"), "Item"), ano, _mes(c.get("mes")))
+    item_id = _int(c.get("item_id"), "Item")
+    _digitavel(con, item_id)
+    orc.copiar_para_seguintes(con, item_id, ano, _mes(c.get("mes")))
     return ver_orcamento(con, {"ano": ano}, None)
 
 
@@ -81,6 +93,7 @@ def copiar_valor(con, params, c):
 def reajustar_valor(con, params, c):
     ano = _int(c.get("ano"), "Ano")
     item_id, mes = _int(c.get("item_id"), "Item"), _mes(c.get("mes"))
+    _digitavel(con, item_id)
     if c.get("tipo") == "percentual":
         orc.reajustar(con, item_id, ano, mes, percentual=_percentual(c.get("valor"), "Percentual"))
     else:
@@ -190,7 +203,7 @@ def salvar_item(con, params, c):
             cartao = int(cartao)
 
     aparece = 0 if c.get("aparece_semanal") is False else 1
-    vf = c.get("valor_de_fatura_cartao_id") or None
+    vf = None if grupo == "receitas" else c.get("valor_de_fatura_cartao_id") or None
     if vf is not None:
         vf = _int(vf, "Cartão da fatura")
         k = con.execute("SELECT nome, ativo FROM cartoes WHERE id = ?", (vf,)).fetchone()
@@ -232,9 +245,6 @@ def salvar_item(con, params, c):
                 "cartao_id=?, forma_recebimento=?, inicio=?, fim=?, aparece_semanal=? WHERE id=?",
                 (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece, int(item_id)))
         con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (vf, int(item_id)))
-        if vf is None or (atual is not None and atual["valor_de_fatura_cartao_id"] != vf):
-            # sem ligação (ou trocou de cartão): os valores ficam, mas deixam de ser "do Organizze"
-            con.execute("UPDATE orcamento SET fonte = NULL WHERE item_id = ?", (int(item_id),))
         con.execute("DELETE FROM item_parcelas WHERE item_id = ?", (int(item_id),))
         for i, (dia, v, pct) in enumerate(parcelas):
             con.execute("INSERT INTO item_parcelas (item_id, ordem, dia, valor_cents, percentual_bp) "
@@ -245,6 +255,4 @@ def salvar_item(con, params, c):
             for m, v in enumerate(valores[:12], start=1):
                 if v not in (None, ""):
                     orc.gravar_valor(con, int(item_id), int(ano), m, _centavos(v))
-        if vf is not None:  # depois dos valores digitados: mês com fatura fechada fica com o total dela
-            orc.aplicar_valores_de_fatura(con, int(item_id))
     return {"id": int(item_id)}

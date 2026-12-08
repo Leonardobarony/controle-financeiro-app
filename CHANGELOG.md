@@ -4,6 +4,13 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### Item ligado a um cartão mostra só as faturas
+- Cada mês mostra a fatura que vence nele, inclusive aberta e futura. Sem fatura (ou com crédito): "—",
+  contando zero. Antes só a fatura fechada substituía o valor digitado.
+- Essas células não são editáveis (nem copiar ou reajustar). O digitado fica guardado e volta ao tirar
+  o vínculo. A importação de planilha ignora os valores desse item e a exportação leva os das faturas.
+- Corrigido: uma receita podia ficar ligada à fatura de um cartão.
+
 ### Desfazer importação de planilha
 - Antes de cada importação o app guarda uma cópia do banco (ficam as 5 últimas).
 - "Importações recentes" na tela Importar planilha, com Desfazer na mais recente e Refazer para quem

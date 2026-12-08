@@ -47,11 +47,23 @@ function formaTexto(it) {
   return FORMAS[it.forma_pagamento] || "";
 }
 
+// Mês de um item ligado a um cartão: só mostra a fatura, nunca é editável.
+function celulaFatura(it, valor, i) {
+  const quando = `${String(i + 1).padStart(2, "0")}/${ORC.ano}`;
+  const f = it.faturas[i];
+  if (!f) return `<td class="num do-org sem-fatura" title="Sem fatura do Organizze para ${quando} ainda.">—</td>`;
+  const origem = f.fonte === "importacao" ? "importação de fatura" : "Organizze";
+  const titulo = `Fatura de ${quando} – ${it.fatura_cartao_nome || ""} – ${origem}, atualizada em ${quandoBR(f.atualizado_em.replace(" ", "T"))}`;
+  return `<td class="num do-org" title="${esc(titulo)}"><span class="marca-org" aria-hidden="true">↻</span>${numBR(valor)}</td>`;
+}
+
 function linhaItem(it) {
   const cls = it.ativo ? "" : "desativado";
-  const celulas = it.valores.map((v, i) => it.no_periodo[i]
-    ? `<td class="cel${it.fontes && it.fontes[i] === "organizze" ? " do-org" : ""}"${it.fontes && it.fontes[i] === "organizze" ? ' title="Valor da fatura do cartão no Organizze: a próxima atualização troca o que for digitado aqui"' : ""}><input data-item="${it.id}" data-mes="${i + 1}" value="${v ? numBR(v) : ""}" inputmode="decimal"></td>`
-    : `<td class="cel fora" title="Fora do período do item">${v ? numBR(v) : ""}</td>`).join("");
+  const celulas = it.valores.map((v, i) => {
+    if (!it.no_periodo[i]) return `<td class="cel fora" title="Fora do período do item">${!it.faturas && v ? numBR(v) : ""}</td>`;
+    if (it.faturas) return celulaFatura(it, v, i);
+    return `<td class="cel"><input data-item="${it.id}" data-mes="${i + 1}" value="${v ? numBR(v) : ""}" inputmode="decimal"></td>`;
+  }).join("");
   const forma = formaTexto(it);
   return `<tr class="item ${cls}" data-id="${it.id}">
     <th class="rot"><div class="nome-item">
@@ -59,7 +71,7 @@ function linhaItem(it) {
       ${forma ? `<span class="etiqueta">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
       ${it.ativo ? "" : '<span class="etiqueta">desativado</span>'}
       ${!it.aparece_semanal && it.forma_pagamento !== "cartao" ? '<span class="etiqueta" title="Não aparece no Controle Semanal">fora do semanal</span>' : ""}
-      ${it.valor_de_fatura_cartao_id ? `<span class="etiqueta ok" title="Valor vem da fatura deste cartão no Organizze">fatura ${esc((ORC.cartoes.find((c) => c.id === it.valor_de_fatura_cartao_id) || {}).nome || "")}</span>` : ""}
+      ${it.valor_de_fatura_cartao_id ? `<span class="etiqueta ok" title="Valor vem da fatura deste cartão no Organizze">fatura ${esc(it.fatura_cartao_nome || "")}</span>` : ""}
     </div></th>${celulas}<td class="num tot" data-total="${it.id}">${numBR(it.total)}</td></tr>`;
 }
 
@@ -78,7 +90,7 @@ function desenharOrcamento(el) {
   const s = ORC.totais.ano;
   el.innerHTML = `
     <div class="cabecalho">
-      <div><h1>Orçamento ${ano}</h1><p class="sub">Clique no nome do item para editar. Valores: digite e tecle Enter.</p></div>
+      <div><h1>Orçamento ${ano}</h1><p class="sub">Clique no nome do item para editar. Valores: digite e tecle Enter. Os marcados com ↻ vêm das faturas.</p></div>
       <div class="acoes">
         ${navMes(ano, 1, { id: "orcAno", soAno: true })}
         <button id="btNovoAno">Criar ${ano + 1} a partir de ${ano}</button>
@@ -250,6 +262,9 @@ function abrirEditor(el, it, grupoNovo) {
   const g = it ? it.grupo : grupoNovo;
   const receita = (grupo) => grupo === "receitas";
   const cartoes = ORC.cartoes;
+  // o cartão já ligado continua na lista mesmo desativado: senão, salvar desfaria o vínculo sem querer
+  const cartoesFatura = it && it.valor_de_fatura_cartao_id && !cartoes.some((c) => c.id === it.valor_de_fatura_cartao_id)
+    ? [...cartoes, { id: it.valor_de_fatura_cartao_id, nome: it.fatura_cartao_nome }] : cartoes;
   const formaAtual = it ? (it.forma_pagamento === "cartao" ? `cartao:${it.cartao_id}` : it.forma_pagamento || "") : "";
   const parcelas = it && it.parcelas.length ? it.parcelas : [];
   const hoje = new Date();
@@ -276,7 +291,7 @@ function abrirEditor(el, it, grupoNovo) {
       </div>
       <label class="campo" data-so-gasto ${receita(g) ? "hidden" : ""}>Valor vem da fatura do cartão<select name="valor_fatura">
         <option value="">— não (valores digitados) —</option>
-        ${cartoes.map((c) => `<option value="${c.id}" ${it && it.valor_de_fatura_cartao_id === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}
+        ${cartoesFatura.map((c) => `<option value="${c.id}" ${it && it.valor_de_fatura_cartao_id === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}
       </select></label>
       <label class="aparece"><input type="checkbox" name="aparece_semanal" ${!it || it.aparece_semanal ? "checked" : ""}>
         Aparece no Controle Semanal</label>
@@ -307,7 +322,8 @@ function abrirEditor(el, it, grupoNovo) {
     </fieldset>
 
     ${novo ? "" : `
-    <fieldset><legend>Valores de ${ORC.ano}</legend>
+    <p class="muted" data-valores-fatura hidden></p>
+    <fieldset data-valores><legend>Valores de ${ORC.ano}</legend>
       <div class="linha-campos">
         <label class="campo">Mês<select name="acao_mes">${MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>
         <button type="button" id="btCopiar">Copiar valor para os meses seguintes</button>
@@ -333,7 +349,7 @@ function abrirEditor(el, it, grupoNovo) {
   const f = $("form", dlg);
   f.grupo.onchange = () => {
     const r = receita(f.grupo.value);
-    dlg.querySelector("[data-so-gasto]").hidden = r;
+    dlg.querySelectorAll("[data-so-gasto]").forEach((x) => (x.hidden = r));
     dlg.querySelector("[data-so-receita]").hidden = !r;
     dlg.querySelector("[data-rotulo-venc]").textContent = r ? "Recebimento" : "Vencimento";
   };
@@ -343,6 +359,19 @@ function abrirEditor(el, it, grupoNovo) {
     if (cartao) f.aparece_semanal.checked = false;
     dlg.querySelector("[data-aviso-cartao]").hidden = !cartao;
   };
+  const ajustarValores = () => {
+    if (novo) return;
+    const marcado = !receita(f.grupo.value) && !!f.valor_fatura.value;
+    const salvo = !!it.valor_de_fatura_cartao_id; // copiar e reajustar valem pelo que está salvo
+    dlg.querySelector("[data-valores]").hidden = marcado || salvo;
+    const aviso = dlg.querySelector("[data-valores-fatura]");
+    aviso.hidden = !(marcado || salvo);
+    aviso.textContent = marcado ? "Os valores vêm das faturas do cartão no Organizze."
+      : "Salve o item para voltar a usar os valores digitados.";
+  };
+  f.valor_fatura.addEventListener("change", ajustarValores);
+  f.grupo.addEventListener("change", ajustarValores);
+  ajustarValores();
   f.forma.addEventListener("change", ajustarAparece);
   f.grupo.addEventListener("change", ajustarAparece);
   ajustarAparece();

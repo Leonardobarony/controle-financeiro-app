@@ -67,8 +67,9 @@ com pywebview. Fale em português.
 - Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
   (linhas inteiras de comentário são removidas antes).
 - GET também grava: `mes.ver_mes` chama `gerar_mes` (usado pelo Controle Semanal e pelo Início).
-- Valor vindo de fatura: sincronização, importação de fatura e salvar item chamam
-  `orcamento.aplicar_valores_de_fatura` (só fatura fechada; marca `orcamento.fonte='organizze'`).
+- Item ligado a um cartão (`itens.valor_de_fatura_cartao_id`): o valor não é gravado, é lido de
+  `faturas` a cada consulta (aberta ou futura inclusive; total <= 0 conta como sem fatura) e não é
+  editável. Use `orcamento.valor` / `valores_do_ano`: ler a tabela `orcamento` direto só dá o digitado.
 - Trava de dupla contagem (`orcamento.conflitos_fatura` / `cartoes_com_dupla_contagem`): vale ao
   salvar item (`api_orcamento.py`), na revisão (`api.py`) e no modelo de planilha (`modelo_planilha.py`).
   Um novo caminho que altere forma de pagamento precisa dela.

@@ -289,7 +289,9 @@ details.painel > summary { cursor: pointer; }
 
 .guia-frame { width: 100%; height: calc(100vh - 60px); border: 1px solid var(--linha); border-radius: var(--raio); background: #fff; }
 
-td.cel.do-org input { background: #e9f3fb; color: #1d4f7a; }
+td.do-org { background: #e9f3fb; color: #1d4f7a; white-space: nowrap; }
+td.do-org.sem-fatura { color: #6b87a0; }
+.marca-org { font-size: 11px; margin-right: 4px; opacity: .65; }
 
 /* ---------- utilitários (antes eram style="" nos JS) */
 .empurra { margin-left: auto; }
@@ -313,6 +315,8 @@ td.cel.do-org input { background: #e9f3fb; color: #1d4f7a; }
 table.grade tbody:not(#totais) tr.item:nth-child(odd) th.rot,
 table.grade tbody:not(#totais) tr.item:nth-child(odd) td:not(.fora):not(.tot):not(.mes-atual) { background: var(--zebra); }
 table.grade tbody:not(#totais) tr.item td.mes-atual:not(.fora) { background: var(--mes-atual); }
+/* valor vindo de fatura (não editável): precisa vencer a zebra e o mês atual */
+table.grade tbody:not(#totais) tr.item:nth-child(n) td.do-org:not(.fora):not(.tot) { background: #e9f3fb; }
 table.grade thead th.mes-atual { color: var(--destaque); box-shadow: inset 0 -3px 0 var(--destaque); }
 /* 1px por baixo do cabeçalho: com zoom do Windows a altura é fracionada e sobraria uma fresta */
 #totais tr.sobra td, #totais tr.sobra th.rot { position: sticky; top: calc(var(--cab-grade, 30px) - 1px); z-index: 3; box-shadow: inset 0 -2px 0 var(--borda-forte); }

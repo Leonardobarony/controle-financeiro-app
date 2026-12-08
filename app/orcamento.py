@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.db import GRUPOS, NOMES_GRUPOS, Transacao
@@ -69,15 +68,39 @@ def chave_item(nome: str) -> tuple:
     return normalizar(nome) == "outros", chave_alfabetica(nome)
 
 
+# ---------------------------------------------------------------- item com o valor vindo da fatura
+# O valor não é gravado no orçamento: é lido das faturas a cada consulta. Os valores digitados ficam
+# guardados e voltam a valer se o vínculo for desfeito.
+def faturas_do_ano(con, cartao_id: int, ano: int) -> list[dict | None]:
+    """Fatura que vence em cada mês (aberta, futura ou fechada). Sem valor a pagar (zerada ou com
+    crédito) conta como não existir."""
+    meses: list[dict | None] = [None] * 12
+    for f in con.execute("SELECT mes, total_cents, fonte, atualizado_em FROM faturas "
+                         "WHERE cartao_id = ? AND ano = ? AND total_cents > 0", (cartao_id, ano)):
+        meses[f["mes"] - 1] = dict(f)
+    return meses
+
+
+def _digitados(con, item_id: int, ano: int) -> list[int]:
+    vals = [0] * 12
+    for r in con.execute("SELECT mes, valor_cents FROM orcamento WHERE item_id = ? AND ano = ?", (item_id, ano)):
+        vals[r["mes"] - 1] = r["valor_cents"]
+    return vals
+
+
+def valores_do_ano(con, item, ano: int) -> list[int]:
+    """Os 12 valores que valem para o item no ano (sem olhar o período)."""
+    cartao = item["valor_de_fatura_cartao_id"]
+    if cartao is None:
+        return _digitados(con, item["id"], ano)
+    return [f["total_cents"] if f else 0 for f in faturas_do_ano(con, cartao, ano)]
+
+
 # ---------------------------------------------------------------- leitura do ano
 def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
     """Itens com os 12 valores do ano. Itens desativados só aparecem se tiverem valor no ano.
-    Ordem (tela e exportações): grupo, nome em ordem alfabética e o item "Outros" por último."""
-    valores: dict[int, list[int]] = {}
-    fontes: dict[int, list] = {}
-    for r in con.execute("SELECT item_id, mes, valor_cents, fonte FROM orcamento WHERE ano = ?", (ano,)):
-        valores.setdefault(r["item_id"], [0] * 12)[r["mes"] - 1] = r["valor_cents"]
-        fontes.setdefault(r["item_id"], [None] * 12)[r["mes"] - 1] = r["fonte"]
+    Ordem (tela e exportações): grupo, nome em ordem alfabética e o item "Outros" por último.
+    "faturas" é None nos itens digitados; nos ligados a um cartão, o que há em cada mês."""
     parcelas: dict[int, list[dict]] = {}
     for r in con.execute("SELECT * FROM item_parcelas ORDER BY item_id, ordem"):
         parcelas.setdefault(r["item_id"], []).append(
@@ -87,16 +110,22 @@ def itens_do_ano(con: sqlite3.Connection, ano: int) -> list[dict]:
         excecoes.setdefault(r["item_id"], []).append({"ano": r["ano"], "mes": r["mes"], "dia": r["dia"]})
     saida = []
     ordem_grupo = {g: i for i, g in enumerate(GRUPOS)}
-    for it in con.execute("SELECT * FROM itens"):
-        vals = valores.get(it["id"], [0] * 12)
+    for it in con.execute("SELECT * FROM itens").fetchall():
+        cartao = it["valor_de_fatura_cartao_id"]
+        faturas = None
+        if cartao is None:
+            vals = _digitados(con, it["id"], ano)
+        else:
+            do_cartao = faturas_do_ano(con, cartao, ano)
+            vals = [f["total_cents"] if f else 0 for f in do_cartao]
+            faturas = [f and {"fonte": f["fonte"], "atualizado_em": f["atualizado_em"]} for f in do_cartao]
         vale = [no_periodo(it, ano, m) for m in range(1, 13)]
         efetivos = [v if ok else 0 for v, ok in zip(vals, vale)]
         if not it["ativo"] and not any(efetivos):
             continue
         d = dict(it)
         d.update(valores=vals, no_periodo=vale, efetivos=efetivos, total=sum(efetivos),
-                 parcelas=parcelas.get(it["id"], []), excecoes=excecoes.get(it["id"], []),
-                 fontes=fontes.get(it["id"], [None] * 12))
+                 parcelas=parcelas.get(it["id"], []), excecoes=excecoes.get(it["id"], []), faturas=faturas)
         saida.append(d)
     saida.sort(key=lambda d: (ordem_grupo[d["grupo"]], chave_item(d["nome"]), d["id"]))
     return saida
@@ -119,11 +148,17 @@ def totais(itens: list[dict]) -> dict:
 
 
 # ---------------------------------------------------------------- alterações de valores
-def gravar_valor(con, item_id: int, ano: int, mes: int, valor_cents: int, fonte: str | None = None) -> None:
-    """fonte = None (digitado) ou 'organizze' (veio da fatura de um cartão ligado ao item)."""
-    con.execute("INSERT INTO orcamento (item_id, ano, mes, valor_cents, fonte) VALUES (?, ?, ?, ?, ?) "
-                "ON CONFLICT (item_id, ano, mes) DO UPDATE SET valor_cents = excluded.valor_cents, fonte = excluded.fonte",
-                (item_id, ano, mes, valor_cents, fonte))
+def gravar_valor(con, item_id: int, ano: int, mes: int, valor_cents: int) -> None:
+    """Valor digitado (ou vindo de planilha)."""
+    con.execute("INSERT INTO orcamento (item_id, ano, mes, valor_cents) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT (item_id, ano, mes) DO UPDATE SET valor_cents = excluded.valor_cents, fonte = NULL",
+                (item_id, ano, mes, valor_cents))
+
+
+def exigir_digitavel(con, item_id: int) -> None:
+    if con.execute("SELECT 1 FROM itens WHERE id = ? AND valor_de_fatura_cartao_id IS NOT NULL",
+                   (item_id,)).fetchone():
+        raise ValueError("Os valores deste item vêm das faturas do cartão no Organizze: não dá para digitar.")
 
 
 # ---------------------------------------------------------------- item "fatura do cartão" (sem dupla contagem)
@@ -155,55 +190,24 @@ def cartoes_com_dupla_contagem(con, cartoes: set[int] | None = None) -> list[dic
     return [p for p in pares if cartoes is None or p["cartao_id"] in cartoes]
 
 
-def fatura_pronta(f, hoje: date | None = None) -> bool:
-    """Só fatura FECHADA e com valor a pagar substitui o orçado.
-    - importada de arquivo: o extrato já vem completo;
-    - do Organizze: fechada pela regra de mes.fatura_fechada; sem data de fechamento, quando o vencimento passou."""
-    from app.mes import fatura_fechada  # import local: mes importa este módulo
-    if f["total_cents"] <= 0:
-        return False
-    if f["fonte"] == "importacao":
-        return True
-    if f["fechamento"]:
-        return fatura_fechada(f["fechamento"], hoje)
-    return bool(f["vencimento"]) and fatura_fechada(f["vencimento"], hoje)
-
-
-def aplicar_valores_de_fatura(con, item_id: int | None = None, hoje: date | None = None) -> int:
-    """Itens ligados a um cartão recebem, em cada mês dos anos do orçamento com fatura fechada desse
-    cartão, o total da fatura que vence no mês. Mês sem fatura fechada mantém o valor orçado; se ele
-    estava marcado como "do Organizze" por uma fatura ainda aberta (versão antiga), perde a marca.
-    Devolve quantos meses realmente mudaram."""
-    anos = {r[0] for r in con.execute("SELECT DISTINCT ano FROM orcamento")}
-    sql = "SELECT * FROM itens WHERE valor_de_fatura_cartao_id IS NOT NULL" + (" AND id = ?" if item_id else "")
-    n = 0
-    for it in con.execute(sql, (item_id,) if item_id else ()).fetchall():
-        for f in con.execute("SELECT ano, mes, total_cents, fechamento, vencimento, fonte FROM faturas "
-                             "WHERE cartao_id = ?", (it["valor_de_fatura_cartao_id"],)).fetchall():
-            if f["ano"] not in anos:
-                continue
-            atual = con.execute("SELECT valor_cents, fonte FROM orcamento WHERE item_id = ? AND ano = ? AND mes = ?",
-                                (it["id"], f["ano"], f["mes"])).fetchone()
-            if not fatura_pronta(f, hoje):
-                if atual is not None and atual["fonte"] == "organizze":
-                    con.execute("UPDATE orcamento SET fonte = NULL WHERE item_id = ? AND ano = ? AND mes = ?",
-                                (it["id"], f["ano"], f["mes"]))
-                    n += 1
-                continue
-            if atual is None or atual["valor_cents"] != f["total_cents"] or atual["fonte"] != "organizze":
-                gravar_valor(con, it["id"], f["ano"], f["mes"], f["total_cents"], "organizze")
-                n += 1
-    return n
-
-
-def valor(con, item_id: int, ano: int, mes: int) -> int:
+def valor_digitado(con, item_id: int, ano: int, mes: int) -> int:
     r = con.execute("SELECT valor_cents FROM orcamento WHERE item_id = ? AND ano = ? AND mes = ?",
                     (item_id, ano, mes)).fetchone()
     return r[0] if r else 0
 
 
+def valor(con, item_id: int, ano: int, mes: int) -> int:
+    """O que vale no mês: o digitado ou, no item ligado a um cartão, a fatura que vence no mês."""
+    it = con.execute("SELECT valor_de_fatura_cartao_id FROM itens WHERE id = ?", (item_id,)).fetchone()
+    if it is None or it[0] is None:
+        return valor_digitado(con, item_id, ano, mes)
+    f = faturas_do_ano(con, it[0], ano)[mes - 1]
+    return f["total_cents"] if f else 0
+
+
 def copiar_para_seguintes(con, item_id: int, ano: int, mes: int) -> None:
-    v = valor(con, item_id, ano, mes)
+    exigir_digitavel(con, item_id)
+    v = valor_digitado(con, item_id, ano, mes)
     with Transacao(con):
         for m in range(mes + 1, 13):
             gravar_valor(con, item_id, ano, m, v)
@@ -215,12 +219,13 @@ def reajustar(con, item_id: int, ano: int, mes: int, *, percentual: Decimal | No
     ou troca todos por um valor novo."""
     if (percentual is None) == (novo_valor is None):
         raise ValueError("informe percentual ou novo valor")
+    exigir_digitavel(con, item_id)
     with Transacao(con):
         for m in range(mes, 13):
             if novo_valor is not None:
                 v = novo_valor
             else:
-                atual = valor(con, item_id, ano, m)
+                atual = valor_digitado(con, item_id, ano, m)
                 v = int((Decimal(atual) * (1 + percentual / 100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
             gravar_valor(con, item_id, ano, m, v)
 

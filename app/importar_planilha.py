@@ -22,6 +22,7 @@ from pathlib import Path
 
 import openpyxl
 
+from app import orcamento
 from app.backup import importacao_reversivel
 from app.db import GRUPOS, NOMES_GRUPOS, conectar
 from app.dinheiro import formatar, para_centavos
@@ -290,11 +291,14 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
             else:
                 item_id = atual["id"]
                 rel["atualizados"].append(it.nome)
-            for mes in range(1, 13):
+            ligado = atual is not None and atual["valor_de_fatura_cartao_id"] is not None
+            if ligado:
+                rel["avisos"].append(f"{it.nome}: valores ignorados, vêm do Organizze.")
+            for mes in range(1, 13):  # no item ligado, só garante o mês no ano (o digitado não muda)
                 con.execute(
-                    "INSERT INTO orcamento (item_id, ano, mes, valor_cents) VALUES (?, ?, ?, ?) "
-                    "ON CONFLICT (item_id, ano, mes) DO UPDATE SET valor_cents = excluded.valor_cents",
-                    (item_id, ano, mes, it.valores.get(mes, 0)))
+                    "INSERT INTO orcamento (item_id, ano, mes, valor_cents) VALUES (?, ?, ?, ?) ON CONFLICT "
+                    "(item_id, ano, mes) DO " + ("NOTHING" if ligado else "UPDATE SET valor_cents = excluded.valor_cents"),
+                    (item_id, ano, mes, 0 if ligado else it.valores.get(mes, 0)))
             if it.extras:
                 aplicar_extras(con, item_id, it.grupo, it.extras, rel, it.nome)
 
@@ -329,6 +333,7 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
                 "SELECT item_id, valor_cents FROM orcamento WHERE ano = ? AND mes = ?", (ano, mes_ref))}
 
         nomes = {t["id"]: t["nome"] for t in todos}
+        ligados = {t["id"] for t in todos if t["valor_de_fatura_cartao_id"] is not None}
         for item_id, lns in por_item.items():
             lns = sorted(lns, key=lambda x: (x.dia or 99, x.linha))
             dias = [x.dia for x in lns if x.dia]
@@ -347,7 +352,7 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
                 rel["vencimentos"].append(f"{nomes[item_id]}: dia {dias[0]}")
             soma = sum(abs(x.valor_cents) for x in lns)
             orc = valores_ref.get(item_id)
-            if mes_ref and orc is not None and soma and soma != orc:
+            if mes_ref and item_id not in ligados and orc is not None and soma and soma != orc:
                 rel["diferencas"].append(
                     f"{nomes[item_id]}: {formatar(soma)} na aba semanal × {formatar(orc)} no orçamento "
                     f"de {mes_ref:02d}/{ano} (vale o orçamento)")
@@ -367,10 +372,9 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
 def resumo(con: sqlite3.Connection, ano: int) -> dict:
     out = {}
     for g in GRUPOS:
-        r = con.execute(
-            "SELECT COUNT(DISTINCT i.id) n, COALESCE(SUM(o.valor_cents), 0) total FROM itens i "
-            "LEFT JOIN orcamento o ON o.item_id = i.id AND o.ano = ? WHERE i.grupo = ?", (ano, g)).fetchone()
-        out[g] = {"itens": r["n"], "total_ano_cents": r["total"], "total_ano": formatar(r["total"])}
+        itens = con.execute("SELECT * FROM itens WHERE grupo = ?", (g,)).fetchall()
+        total = sum(sum(orcamento.valores_do_ano(con, i, ano)) for i in itens)
+        out[g] = {"itens": len(itens), "total_ano_cents": total, "total_ano": formatar(total)}
     return out
 
 
