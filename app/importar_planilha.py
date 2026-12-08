@@ -22,7 +22,8 @@ from pathlib import Path
 
 import openpyxl
 
-from app.db import GRUPOS, NOMES_GRUPOS, Transacao, conectar
+from app.backup import importacao_reversivel
+from app.db import GRUPOS, NOMES_GRUPOS, conectar
 from app.dinheiro import formatar, para_centavos
 from app.modelo_planilha import aplicar_extras, chave_extra, importar_cartoes
 from app.texto import normalizar, palavras
@@ -265,7 +266,7 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
     rel["ano"] = ano
     rel["mes_semanal"] = mes_ref
 
-    with Transacao(con):
+    with importacao_reversivel(con, caminho.name, ano) as copia:
         for i, nome in enumerate(cartoes_iniciais or []):
             nome = nome.strip()
             if nome and not con.execute("SELECT 1 FROM cartoes WHERE nome = ?", (nome,)).fetchone():
@@ -357,6 +358,9 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
         rel["resumo"] = resumo(con, ano)
         con.execute("INSERT INTO importacoes (tipo, arquivo, relatorio) VALUES ('planilha', ?, ?)",
                     (caminho.name, json.dumps(rel, ensure_ascii=False)))
+    if "aviso" in copia:
+        rel["avisos"].append(copia["aviso"])
+        rel["sem_desfazer"] = copia["aviso"]
     return rel
 
 

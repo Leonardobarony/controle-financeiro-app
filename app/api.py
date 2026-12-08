@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+from app import backup
 from app import importar_planilha as imp
 from app import orcamento as orc
 from app.db import FORMAS, GRUPOS, NOMES_GRUPOS, Transacao
@@ -123,6 +124,29 @@ def importar_planilha(con, params, corpo):
             return imp.importar(con, arq)
         except imp.ErroImportacao as e:
             raise ErroUsuario(str(e))
+
+
+@rota("GET", "/api/importacoes")
+def importacoes_recentes(con, params, corpo):
+    return backup.listar_importacoes()
+
+
+def _voltar(con, corpo, acao):
+    try:
+        acao(con, str((corpo or {}).get("id") or ""))
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+    return backup.listar_importacoes()
+
+
+@rota("POST", "/api/importacoes/desfazer")
+def desfazer_importacao(con, params, corpo):
+    return _voltar(con, corpo, backup.desfazer_importacao)
+
+
+@rota("POST", "/api/importacoes/refazer")
+def refazer_importacao(con, params, corpo):
+    return _voltar(con, corpo, backup.refazer_importacao)
 
 
 # ---------------------------------------------------------------- revisão (forma de pagamento)

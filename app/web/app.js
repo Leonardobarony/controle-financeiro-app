@@ -119,6 +119,44 @@ function relatorioHTML(r, quando) {
   </div>`;
 }
 
+// Cada importação guarda uma cópia do banco de antes; Desfazer volta o banco inteiro para ela.
+function recentesHTML(lista) {
+  if (!lista.length) return "";
+  const linha = (r) => `<tr>
+      <td>${quandoBR(r.feito_em)}</td><td>${esc(r.arquivo)}</td><td>${r.ano}</td>
+      <td>${r.desfeita ? '<span class="etiqueta sug">desfeita</span>' : ""}</td>
+      <td>${r.pode_desfazer ? `<button data-voltar="desfazer" data-id="${esc(r.id)}">Desfazer</button>` : ""}
+        ${r.pode_refazer ? `<button data-voltar="refazer" data-id="${esc(r.id)}">Refazer</button>` : ""}</td></tr>`;
+  return `<h2>Importações recentes</h2>
+    <p class="muted">Desfazer volta o app ao estado de antes da importação. Ficam guardadas as 5 últimas.</p>
+    <div class="tabela"><table>
+      <thead><tr><th>Importada em</th><th>Arquivo</th><th>Orçamento</th><th></th><th></th></tr></thead>
+      <tbody>${lista.map(linha).join("")}</tbody>
+    </table></div>`;
+}
+
+async function voltarImportacao(acao, r) {
+  const pergunta = acao === "desfazer"
+    ? `O app volta ao estado de ${quandoBR(r.feito_em)}, antes de importar "${r.arquivo}".\n\n` +
+      "Orçamento, Controle Semanal, cartões, faturas e compras voltam juntos. QUALQUER alteração feita depois da importação também será desfeita.\n\nDesfazer?"
+    : `O app volta ao estado de ${quandoBR(r.desfeita_em)}, antes de você desfazer "${r.arquivo}".\n\n` +
+      "Alterações feitas depois disso serão perdidas.\n\nRefazer?";
+  if (!confirm(pergunta)) return;
+  try {
+    await api(`/api/importacoes/${acao}`, { json: { id: r.id } });
+    await atualizarAnoMin();
+    infoSync(); // a data dos dados do Organizze também volta
+    avisar(`${acao === "desfazer" ? "Importação desfeita" : "Importação refeita"}. As faturas voltaram junto: se precisar, use Atualizar do Organizze.`);
+    abrir();
+  } catch (e) { avisar(e.message, true); }
+}
+
+// importar, desfazer e refazer podem mudar o primeiro ano do orçamento
+async function atualizarAnoMin() {
+  const { anos } = await api("/api/estado");
+  ANO_MIN = anos.length ? Math.min(...anos) : null;
+}
+
 function opcoesForma(cartoes, forma, cartaoId) {
   const atual = forma === "cartao" ? `cartao:${cartaoId}` : forma || "";
   const ops = [["", "— escolher —"], ...Object.entries(FORMAS), ...cartoes.map((c) => [`cartao:${c.id}`, `Cartão: ${c.nome}`])];
@@ -139,7 +177,7 @@ function vencimentoTexto(it) {
 }
 
 PAGINAS.importar = async (el) => {
-  const rv = await api("/api/revisao");
+  const [rv, recentes] = await Promise.all([api("/api/revisao"), api("/api/importacoes").catch(() => [])]);
   const semCartao = !rv.cartoes.length;
   let grupoAtual = null;
   const linhas = rv.itens.map((it) => {
@@ -167,6 +205,7 @@ PAGINAS.importar = async (el) => {
       <input type="file" id="arq" accept=".xlsx,.xlsm">
       <button class="primario" id="btImportar">Importar</button>
     </div>
+    ${recentesHTML(recentes)}
     ${relatorioHTML(rv.relatorio, rv.importado_em)}
     ${rv.itens.length ? `
       <h2>Revisão: forma de pagamento de cada item</h2>
@@ -178,12 +217,16 @@ PAGINAS.importar = async (el) => {
         <tbody>${linhas}</tbody>
       </table></div>` : ""}`;
 
+  el.querySelectorAll("[data-voltar]").forEach((b) => {
+    b.onclick = () => voltarImportacao(b.dataset.voltar, recentes.find((r) => r.id === b.dataset.id));
+  });
   $("#btImportar", el).onclick = async () => {
     const f = $("#arq", el).files[0];
     if (!f) return avisar("Escolha o arquivo .xlsx.", true);
     try {
-      await api("/api/importar/planilha", { arquivo: f });
-      avisar("Planilha importada.");
+      const r = await api("/api/importar/planilha", { arquivo: f });
+      await atualizarAnoMin();
+      avisar(r.sem_desfazer || "Planilha importada.", !!r.sem_desfazer);
       abrir();
     } catch (e) { avisar(e.message, true); }
   };

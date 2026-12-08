@@ -63,7 +63,7 @@ com pywebview. Fale em português.
   mensagem (qualquer outra exceção vira 500). POST que não é JSON chega como `{"bytes", "nome"}`.
   A conexão é uma por thread, em autocommit.
 - `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
-- `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: CSV/XLSX. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30) e Excel.
+- `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: CSV/XLSX. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
 - Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
   (linhas inteiras de comentário são removidas antes).
 - GET também grava: `mes.ver_mes` chama `gerar_mes` (usado pelo Controle Semanal e pelo Início).

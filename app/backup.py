@@ -1,16 +1,20 @@
-"""Backup diário do banco (mantém os 30 últimos) e exportação para Excel."""
+"""Backup diário do banco (mantém os 30 últimos), cópias antes de importar (Desfazer) e Excel."""
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
+import traceback
+from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 
 from app.caminhos import arquivo_banco, pasta_backups
-from app.db import NOMES_GRUPOS
+from app.db import NOMES_GRUPOS, Transacao, migrar
 from app import orcamento as orc
 
 MANTER = 30
+MANTER_IMPORTACOES = 5
 
 
 def backup_diario(con: sqlite3.Connection, pasta: Path | None = None, hoje: date | None = None) -> Path | None:
@@ -21,18 +25,162 @@ def backup_diario(con: sqlite3.Connection, pasta: Path | None = None, hoje: date
     alvo = pasta / f"controle_financeiro_{hoje.isoformat()}.db"
     criado = None
     if not alvo.exists():
-        tmp = alvo.with_suffix(".tmp")
-        destino = sqlite3.connect(str(tmp))
-        try:
-            con.backup(destino)
-        finally:
-            destino.close()
-        os.replace(tmp, alvo)
+        _copiar(con, alvo)
         criado = alvo
     antigos = sorted(pasta.glob("controle_financeiro_????-??-??.db"))
     for p in antigos[:-MANTER]:
         p.unlink(missing_ok=True)
     return criado
+
+
+def _copiar(con: sqlite3.Connection, alvo: Path) -> None:
+    """Cópia consistente do banco aberto. Só aparece com o nome final quando está completa."""
+    tmp = alvo.with_name(alvo.name + ".tmp")
+    destino = sqlite3.connect(str(tmp))
+    try:
+        con.backup(destino)
+    finally:
+        destino.close()
+    os.replace(tmp, alvo)
+
+
+# ---------------------------------------------------------------- cópias das importações (Desfazer)
+# Para cada importação: <id>.db (banco de antes), <id>.json (dados da lista) e, depois de desfeita,
+# <id>.refazer (banco de antes de desfazer). Ficam fora do banco para sobreviver à restauração.
+def pasta_importacoes() -> Path:
+    p = pasta_backups() / "importacoes"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _agora() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _gravar_registro(ident: str, dados: dict) -> None:
+    alvo = pasta_importacoes() / f"{ident}.json"
+    tmp = alvo.with_name(alvo.name + ".tmp")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, alvo)
+
+
+def _apagar(*arquivos: Path) -> None:
+    """Limpeza: arquivo em uso (antivírus, sincronização) fica para depois, sem derrubar nada."""
+    for p in arquivos:
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            traceback.print_exc()
+
+
+def _apagar_importacao(ident: str) -> None:
+    pasta = pasta_importacoes()
+    _apagar(*(pasta / f"{ident}{s}" for s in (".json", ".db", ".refazer")))
+
+
+@contextmanager
+def importacao_reversivel(con: sqlite3.Connection, arquivo: str, ano: int):
+    """Abre a transação da importação e copia o banco de antes. A cópia é feita já com a gravação
+    bloqueada: nada de outra parte do app entra entre a cópia e a importação. Se a importação falhar,
+    a cópia é descartada. Entrega um dict que, na saída, ganha "aviso" se não der para desfazer."""
+    situacao: dict = {}
+    ident = f"importacao_{datetime.now():%Y%m%d-%H%M%S-%f}"
+    copia = pasta_importacoes() / f"{ident}.db"
+    try:
+        with Transacao(con):
+            leitura = sqlite3.connect(con.execute("PRAGMA database_list").fetchone()["file"])
+            try:
+                _copiar(leitura, copia)  # outra conexão: lê o que já está gravado
+            finally:
+                leitura.close()
+            yield situacao
+    except BaseException:
+        _apagar(copia)
+        raise
+    # daqui em diante a importação já está gravada: nenhuma falha pode virar erro dela
+    anteriores = listar_importacoes()
+    try:
+        _gravar_registro(ident, {"feito_em": _agora(), "arquivo": arquivo, "ano": ano, "desfeita": False})
+    except OSError:
+        traceback.print_exc()
+        _apagar(copia)
+        situacao["aviso"] = ("A planilha foi importada, mas a cópia de segurança não pôde ser registrada: "
+                             "não vai ser possível desfazer esta importação.")
+        return
+    # depois de importar de novo, as desfeitas não podem mais ser refeitas: saem para não ocupar vaga
+    for r in anteriores:
+        if r["desfeita"]:
+            _apagar_importacao(r["id"])
+    for r in listar_importacoes()[MANTER_IMPORTACOES:]:
+        _apagar_importacao(r["id"])
+
+
+def _ler_registro(p: Path) -> dict | None:
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        d["feito_em"], d["arquivo"], d["ano"], d["desfeita"]
+    except (OSError, ValueError, KeyError, TypeError):
+        traceback.print_exc()
+        return None
+    return {"id": p.stem, **d}
+
+
+def listar_importacoes() -> list[dict]:
+    """Mais recente primeiro. Desfazer vale para a primeira ainda não desfeita. Refazer, para a
+    última que foi desfeita (a mais antiga da sequência de desfeitas do topo)."""
+    pasta = pasta_importacoes()
+    regs = [r for p in sorted(pasta.glob("importacao_*.json"), reverse=True) if (r := _ler_registro(p))]
+    desfazer = next((r for r in regs if not r["desfeita"]), None)
+    refazer = None
+    for r in regs:
+        if not r["desfeita"]:
+            break
+        if (pasta / f"{r['id']}.refazer").exists():
+            refazer = r
+    for r in regs:
+        r["pode_desfazer"] = r is desfazer
+        r["pode_refazer"] = r is refazer
+    return regs
+
+
+def _registro(ident: str, permissao: str, erro: str) -> dict:
+    r = next((r for r in listar_importacoes() if r["id"] == ident), None)
+    if r is None or not r[permissao]:
+        raise ValueError(erro)
+    return {k: v for k, v in r.items() if k not in ("id", "pode_desfazer", "pode_refazer")}
+
+
+def _restaurar(con: sqlite3.Connection, copia: Path) -> None:
+    """Substitui o conteúdo do banco aberto pelo da cópia (de uma vez: ou volta tudo, ou nada)."""
+    origem = sqlite3.connect(str(copia))
+    try:
+        origem.backup(con)
+    finally:
+        origem.close()
+    migrar(con)  # cópia feita por uma versão anterior do app
+
+
+def _exigir_copia(copia: Path) -> None:
+    if not copia.exists():
+        raise ValueError("A cópia de segurança dessa importação não está mais na pasta de backups.")
+
+
+def desfazer_importacao(con: sqlite3.Connection, ident: str) -> None:
+    dados = _registro(ident, "pode_desfazer", "Só dá para desfazer a importação mais recente.")
+    pasta = pasta_importacoes()
+    _exigir_copia(pasta / f"{ident}.db")
+    _copiar(con, pasta / f"{ident}.refazer")
+    _restaurar(con, pasta / f"{ident}.db")
+    _gravar_registro(ident, {**dados, "desfeita": True, "desfeita_em": _agora()})
+
+
+def refazer_importacao(con: sqlite3.Connection, ident: str) -> None:
+    dados = _registro(ident, "pode_refazer", "Essa importação não pode mais ser refeita.")
+    pasta = pasta_importacoes()
+    _exigir_copia(pasta / f"{ident}.refazer")
+    _restaurar(con, pasta / f"{ident}.refazer")
+    _gravar_registro(ident, {**dados, "desfeita": False})
+    (pasta / f"{ident}.refazer").unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- Excel

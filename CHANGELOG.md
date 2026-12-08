@@ -4,6 +4,12 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### Desfazer importação de planilha
+- Antes de cada importação o app guarda uma cópia do banco (ficam as 5 últimas).
+- "Importações recentes" na tela Importar planilha, com Desfazer na mais recente e Refazer para quem
+  desfizer sem querer. Desfazer volta o banco inteiro, inclusive o que foi feito depois, com aviso.
+- Corrigido: importar uma planilha de um ano anterior não liberava esse ano nos seletores.
+
 ### Correções
 - A atualização automática do Organizze usa a data local: depois das 21h ela registrava o dia seguinte.
 

@@ -71,6 +71,7 @@ th { font-weight: 600; color: var(--suave); font-size: 12px; background: var(--c
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.grupo td { background: var(--grupo); font-weight: 600; }
 .tabela { border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; }
+.tabela + .painel { margin-top: 16px; }
 
 button, .botao { font: inherit; border: 1px solid var(--linha); background: var(--painel); color: var(--texto);
   padding: 6px 12px; border-radius: 6px; cursor: pointer; }
