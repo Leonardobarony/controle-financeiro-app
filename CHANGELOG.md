@@ -4,6 +4,10 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### Milhar digitado sem centavos
+- Corrigido: "3.000" era gravado como 3,00. Sem vírgula, o ponto seguido de três dígitos passa a ser
+  separador de milhar. Valores já gravados não são alterados.
+
 ### As telas abrem no período atual
 - Orçamento anual, Início, Controle Semanal, Estilo de Vida e Exportar planilha abrem no mês e ano
   atuais, ou no mais próximo que tenha orçamento. Antes o Orçamento abria no último ano orçado.

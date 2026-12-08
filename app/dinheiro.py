@@ -1,6 +1,7 @@
 """Dinheiro em centavos (inteiros). Conversão só na entrada e na exibição."""
 from __future__ import annotations
 
+import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 
@@ -40,7 +41,8 @@ def _texto_para_decimal(texto: str) -> Decimal:
             t = t.replace(",", "")
     elif "," in t:
         t = t.replace(",", ".")
-    elif t.count(".") > 1:
+    elif t.count(".") > 1 or re.fullmatch(r"[1-9]\d{0,2}\.\d{3}", t):
+        # sem vírgula, "3.000" é três mil (milhar do pt-BR) e não 3,00
         t = t.replace(".", "")
     try:
         d = Decimal(t)

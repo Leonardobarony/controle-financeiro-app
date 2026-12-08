@@ -41,3 +41,13 @@ def test_formula_com_referencia_ou_invalida_devolve_none(f):
 
 def test_para_centavos_sinal_copiado_da_tela():
     assert para_centavos("\u2212R$ 50,00") == -5000
+
+
+@pytest.mark.parametrize("entrada, esperado", [
+    # ponto seguido de três dígitos, sem vírgula, é separador de milhar
+    ("3.000", 300000), ("1.234", 123400), ("R$ 12.500", 1250000), ("-3.000", -300000), ("100.000", 10000000),
+    # o ponto continua decimal nos outros casos
+    ("3.00", 300), ("3.5", 350), ("0.500", 50), ("1234.567", 123457), ("1.2345", 123),
+])
+def test_para_centavos_ponto_de_milhar(entrada, esperado):
+    assert para_centavos(entrada) == esperado

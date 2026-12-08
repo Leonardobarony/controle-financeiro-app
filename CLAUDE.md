@@ -27,7 +27,11 @@ com pywebview. Fale em português.
 3. Instalar a versão nova (`construir.ps1` + `instalar.ps1`), listar o que mudou e o que conferir, e **pedir ao usuário para testar. Parar aqui.**
 4. Só após "aprovado": atualizar `app/web/guia.html` (Como usar; `docs/guia.html` é cópia gerada por
    `criar_setup.ps1`, não editar à mão) e o `README.md` se afetar instalação/etapas;
-   acrescentar a entrada no `CHANGELOG.md` (topo, por data, sem nomes/valores reais); commit com resumo em pt-BR; `git push origin main`.
+   acrescentar a entrada no `CHANGELOG.md` (topo, por data, sem nomes/valores reais).
+   **Atualizar sempre o `.exe` depois de aprovado** (com o guia já atualizado): `instalador\criar_setup.ps1`
+   (gera o `dist\ControleFinanceiro-Setup.exe` e a cópia `docs/guia.html`) e `instalador\instalar.ps1`
+   (atualiza o app instalado, fechando-o se estiver aberto). Informar o usuário dos dois.
+   Por fim, commit com resumo em pt-BR e `git push origin main`.
 5. Reprovado: corrigir e voltar ao passo 1.
 
 ## Comandos
