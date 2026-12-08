@@ -62,6 +62,7 @@ function avisar(msg, erro = false, tipo = "sucesso") {
 async function atualizarSelo() {
   try {
     const e = await api("/api/estado");
+    guardarAnos(e.anos); // importar planilha ou criar ano muda o período padrão sem reabrir o app
     const s = $("#pendentes");
     s.hidden = !e.formas_pendentes;
     s.textContent = e.formas_pendentes;

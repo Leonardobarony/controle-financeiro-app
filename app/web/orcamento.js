@@ -21,8 +21,8 @@ window.addEventListener("hashchange", () => {
 PAGINAS.orcamento = async (el) => {
   let ano = new URLSearchParams(location.hash.split("?")[1] || "").get("ano");
   if (ano) { const f = FILTRO.get(); FILTRO.set(ano, f && f.ano === +ano ? f.mes : null); }
-  else if (FILTRO.get()) ano = mesPadrao().ano;
-  ORC = await api(`/api/orcamento${ano ? `?ano=${ano}` : ""}`);
+  else ano = mesPadrao().ano;
+  ORC = await api(`/api/orcamento?ano=${ano}`);
   desenharOrcamento(el);
 };
 

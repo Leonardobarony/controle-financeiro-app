@@ -4,6 +4,12 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### As telas abrem no período atual
+- Orçamento anual, Início, Controle Semanal, Estilo de Vida e Exportar planilha abrem no mês e ano
+  atuais, ou no mais próximo que tenha orçamento. Antes o Orçamento abria no último ano orçado.
+- O filtro de mês e ano deixa de ser guardado ao fechar o app.
+- Corrigido: "limpar" podia não voltar ao período atual quando o ano estava no endereço da tela.
+
 ### Visual novo (Marinho & Ouro) e Editar item em painel lateral
 - Cores, menu com ícones, cartões de resumo, botões, tabelas, etiquetas e avisos novos em todo o app,
   no guia e no ícone (azul-marinho). Avisos de erro ficam na tela até serem fechados.

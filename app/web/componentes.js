@@ -1,26 +1,36 @@
 "use strict";
 // ---------------------------------------------------------------- filtro global de mês/ano
-// O mês/ano escolhido numa tela vale para todas (guardado no navegador do app). "Limpar filtros" limpa para todas.
-// ANO_MIN = primeiro ano do orçamento: nada antes disso aparece nos seletores nem como padrão.
+// O mês/ano escolhido numa tela vale para todas enquanto o app estiver aberto: ao reabrir, volta ao período atual.
+// "limpar" limpa para todas.
+// ANO_MIN e ANO_MAX = primeiro e último ano com orçamento. Nada antes do primeiro aparece nos seletores,
+// e o período padrão fica sempre entre os dois.
 let ANO_MIN = null;
+let ANO_MAX = null;
+function guardarAnos(anos) {
+  ANO_MIN = anos.length ? Math.min(...anos) : null;
+  ANO_MAX = anos.length ? Math.max(...anos) : null;
+}
+localStorage.removeItem("cf_filtro"); // versões anteriores guardavam o filtro depois de fechar
 // aqui, e não numa tela: o filtro global usa os nomes antes de os scripts das telas terminarem de carregar
 const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const FILTRO = {
-  get() { try { return JSON.parse(localStorage.getItem("cf_filtro") || "null"); } catch { return null; } },
-  set(ano, mes) { localStorage.setItem("cf_filtro", JSON.stringify({ ano: +ano, mes: mes ? +mes : null })); mostrarFiltro(); },
-  limpar() { localStorage.removeItem("cf_filtro"); mostrarFiltro(); },
+  get() { try { return JSON.parse(sessionStorage.getItem("cf_filtro") || "null"); } catch { return null; } },
+  set(ano, mes) { sessionStorage.setItem("cf_filtro", JSON.stringify({ ano: +ano, mes: mes ? +mes : null })); mostrarFiltro(); },
+  limpar() { sessionStorage.removeItem("cf_filtro"); mostrarFiltro(); },
 };
 window.CF_PRONTO = (async () => {
-  try { const e = await api("/api/estado"); ANO_MIN = e.anos.length ? Math.min(...e.anos) : null; } catch { /* sem servidor */ }
+  try { guardarAnos((await api("/api/estado")).anos); } catch { /* sem servidor */ }
   mostrarFiltro();
 })();
 
-/** Mês padrão de qualquer tela: o filtro global; senão o mês atual, nunca antes do 1º ano do orçamento. */
+/** Período padrão de qualquer tela: o filtro global; senão o mês atual. Antes do 1º ano do orçamento,
+ *  janeiro dele; sem filtro e depois do último ano, dezembro do último. */
 function mesPadrao() {
   const f = FILTRO.get();
   const h = new Date();
   let ano = f?.ano || h.getFullYear(), mes = f?.mes || (f?.ano ? 1 : h.getMonth() + 1);
   if (ANO_MIN && ano < ANO_MIN) { ano = ANO_MIN; mes = 1; }
+  else if (!f && ANO_MAX && ano > ANO_MAX) { ano = ANO_MAX; mes = 12; }
   return { ano, mes };
 }
 
@@ -31,7 +41,13 @@ function mostrarFiltro() {
   box.hidden = !f;
   if (f) box.innerHTML = `Filtro: <b>${f.mes ? `${NOMES_MES[f.mes - 1]}/${f.ano}` : f.ano}</b> <button id="btLimparGlobal" title="Limpar o filtro de todas as telas">limpar</button>`;
   const b = document.querySelector("#btLimparGlobal");
-  if (b) b.onclick = () => { FILTRO.limpar(); abrir(); };
+  if (b) b.onclick = () => {
+    FILTRO.limpar();
+    // o ano no endereço gravaria o filtro de novo: volta para o endereço sem período
+    const periodo = location.hash.match(/^#(orcamento|semanal|estilo)\?/);
+    if (periodo) location.hash = `#${periodo[1]}`;
+    else abrir();
+  };
 }
 
 // Componente único de mês/ano, igual ao do Controle Semanal: ◀ [mês] [ano] ▶
