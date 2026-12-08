@@ -55,13 +55,16 @@ com pywebview. Fale em português.
 
 - `app/db.py`: migrações por `PRAGMA user_version` (só acrescente migrações novas no fim de `MIGRACOES`).
   Grupos fixos: receitas, essencial, estilo_vida, investimentos.
-- `item_parcelas`: divisão do item no mês; `valor_cents NULL` = o restante do valor do mês.
+- `item_parcelas`: divisão do item no mês. Cada parcela tem `valor_cents` ou `percentual_bp`
+  (5000 = 50%); com os dois `NULL`, é o restante do valor do mês (`orcamento.dividir`).
 - `orcamento(item_id, ano, mes, valor_cents)`: valores mensais.
 - `app/api*.py`: rotas JSON (`@rota`, definido em `api.py`), registradas no import em `servidor.py` (módulo `api_*` novo precisa entrar nesse import). POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
 - Frontend `app/web/`: JS puro sem build, scripts globais carregados em ordem no `index.html` (`app.js` e `componentes.js` primeiro, um arquivo por tela). O guia do usuário é `app/web/guia.html` (editar ali; `criar_setup.ps1` copia para `docs/guia.html` e `dist/`).
 - Rota: `f(con, params, corpo)` devolve algo serializável. `api.ErroUsuario` vira HTTP 400 com a
   mensagem (qualquer outra exceção vira 500). POST que não é JSON chega como `{"bytes", "nome"}`.
   A conexão é uma por thread, em autocommit.
+- Upload de arquivo tem dois formatos: a planilha vai como bytes crus (`api(..., {arquivo})`,
+  cabeçalho `X-Arquivo`); a fatura vai em JSON com `arquivo: {nome, b64}`.
 - `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
 - `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: CSV/XLSX. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
 - Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
@@ -84,6 +87,8 @@ com pywebview. Fale em português.
 - Frontend: cada tela se registra em `PAGINAS[hash]` (`app.js`); script novo entra no `index.html`.
   Mês/ano usa `navMes`/`FILTRO` (`componentes.js`). Há globais entre arquivos: o que
   `app.js`/`componentes.js` usam ao carregar não pode ser declarado nos scripts das telas.
+- Cada navegação troca o `#conteudo` por um clone vazio para descartar listeners: registre os da tela
+  no `el` recebido, não no `document`. Texto vindo dos dados passa por `esc()` antes do `innerHTML`.
 - Duas importações de planilha: a original e o modelo padrão (`modelo_planilha.py`).
 - Dados em `%LOCALAPPDATA%\ControleFinanceiro` (ou `CF_DADOS`).
 - No JS, a data de hoje é `hojeISO()` (`semanal.js`), não `toISOString()`: é UTC e depois das 21h já
@@ -92,6 +97,10 @@ com pywebview. Fale em português.
 ## Regras de negócio
 
 - Dinheiro sempre em centavos inteiros; converter só na entrada (`dinheiro.para_centavos`) e exibição.
+  `para_centavos` trata `int` como **reais** (`10` vira 1000): não passe a ela o que já está em centavos.
+- `faturas` é uma por cartão e mês de **vencimento**. Em `faturas` e `compras`, positivo é gasto.
+  `lancamentos_conta` mantém o sinal do Organizze (negativo é despesa).
+- O gasto da tela Estilo de vida é lançado à mão por semana (`gastos_semana`), não vem das compras do cartão.
 - Ordem nas telas: itens por nome sem acento/maiúsculas, com "Outros" por último (`orcamento.chave_item`).
   No Controle Semanal, por vencimento e depois nome, sem exceção para "Outros".
 - Sem dupla contagem: item com forma de pagamento = cartão entra no ORÇADO do cartão e nunca vira conta.
