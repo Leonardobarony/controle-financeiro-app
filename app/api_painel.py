@@ -75,10 +75,83 @@ _ULTIMA_EXPORTACAO: dict = {}
 
 @rota("GET", "/api/dados_info")
 def dados_info(con, params, c):
+    from app import backup
     from app.caminhos import arquivo_banco, pasta_backups
     bks = sorted(pasta_backups().glob("controle_financeiro_????-??-??.db"))
+    extra = backup.pasta_extra(con)
+    existe, qtd = False, 0
+    try:  # pasta offline (OneDrive, pendrive) não pode derrubar a tela
+        existe = bool(extra and extra.is_dir())
+        qtd = len(backup.listar_backups(extra)) if existe else 0
+    except OSError:
+        existe, qtd = False, 0
     return {"banco": str(arquivo_banco()), "backups": str(pasta_backups()), "qtd_backups": len(bks),
-            "ultimo_backup": bks[-1].name[20:30] if bks else None}
+            "ultimo_backup": bks[-1].name[20:30] if bks else None,
+            "extra": {"pasta": str(extra) if extra else None, "existe": existe,
+                      "ultimo": backup._config(con, "backup_extra_ultimo"),
+                      "manter": backup.MANTER_EXTRA,
+                      "qtd": qtd}}
+
+
+def _erro(f, *a, **k):
+    try:
+        return f(*a, **k)
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+
+
+@rota("POST", "/api/backup_extra/pasta")
+def backup_extra_pasta(con, params, c):
+    """Define (ou, com caminho vazio, desliga) a pasta extra e já grava uma cópia nela."""
+    from app import backup
+    _erro(backup.definir_pasta_extra, con, (c or {}).get("caminho"))
+    return {"ok": True}
+
+
+@rota("POST", "/api/backup_extra/agora")
+def backup_extra_agora(con, params, c):
+    from app import backup
+    if backup.pasta_extra(con) is None:
+        raise ErroUsuario("Escolha primeiro a pasta de backup extra.")
+    _erro(backup.backup_extra, con, forcar=True)
+    return {"ok": True}
+
+
+@rota("POST", "/api/backup_extra/escolher")
+def backup_extra_escolher(con, params, c):
+    """Janela de escolher pasta (só na janela do app; no navegador, digite o caminho)."""
+    try:
+        import webview
+        janelas = webview.windows
+    except ImportError:
+        janelas = []
+    if not janelas:
+        raise ErroUsuario("Escolher pasta só funciona na janela do app. Digite o caminho completo.")
+    r = janelas[0].create_file_dialog(getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG)
+    return {"caminho": r[0] if r else None}
+
+
+@rota("POST", "/api/restaurar/listar")
+def restaurar_listar(con, params, c):
+    from pathlib import Path
+    from app import backup
+    caminho = ((c or {}).get("pasta") or "").strip().strip('"')
+    if not caminho or not Path(caminho).is_dir():
+        raise ErroUsuario("Pasta não encontrada.")
+    return backup.listar_backups(Path(caminho))
+
+
+@rota("POST", "/api/restaurar")
+def restaurar(con, params, c):
+    from pathlib import Path
+    from app import backup
+    pasta, nome = Path(((c or {}).get("pasta") or "").strip().strip('"')), (c or {}).get("nome") or ""
+    if not pasta.is_absolute() or not pasta.is_dir():
+        raise ErroUsuario("Pasta não encontrada.")
+    if not Path(nome).match("controle_financeiro_????-??-??.db") or Path(nome).name != nome:
+        raise ErroUsuario("Backup inválido.")
+    segura = _erro(backup.restaurar_backup, con, pasta / nome)
+    return {"copia_de_seguranca": str(segura)}
 
 
 @rota("POST", "/api/abrir_pasta")

@@ -91,7 +91,54 @@ PAGINAS.config = async (el) => {
       <p>Banco: <code>${esc(d.banco)}</code></p>
       <p>Backup automático diário (os 30 últimos): ${d.qtd_backups} arquivo(s)${d.ultimo_backup ? `, o último de ${dataBR(d.ultimo_backup)}` : ""}.</p>
       <div class="acoes"><button id="btExportar">Exportar para Excel</button>
-        <button id="btPastaBk">Abrir pasta de backups</button><span id="resExport" class="muted"></span></div>`;
+        <button id="btPastaBk">Abrir pasta de backups</button><span id="resExport" class="muted"></span></div>
+      <h3>Backup extra (ex.: pasta do OneDrive)</h3>
+      <p class="muted">Cópia do banco numa pasta que você escolher, com os ${d.extra.manter} últimos dias. O banco em si continua neste computador; só a cópia pronta vai para a pasta, sem risco de o OneDrive corromper.</p>
+      <div class="acoes"><input id="pastaExtra" type="text" placeholder="Caminho completo da pasta" value="${esc(d.extra.pasta || "")}">
+        <button id="btEscolherExtra">Escolher pasta…</button>
+        <button class="primario" id="btSalvarExtra">Salvar</button>
+        <button id="btAgoraExtra" ${d.extra.pasta ? "" : "disabled"}>Fazer backup agora</button></div>
+      ${d.extra.pasta ? (d.extra.existe
+        ? `<p>${d.extra.qtd} arquivo(s) na pasta${d.extra.ultimo ? `, último backup ${quandoBR(d.extra.ultimo)}` : ""}.</p>`
+        : `<p class="neg">A pasta não está acessível agora. O backup local continua normal.</p>`) : ""}
+      <h3>Restaurar de um backup</h3>
+      <p class="muted">Use depois de formatar o computador: instale o app, escolha a pasta do backup (já sincronizada) e o dia. Antes de restaurar, o app guarda uma cópia dos dados atuais na pasta de backups.</p>
+      <div class="acoes"><input id="pastaRest" type="text" placeholder="Pasta com os backups" value="${esc(d.extra.pasta || "")}">
+        <button id="btEscolherRest">Escolher pasta…</button><button id="btListarRest">Listar backups</button></div>
+      <div id="listaRest"></div>`;
+    const escolher = async (campo) => {
+      try { const r = await api("/api/backup_extra/escolher", { json: {} }); if (r.caminho) $(campo, el).value = r.caminho; }
+      catch (e) { avisar(e.message, true); }
+    };
+    $("#btEscolherExtra", el).onclick = () => escolher("#pastaExtra");
+    $("#btEscolherRest", el).onclick = () => escolher("#pastaRest");
+    $("#btSalvarExtra", el).onclick = async () => {
+      try { await api("/api/backup_extra/pasta", { json: { caminho: $("#pastaExtra", el).value } }); avisar("Pasta de backup extra salva."); abrir(); }
+      catch (e) { avisar(e.message, true); }
+    };
+    $("#btAgoraExtra", el).onclick = async () => {
+      try { await api("/api/backup_extra/agora", { json: {} }); avisar("Backup feito."); abrir(); }
+      catch (e) { avisar(e.message, true); }
+    };
+    $("#btListarRest", el).onclick = async () => {
+      try {
+        const pasta = $("#pastaRest", el).value;
+        const lista = await api("/api/restaurar/listar", { json: { pasta } });
+        $("#listaRest", el).innerHTML = lista.length
+          ? `<table><thead><tr><th>Dia</th><th>Tamanho</th><th></th></tr></thead><tbody>${lista.map((b) =>
+              `<tr><td>${dataBR(b.data)}</td><td>${Math.max(1, Math.round(b.bytes / 1024))} KB</td>
+               <td><button class="mini" data-nome="${esc(b.nome)}">Restaurar</button></td></tr>`).join("")}</tbody></table>`
+          : '<p class="muted">Nenhum backup nessa pasta.</p>';
+        $("#listaRest", el).querySelectorAll("button[data-nome]").forEach((bt) => bt.onclick = async () => {
+          if (!confirm("Substituir TODOS os dados atuais pelos desse backup? Uma cópia dos dados atuais fica guardada na pasta de backups.")) return;
+          try {
+            await api("/api/restaurar", { json: { pasta, nome: bt.dataset.nome } });
+            avisar("Backup restaurado.");
+            setTimeout(() => location.reload(), 800);
+          } catch (e) { avisar(e.message, true); }
+        });
+      } catch (e) { avisar(e.message, true); }
+    };
     $("#btPastaBk", el).onclick = () => api("/api/abrir_pasta", { json: { qual: "backups" } }).catch((e) => avisar(e.message, true));
     $("#btExportar", el).onclick = async () => {
       try {

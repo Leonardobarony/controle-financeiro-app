@@ -77,7 +77,9 @@ powershell -ExecutionPolicy Bypass -File instalador\instalar.ps1    # copia e cr
 
 - Banco: `%LOCALAPPDATA%\ControleFinanceiro\controle_financeiro.db` (fora do código e do Git).
 - Backup automático diário em `...\ControleFinanceiro\backups` (mantém os 30 últimos).
-  Para restaurar: feche o app e copie um backup por cima do `controle_financeiro.db`.
+  Backup extra opcional (ex.: pasta do OneDrive) em Configurações, com os 7 últimos dias, e
+  restauração pelo próprio app (Configurações > Restaurar de um backup). O token do Organizze não
+  vai no backup.
 - **Configurações > Exportar para Excel** salva um .xlsx em Downloads.
 - Erros do app instalado ficam em `...\ControleFinanceiro\app.log`.
 

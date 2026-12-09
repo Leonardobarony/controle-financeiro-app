@@ -126,14 +126,20 @@ class Servidor(ThreadingHTTPServer):
 
 def _backups_diarios() -> None:
     """Backup ao abrir e, com o app aberto, uma verificação por hora (cria só um por dia)."""
-    from app.backup import backup_diario
+    from app.backup import backup_diario, backup_extra
     while True:
+        con = None
         try:
             con = conectar()
-            backup_diario(con)
-            con.close()
-        except Exception:  # backup nunca derruba o app
+            try:
+                backup_diario(con)
+            finally:  # falha no local não impede o extra
+                backup_extra(con)
+        except Exception:  # backup nunca derruba o app (pasta extra offline inclusive)
             traceback.print_exc()
+        finally:
+            if con is not None:
+                con.close()
         threading.Event().wait(3600)
 
 

@@ -123,6 +123,8 @@ h2 { font-size: 16px; margin: 28px 0 10px; }
 /* ---------- superfícies e KPIs */
 .painel { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px 18px; margin-bottom: 16px; box-shadow: var(--sombra); }
 .painel h2 { margin-top: 0; }
+.painel h3 { margin: 18px 0 6px; font-size: 15px; }
+#painelDados input[type=text] { flex: 1 1 340px; }
 .painel.alerta { background: var(--alerta-claro); border-color: var(--alerta); }
 .cartoes-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; box-shadow: var(--sombra); }

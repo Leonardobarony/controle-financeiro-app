@@ -9,12 +9,15 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 
-from app.caminhos import arquivo_banco, pasta_backups
-from app.db import NOMES_GRUPOS, Transacao, migrar
+from app.caminhos import arquivo_banco, pasta_backups, pasta_dados
+from app.db import MIGRACOES, NOMES_GRUPOS, Transacao, migrar
 from app import orcamento as orc
 
 MANTER = 30
 MANTER_IMPORTACOES = 5
+MANTER_EXTRA = 7
+CHAVE_EXTRA = "pasta_backup_extra"
+PADRAO_BACKUP = "controle_financeiro_????-??-??.db"
 
 
 def backup_diario(con: sqlite3.Connection, pasta: Path | None = None, hoje: date | None = None) -> Path | None:
@@ -181,6 +184,117 @@ def refazer_importacao(con: sqlite3.Connection, ident: str) -> None:
     _restaurar(con, pasta / f"{ident}.refazer")
     _gravar_registro(ident, {**dados, "desfeita": False})
     (pasta / f"{ident}.refazer").unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------- pasta extra (ex.: OneDrive) e restauração
+# O banco nunca sai de %LOCALAPPDATA%: para a pasta extra vai só a cópia pronta (arquivo fechado),
+# com os 7 últimos dias. A pasta local continua com os 30 de sempre.
+def _config(con: sqlite3.Connection, chave: str) -> str | None:
+    r = con.execute("SELECT valor FROM config WHERE chave = ?", (chave,)).fetchone()
+    return r["valor"] if r else None
+
+
+def _gravar_config(con: sqlite3.Connection, chave: str, valor: str | None) -> None:
+    if valor is None:
+        con.execute("DELETE FROM config WHERE chave = ?", (chave,))
+    else:
+        con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
+                    (chave, valor))
+
+
+def pasta_extra(con: sqlite3.Connection) -> Path | None:
+    v = _config(con, CHAVE_EXTRA)
+    return Path(v) if v else None
+
+
+def definir_pasta_extra(con: sqlite3.Connection, caminho: str | None) -> None:
+    """Guarda a pasta (ou desliga, com vazio). Testa gravando uma cópia já agora."""
+    caminho = (caminho or "").strip().strip('"')
+    if not caminho:
+        _gravar_config(con, CHAVE_EXTRA, None)
+        _gravar_config(con, "backup_extra_ultimo", None)
+        return
+    pasta = Path(caminho)
+    if not pasta.is_absolute():
+        raise ValueError("Informe o caminho completo da pasta (ex.: C:\\Users\\...\\OneDrive\\Backups).")
+    if pasta.resolve() == pasta_backups().resolve() or pasta.resolve() == pasta_dados().resolve():
+        raise ValueError("Escolha uma pasta diferente da pasta de dados do app.")
+    try:
+        pasta.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise ValueError(f"Não foi possível usar essa pasta: {e.strerror or e}") from e
+    anterior = _config(con, CHAVE_EXTRA)
+    _gravar_config(con, CHAVE_EXTRA, str(pasta))
+    try:
+        backup_extra(con, forcar=True)
+    except ValueError:
+        _gravar_config(con, CHAVE_EXTRA, anterior)  # pasta que não grava não fica salva
+        raise
+
+
+def backup_extra(con: sqlite3.Connection, hoje: date | None = None, forcar: bool = False) -> Path | None:
+    """Copia o banco para a pasta extra (um arquivo por dia) e mantém só os 7 últimos.
+    Sem pasta configurada não faz nada. Falha (pasta sumiu, sem espaço) levanta ValueError com a mensagem."""
+    pasta = pasta_extra(con)
+    if pasta is None:
+        return None
+    hoje = hoje or date.today()
+    alvo = pasta / f"controle_financeiro_{hoje.isoformat()}.db"
+    if alvo.exists() and not forcar:
+        return None
+    try:
+        pasta.mkdir(parents=True, exist_ok=True)
+        _copiar(con, alvo)
+        for p in sorted(pasta.glob(PADRAO_BACKUP))[:-MANTER_EXTRA]:
+            _apagar(p)
+    except (OSError, sqlite3.Error) as e:
+        raise ValueError(f"Não foi possível gravar na pasta de backup extra: {getattr(e, 'strerror', None) or e}") from e
+    _gravar_config(con, "backup_extra_ultimo", _agora())
+    return alvo
+
+
+def listar_backups(pasta: Path) -> list[dict]:
+    """Backups diários de uma pasta, do mais recente para o mais antigo."""
+    out = []
+    for p in sorted(pasta.glob(PADRAO_BACKUP), reverse=True):
+        st = p.stat()
+        out.append({"nome": p.name, "data": p.name[20:30], "bytes": st.st_size})
+    return out
+
+
+def _validar_banco(arq: Path) -> None:
+    """O arquivo precisa ser um banco do app, íntegro e de versão que esta instalação entende."""
+    try:
+        c = sqlite3.connect(arq.resolve().as_uri() + "?mode=ro", uri=True)
+        try:
+            if c.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise ValueError("O arquivo de backup está danificado.")
+            tabelas = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            if not {"itens", "config", "orcamento"} <= tabelas:
+                raise ValueError("Esse arquivo não é um backup do Controle Financeiro.")
+            if c.execute("PRAGMA user_version").fetchone()[0] > len(MIGRACOES):
+                raise ValueError("Esse backup é de uma versão mais nova do app. Atualize o app antes de restaurar.")
+        finally:
+            c.close()
+    except sqlite3.DatabaseError as e:
+        raise ValueError("Esse arquivo não é um backup do Controle Financeiro.") from e
+
+
+def restaurar_backup(con: sqlite3.Connection, arquivo: Path) -> Path:
+    """Troca o banco atual pelo do backup. Antes, guarda uma cópia do atual (devolvida) para poder voltar.
+    A pasta extra configurada neste computador é mantida."""
+    if not arquivo.is_file():
+        raise ValueError("Backup não encontrado.")
+    _validar_banco(arquivo)
+    segura = pasta_backups() / f"antes_de_restaurar_{datetime.now():%Y-%m-%d_%H%M%S_%f}.db"
+    _copiar(con, segura)
+    extra = _config(con, CHAVE_EXTRA)
+    _restaurar(con, arquivo)
+    for velha in sorted(pasta_backups().glob("antes_de_restaurar_*.db"))[:-MANTER_IMPORTACOES]:
+        _apagar(velha)
+    _gravar_config(con, CHAVE_EXTRA, extra)
+    _gravar_config(con, "backup_extra_ultimo", None)
+    return segura
 
 
 # ---------------------------------------------------------------- ajuste único dos itens sem início

@@ -2,6 +2,16 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-09
+
+### Backup extra e restaurar pelo app
+- Novo em Configurações > Dados e backup: pasta de backup extra (ex.: OneDrive). O app copia o banco
+  para lá uma vez por dia e ao clicar em "Fazer backup agora", mantendo só os 7 últimos dias. O banco
+  continua na pasta local, e os 30 backups locais não mudam.
+- Restaurar de um backup: lista os backups de uma pasta e troca os dados pelo do dia escolhido, depois
+  de guardar uma cópia dos dados atuais (mantém as 5 últimas). Serve para recomeçar após formatar o PC.
+- Pasta indisponível mostra aviso e não derruba a tela; pasta que não grava não fica salva.
+
 ## 2026-12-08
 
 ### Cartão desativado no ranking de categorias

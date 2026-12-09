@@ -221,7 +221,7 @@
   <ul>
     <li><b>Organizze</b>: e-mail e token (gerado em app.organizze.com.br, Configurações &gt; API keys). Ficam no Gerenciador de Credenciais do Windows. Clique em <b>Testar conexão</b>.</li>
     <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta (até dezembro de daqui a dois anos) e orçamentos por categoria. A bolinha abaixo do botão mostra a situação: verde (sincronizado hoje), laranja (desatualizado) ou vermelha (a última tentativa falhou; o motivo aparece em Configurações). Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
-    <li><b>Dados e backup</b>: exportar tudo para Excel e abrir a pasta de backups.</li>
+    <li><b>Dados e backup</b>: exportar tudo para Excel, abrir a pasta de backups, escolher uma <b>pasta de backup extra</b> (por exemplo no OneDrive) e <b>restaurar de um backup</b>. Veja &quot;Dados, backup e instalação&quot;.</li>
   </ul>
 </section>
 
@@ -249,6 +249,8 @@
   <h2>Dados, backup e instalação</h2>
   <ul>
     <li>O banco fica em <code>%LOCALAPPDATA%\ControleFinanceiro</code>. Backup automático todo dia (mantém os 30 últimos) na pasta <code>backups</code>.</li>
+    <li><b>Backup extra (OneDrive ou outra pasta)</b>: em Configurações &gt; Dados e backup, escolha a pasta (botão <i>Escolher pasta…</i> ou digite o caminho) e clique em <i>Salvar</i>. O app copia o banco para lá uma vez por dia, mantendo os 7 últimos dias, e também quando você clica em <i>Fazer backup agora</i>. O banco em si continua no computador: só a cópia pronta vai para a pasta, então o OneDrive não corrompe os dados. Se a pasta ficar indisponível, aparece um aviso e o backup local segue normal.</li>
+    <li><b>Depois de formatar o computador</b>: instale o app, abra Configurações &gt; Dados e backup &gt; <i>Restaurar de um backup</i>, escolha a pasta do OneDrive (já sincronizada), clique em <i>Listar backups</i> e em <i>Restaurar</i> no dia desejado. Antes de trocar os dados, o app guarda uma cópia dos atuais na pasta de backups. O token do Organizze não vai no backup: informe-o de novo em Configurações.</li>
     <li>Para instalar em outro computador, use o arquivo <b>ControleFinanceiro-Setup.exe</b>. Ele não leva nenhum dado seu. Se o Windows avisar "O Windows protegeu o computador", clique em <i>Mais informações &gt; Executar assim mesmo</i>.</li>
     <li>A primeira abertura leva uns 15 segundos.</li>
   </ul>
