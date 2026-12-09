@@ -220,8 +220,6 @@ function tabelaCompras(D) {
 }
 
 // ---------------------------------------------------------------- aba Análise geral
-const SERIES_DESP = [["Essencial", "g-ess", "essencial"], ["Estilo de Vida", "g-est", "estilo_vida"], ["Faturas dos cartões", "g-fat", "faturas"], ["Investimentos", "g-inv", "investimentos"]];
-
 // Igual ao dashboard original: barra de Receita, barra de Despesa e linha do Resultado do mês.
 const fmtSinal = (c) => (c > 0 ? "+" : "") + fmt(c);
 function graficoReceitaDespesa(rows) {
@@ -351,7 +349,7 @@ function regua(el, D) {
 
 // ---------------------------------------------------------------- Organizze: categorias e orçamento × planejado
 const ORIGEM_CONTA = "Conta corrente";
-const corOrigem = (D, o) => (o === ORIGEM_CONTA ? "g-ess" : corSerie(Math.max(0, D.cartoes.indexOf(o))));
+const corOrigem = (D, o) => (o === ORIGEM_CONTA ? "s-conta" : corSerie(Math.max(0, D.cartoes.indexOf(o))));
 
 function agruparCategorias(D) {
   const r = {};

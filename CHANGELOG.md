@@ -4,6 +4,12 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### Cores dos gráficos de Análises
+- Os três primeiros cartões usam tons de azul-marinho nos filtros, gráficos, ranking e lista de
+  lançamentos. A conta corrente aparece listrada.
+- Composição das faturas e Receita × despesa seguem a mesma paleta.
+- No ranking de categorias há um espaço entre os blocos de cada barra.
+
 ### Milhar digitado sem centavos
 - Corrigido: "3.000" era gravado como 3,00. Sem vírgula, o ponto seguido de três dígitos passa a ser
   separador de milhar. Valores já gravados não são alterados.

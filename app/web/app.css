@@ -44,8 +44,11 @@
   --g-estilo: #8e5bb5;
   --g-invest: #1f8a8a;
   --g-faturas: #c0587e;
-  --g-despesas: #98a3ae;
   --g-oliva: #6e8b3d;
+  /* séries de Análises: tons do marinho (800, médio e claro) e cinza da despesa */
+  --graf-medio: #47709f;
+  --graf-claro: #8fadd0;
+  --graf-despesa: #b4bcc8;
   /* apoio */
   --mes-atual: #f6f3ea;
   --hachura-a: #f7f5ef;
@@ -416,16 +419,17 @@ svg.graf .hit:hover { fill: var(--marinho-700); fill-opacity: .08; }
 svg.graf .linha { fill: none; stroke: var(--texto); stroke-width: 2; }
 svg.graf .ponto { fill: var(--superficie); stroke: var(--texto); stroke-width: 2; }
 svg.graf .ponto.neg { fill: var(--negativo); stroke: var(--negativo); }
-.s1, .rec { fill: var(--g-receitas); background: var(--g-receitas); }
-.s2, .g-inv { fill: var(--g-invest); background: var(--g-invest); }
-.s3, .g-est { fill: var(--g-estilo); background: var(--g-estilo); }
-.s4, .g-fat { fill: var(--g-faturas); background: var(--g-faturas); }
+/* cartões (s1 a s3) e composição das faturas (t1 a t3) */
+.s1, .t1 { fill: var(--marinho-800); background: var(--marinho-800); }
+.s2, .t2, .rec { fill: var(--graf-medio); background: var(--graf-medio); }
+.s3, .t3 { fill: var(--graf-claro); background: var(--graf-claro); }
+/* do 4º cartão em diante os tons de marinho não bastam: cores distintas */
+.s4 { fill: var(--g-faturas); background: var(--g-faturas); }
 .s5 { fill: var(--g-oliva); background: var(--g-oliva); }
-.s6, .g-ess { fill: var(--g-essencial); background: var(--g-essencial); }
-.t1 { fill: var(--marinho-800); background: var(--marinho-800); }
-.t2 { fill: var(--g-essencial); background: var(--g-essencial); }
-.t3 { fill: var(--marinho-200); background: var(--marinho-200); }
-.desp { fill: var(--g-despesas); background: var(--g-despesas); }
+.s6 { fill: var(--g-essencial); background: var(--g-essencial); }
+.desp { fill: var(--graf-despesa); background: var(--graf-despesa); }
+/* conta corrente é listrada para não se confundir com nenhum cartão (só em elementos HTML) */
+.s-conta { background: repeating-linear-gradient(45deg, var(--g-essencial) 0 2px, var(--marinho-100) 2px 4px); }
 .rolagem { max-height: 440px; overflow: auto; }
 .rolagem.curta { max-height: 320px; }
 .mini-info { font-size: 11px; color: var(--suave); white-space: nowrap; }
@@ -439,6 +443,9 @@ svg.graf .ponto.neg { fill: var(--negativo); stroke: var(--negativo); }
 .rank-multi { display: flex; }
 .rank-multi i { border-radius: 0; }
 .rank-multi i:first-child { border-radius: 2px 0 0 2px; }
+.rank-multi i + i { box-shadow: inset 2px 0 0 var(--superficie); }
+/* fatia muito pequena não pode sumir sob o espaço branco */
+.rank-multi i { min-width: 4px; }
 .regua-box { margin: 0 0 16px; }
 .regua-cab { margin-bottom: 6px; font-size: 13px; }
 .regua { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(54px, 1fr); gap: 4px; }
