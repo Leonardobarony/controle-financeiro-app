@@ -430,6 +430,8 @@ svg.graf .ponto.neg { fill: var(--negativo); stroke: var(--negativo); }
 .desp { fill: var(--graf-despesa); background: var(--graf-despesa); }
 /* conta corrente é listrada para não se confundir com nenhum cartão (só em elementos HTML) */
 .s-conta { background: repeating-linear-gradient(45deg, var(--g-essencial) 0 2px, var(--marinho-100) 2px 4px); }
+/* cartão desativado ou não identificado: só o contorno (também em elementos HTML) */
+.s-outro { box-sizing: border-box; background: var(--superficie); border: 1px solid var(--g-essencial); }
 .rolagem { max-height: 440px; overflow: auto; }
 .rolagem.curta { max-height: 320px; }
 .mini-info { font-size: 11px; color: var(--suave); white-space: nowrap; }

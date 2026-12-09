@@ -4,6 +4,12 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-08
 
+### Cartão desativado no ranking de categorias
+- Corrigido: o gasto de cartão desativado, ou sem cartão identificado, entrava no total da categoria
+  sem aparecer na barra, e na lista de lançamentos usava a cor do primeiro cartão. Agora aparece na
+  barra, na legenda e na dica, só com o contorno.
+- Origem com saldo negativo na categoria não desenha fatia na barra.
+
 ### Cores dos gráficos de Análises
 - Os três primeiros cartões usam tons de azul-marinho nos filtros, gráficos, ranking e lista de
   lançamentos. A conta corrente aparece listrada.

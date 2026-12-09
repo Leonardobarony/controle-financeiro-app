@@ -349,7 +349,12 @@ function regua(el, D) {
 
 // ---------------------------------------------------------------- Organizze: categorias e orçamento × planejado
 const ORIGEM_CONTA = "Conta corrente";
-const corOrigem = (D, o) => (o === ORIGEM_CONTA ? "s-conta" : corSerie(Math.max(0, D.cartoes.indexOf(o))));
+// D.cartoes só traz os ativos: cartão desativado (ou item sem cartão) é uma origem à parte, com cor neutra.
+const corOrigem = (D, o) => (o === ORIGEM_CONTA ? "s-conta" : D.cartoes.includes(o) ? corSerie(D.cartoes.indexOf(o)) : "s-outro");
+const origensDe = (D, presentes) => {
+  const conhecidas = [ORIGEM_CONTA, ...D.cartoes];
+  return [...conhecidas, ...[...new Set(presentes)].filter((o) => !conhecidas.includes(o)).sort((a, b) => a.localeCompare(b, "pt-BR"))];
+};
 
 function agruparCategorias(D) {
   const r = {};
@@ -367,7 +372,7 @@ function tipCategoria(D, c, totalConsumo) {
   const desc = {};
   c.itens.forEach((x) => { const k = x.descricao + "\u0000" + x.origem; const d = desc[k] ||= { descricao: x.descricao, origem: x.origem, v: 0, n: 0 }; d.v += x.valor; d.n++; });
   const ds = Object.values(desc).sort((a, b) => b.v - a.v);
-  const origens = [ORIGEM_CONTA, ...D.cartoes].filter((o) => c.origem[o]);
+  const origens = origensDe(D, Object.keys(c.origem)).filter((o) => c.origem[o]);
   const resto = ds.length > MAX ? `<tr><td class="muted" colspan="2">+${ds.length - MAX} descrições (${fmt(somaA(ds.slice(MAX), (d) => d.v))}); clique para ver todas</td></tr>` : "";
   return `<b>${esc(c.nome)}: ${fmt(c.valor)}</b>
     <div class="tip-mut">${pctBR(totalConsumo ? c.valor * 100 / totalConsumo : null)} do consumo, ${c.itens.length} lançamentos</div>
@@ -402,7 +407,7 @@ function rankingCategorias(D) {
   const cats = agruparCategorias(D);
   if (!cats.length) return VAZIO_AN;
   const max = cats[0].valor, total = somaA(cats, (c) => c.valor);
-  const origens = [ORIGEM_CONTA, ...D.cartoes];
+  const origens = origensDe(D, cats.flatMap((c) => Object.keys(c.origem)));
   return `${legenda(origens.filter((o) => cats.some((c) => c.origem[o])).map((o) => [o, corOrigem(D, o)]))}
     <div class="rank">${cats.slice(0, 12).map((c) => {
       const dica = `${c.nome}: ${fmt(c.valor)} (${pctBR(c.valor * 100 / total)} do consumo, ${c.itens.length} lançamentos)\n` +
@@ -410,7 +415,7 @@ function rankingCategorias(D) {
       TIPS_CAT[c.nome] = tipCategoria(D, c, total);
       return `<div class="rank-row" tabindex="0" role="button" data-cat="${esc(c.nome)}" data-tipcat="${esc(c.nome)}" aria-label="${esc(dica)}">
         <span class="rank-lbl">${esc(c.nome)}</span>
-        <span class="rank-bar rank-multi">${origens.filter((o) => c.origem[o]).map((o) => `<i class="${corOrigem(D, o)}" style="width:${100 * c.origem[o] / max}%"></i>`).join("")}</span>
+        <span class="rank-bar rank-multi">${origens.filter((o) => c.origem[o] > 0).map((o) => `<i class="${corOrigem(D, o)}" style="width:${100 * c.origem[o] / max}%"></i>`).join("")}</span>
         <span class="rank-val">${fmt(c.valor)}</span></div>`;
     }).join("")}</div>`;
 }
