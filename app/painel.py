@@ -81,7 +81,7 @@ def inicio(con: sqlite3.Connection, hoje: date | None = None, ano: int | None = 
     """KPIs do mês escolhido (padrão: o mês de hoje); atrasadas e próximos 7 dias sempre a partir de hoje."""
     hoje = hoje or date.today()
     ano, mes = ano or hoje.year, mes or hoje.month
-    atual = m.ver_mes(con, ano, mes)
+    atual = m.ver_mes(con, ano, mes, hoje=hoje)
     # garante as linhas dos meses vizinhos (atrasadas do mês passado, próximos 7 dias do próximo)
     ant = (ano - 1, 12) if mes == 1 else (ano, mes - 1)
     prox = (ano + 1, 1) if mes == 12 else (ano, mes + 1)

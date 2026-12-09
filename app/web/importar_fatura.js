@@ -1,5 +1,6 @@
 "use strict";
-// Importar fatura (CSV ou XLSX) de um cartão: arquivo -> mapeamento -> prévia -> confirmar.
+// Fatura de um cartão. Aba Arquivo (CSV ou XLSX): arquivo -> mapeamento -> prévia -> confirmar.
+// Aba Digitar à mão: fatura_manual.js.
 
 function lerBase64(arquivo) {
   return new Promise((ok, erro) => {
@@ -14,17 +15,49 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   const dlg = $("#dlgGlobal");
   const st = { arquivo: null, leitura: null, excluir: new Set(), primeiraPrevia: true };
   dlg.innerHTML = `<div class="dlg-corpo importacao">
-    <h2>Importar fatura · ${esc(nomeCartao)}</h2>
+    <h2>Fatura · ${esc(nomeCartao)}</h2>
+    <div class="abas" role="tablist">
+      <button type="button" role="tab" data-aba="arquivo" aria-selected="true">Importar arquivo</button>
+      <button type="button" role="tab" data-aba="manual" aria-selected="false">Digitar à mão</button>
+    </div>
+    <div id="abaArquivo" role="tabpanel">
+    <p class="muted">Arquivo CSV ou Excel baixado do banco. Se o banco não gera, preencha o nosso modelo (aceita vários meses de uma vez) ou use "Digitar à mão".</p>
+    <div class="linha-campos"><button type="button" id="impModelo">Baixar modelo de Excel</button><span id="impModeloRes" class="muted"></span></div>
     <div class="linha-campos"><input type="file" id="impArq" accept=".csv,.xlsx,.xlsm,.txt"><span id="impAbas"></span></div>
     <div id="impMapa"></div>
     <div id="impPrevia"></div>
     <div class="acoes fim"><button id="impFechar">Fechar</button>
       <button id="impVer" disabled>Ver prévia</button>
       <button class="primario" id="impOk" disabled>Confirmar importação</button></div>
+    </div>
+    <div id="abaManual" role="tabpanel" hidden></div>
   </div>`;
   dlg.showModal();
   $("#impFechar", dlg).onclick = () => dlg.close();
-  dlg.addEventListener("mudames", () => { $("#impOk", dlg).disabled = true; });
+  $("#abaArquivo", dlg).addEventListener("mudames", () => { $("#impOk", dlg).disabled = true; });
+
+  // a tela por trás só é redesenhada ao fechar, para não atrapalhar quem está digitando
+  let gravou = false, manualMontado = false;
+  dlg.addEventListener("close", () => { if (gravou && aoTerminar) aoTerminar(); }, { once: true });
+  $(".abas", dlg).onclick = (e) => {
+    const aba = e.target.dataset.aba;
+    if (!aba) return;
+    dlg.querySelectorAll("[data-aba]").forEach((b) => b.setAttribute("aria-selected", b.dataset.aba === aba));
+    $("#abaArquivo", dlg).hidden = aba !== "arquivo";
+    $("#abaManual", dlg).hidden = aba !== "manual";
+    if (aba === "manual" && !manualMontado) {
+      manualMontado = true;
+      montarManual($("#abaManual", dlg), dlg, cartaoId, () => { gravou = true; });
+    }
+  };
+
+  $("#impModelo", dlg).onclick = async () => {
+    try {
+      const r = await api("/api/fatura_modelo/baixar", { json: { cartao_id: cartaoId } });
+      $("#impModeloRes", dlg).innerHTML = `Salvo em <code>${esc(r.arquivo)}</code> <button type="button" class="mini" id="impPasta">abrir pasta</button>`;
+      $("#impPasta", dlg).onclick = () => api("/api/abrir_pasta", { json: { qual: "exportacao" } });
+    } catch (e) { avisar(e.message, true); }
+  };
 
   const sel = (nome, atual, opcional) => `<select name="${nome}">${opcional ? '<option value="">— nenhuma —</option>' : '<option value="">— escolher —</option>'}
     ${st.leitura.cabecalho.map((c) => `<option ${c === atual ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
@@ -78,6 +111,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   }
 
   function corpo(extra = {}) {
+    if (st.leitura.modelo) return { cartao_id: cartaoId, arquivo: st.arquivo, excluir: [...st.excluir], ...extra };
     const f = $("#impMapa", dlg);
     const [fa, fm] = f.querySelector("[name=fatura_mes]").value.split("-");
     return { cartao_id: cartaoId, arquivo: st.arquivo, mapa: mapaAtual(), ano: +fa,
@@ -85,18 +119,58 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   }
 
   async function ler(aba) {
+    $("#impOk", dlg).disabled = true; // arquivo novo: só confirma depois da prévia dele
     try {
       st.leitura = await api("/api/fatura_import/ler", { json: { cartao_id: cartaoId, arquivo: st.arquivo, aba } });
       st.excluir = new Set(); st.primeiraPrevia = true;
       $("#impPrevia", dlg).innerHTML = "";
-      desenharMapa(st.leitura.mapa);
+      $("#impVer", dlg).hidden = !!st.leitura.modelo;
+      if (!st.leitura.modelo) return desenharMapa(st.leitura.mapa);
+      const outro = st.leitura.outro_cartao;
+      $("#impAbas", dlg).innerHTML = "";
+      $("#impMapa", dlg).innerHTML = outro
+        ? `<p class="painel alerta">Atenção: este modelo foi baixado para o cartão <b>${esc(outro)}</b>. Confira se é mesmo para lançar em <b>${esc(nomeCartao)}</b>.</p>` : "";
+      verModelo();
+    } catch (e) {
+      st.leitura = null;
+      $("#impMapa", dlg).innerHTML = $("#impPrevia", dlg).innerHTML = "";
+      $("#impVer", dlg).disabled = $("#impOk", dlg).disabled = true;
+      avisar(e.message, true);
+    }
+  }
+
+  const mesCurto = (f) => `${String(f.mes).padStart(2, "0")}/${f.ano}`;
+
+  async function verModelo() {
+    try {
+      const p = await api("/api/fatura_import/previa", { json: corpo() });
+      $("#impPrevia", dlg).innerHTML = !p.linhas.length
+        ? '<p class="painel alerta">O modelo está vazio. Preencha a aba <b>Compras</b>, salve no Excel e escolha o arquivo de novo.</p>'
+        : `<h3>Prévia</h3>
+        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""} · ${p.duplicadas} já lançadas${p.incluidas ? ` · ${p.incluidas} já contadas pela parcela anterior` : ""} · ${p.ignoradas} com erro · ${p.excluidas} deixadas de fora.</p>
+        ${p.faturas.length ? `<p class="muted">${p.faturas.map((f) => `Fatura ${mesCurto(f)}: ${fmt(f.antes)} → <b>${fmt(f.depois)}</b>`).join(" · ")}</p>` : ""}
+        <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Fatura</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
+        <tbody>${p.linhas.map((l) => l.status === "ignorada"
+          ? `<tr class="fechada"><td></td><td colspan="6">Linha ${l.idx} do Excel: ${esc(l.bruto.join(" · "))} <span class="neg">${esc(l.erro)}</span></td><td>${ROT.ignorada}</td></tr>`
+          : `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" aria-label="Importar ${esc(l.descricao)}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" || l.status === "incluida" ? "disabled" : ""}></td>
+             <td>${mesCurto(l)}</td><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${esc(l.parcela || "")}</td><td>${esc(l.categoria || "")}</td>
+             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${{ duplicada: '<span class="etiqueta">já lançada</span>', incluida: '<span class="etiqueta ok" title="Esta parcela entra automaticamente por causa da linha da parcela anterior">pela anterior</span>' }[l.status] || ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>`;
+      $("#impPrevia", dlg).onchange = (e) => {
+        if (!e.target.matches("[data-idx]")) return;
+        const i = +e.target.dataset.idx;
+        if (e.target.checked) st.excluir.delete(i); else st.excluir.add(i);
+        verModelo();
+      };
+      $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras;
     } catch (e) { avisar(e.message, true); }
   }
 
+  // escolher o mesmo arquivo de novo (depois de corrigir no Excel) também precisa recarregar
+  $("#impArq", dlg).onclick = (e) => { e.target.value = ""; };
   $("#impArq", dlg).onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    st.arquivo = { nome: f.name, b64: await lerBase64(f) };
+    try { st.arquivo = { nome: f.name, b64: await lerBase64(f) }; } catch (err) { return avisar(err.message, true); }
     ler(null);
   };
 
@@ -131,9 +205,11 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   $("#impOk", dlg).onclick = async () => {
     try {
       const r = await api("/api/fatura_import/confirmar", { json: corpo({ salvar_perfil: $("#impNomePerfil", dlg)?.value || "" }) });
-      avisar(`${r.novas} compras importadas. Fatura: ${fmt(r.total_fatura_depois)}.`);
+      avisar(st.leitura.modelo
+        ? `${r.novas} compras importadas${r.parcelas_futuras ? ` e ${r.parcelas_futuras} parcelas nos meses seguintes` : ""}.`
+        : `${r.novas} compras importadas. Fatura: ${fmt(r.total_fatura_depois)}.`);
+      gravou = true;
       dlg.close();
-      if (aoTerminar) aoTerminar();
     } catch (e) { avisar(e.message, true); }
   };
 }

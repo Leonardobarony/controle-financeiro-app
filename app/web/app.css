@@ -313,10 +313,27 @@ dialog { border: 0; border-radius: 12px; padding: 0; color: var(--texto); backgr
 dialog::backdrop { background: var(--veu); }
 .dlg-corpo { padding: 20px 24px; max-height: 80vh; overflow: auto; }
 .dlg-corpo h2 { margin-top: 0; }
-dialog .importacao { width: min(1000px, 94vw); }
+dialog .importacao { width: 100%; }
 dialog:has(.importacao) { width: min(1040px, 96vw); }
 .importacao h3 { margin: 14px 0 6px; font-size: 15px; }
 .importacao td, .importacao th { padding: 4px 8px; }
+.importacao .abas { margin-bottom: 10px; }
+.tabela.cartoes { overflow-x: auto; }
+.tabela.cartoes tr.campos-cartao > td { border-bottom: 0; padding-bottom: 2px; }
+.tabela.cartoes tbody tr:hover > td { background: transparent; }
+.botoes-cartao { display: flex; gap: 8px; flex-wrap: wrap; }
+.botoes-cartao .perigo { margin-left: auto; }
+table.manual input { width: 100%; min-height: 30px; padding: 3px 7px; }
+table.manual input.m-data { width: 108px; }
+table.manual input.m-desc { min-width: 150px; }
+table.manual input.m-parc { width: 62px; }
+table.manual input.m-cat { min-width: 100px; }
+table.manual input.m-valor { width: 100px; text-align: right; font-variant-numeric: tabular-nums; }
+table.manual tr.m-nova > td, table.manual tr.m-editando > td, table.manual tr.m-confirma > td { background: var(--marfim-claro); }
+table.manual tr.m-editando > td { border-bottom: 0; }
+.m-acoes { white-space: nowrap; text-align: right; }
+.m-acoes button { margin-left: 4px; min-height: 28px; }
+.m-pergunta { color: var(--negativo); font-weight: 600; margin-right: 4px; }
 fieldset { border: 1px solid var(--linha); border-radius: var(--raio-botao); margin: 12px 0; padding: 8px 12px 10px; min-width: 0; }
 legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
 .linha-campos { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0; }

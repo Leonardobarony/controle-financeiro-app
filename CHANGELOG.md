@@ -4,6 +4,18 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-09
 
+### Lançar a fatura sem arquivo do banco, e excluir cartão
+- O botão "Lançar fatura" tem duas abas: Importar arquivo (como antes) e Digitar à mão, com editar e
+  excluir compras.
+- Modelo de Excel por cartão, para carregar vários meses de uma vez. Reenviar o arquivo não duplica.
+- Parcelas: informe a quantidade (ex.: 10) e o valor de cada prestação; as próximas vão sozinhas para
+  os meses seguintes. "3/10" serve para compra já em andamento.
+- Arquivo do banco que traga uma compra já digitada não a repete.
+- Sobra: em cartão com fatura digitada ou importada ainda aberta, conta o maior entre o orçado e o
+  lançado. Cartões do Organizze não mudam.
+- Cartões: novo botão "Excluir cartão", com backup antes. Item do orçamento pago no cartão impede a
+  exclusão.
+
 ### Backup extra e restaurar pelo app
 - Novo em Configurações > Dados e backup: pasta de backup extra (ex.: OneDrive). O app copia o banco
   para lá uma vez por dia e ao clicar em "Fazer backup agora", mantendo só os 7 últimos dias. O banco

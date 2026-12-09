@@ -70,7 +70,8 @@ powershell -ExecutionPolicy Bypass -File instalador\instalar.ps1    # copia e cr
 3. **Configurações**: e-mail e token do Organizze (ficam no Gerenciador de
    Credenciais do Windows) e **Testar conexão**. Depois, **Atualizar do Organizze**
    (no menu). Ao abrir, o app atualiza sozinho se os dados não forem de hoje.
-4. Sem Organizze: **Importar fatura (CSV ou XLSX)** em cada cartão.
+4. Sem Organizze: **Lançar fatura** em cada cartão (arquivo CSV/XLSX do banco, modelo de Excel do
+   app ou digitação à mão).
 5. **Orçamento anual**, **Controle Semanal**, **Estilo de Vida** e **Início** no dia a dia.
 
 ## Dados, backup e Excel

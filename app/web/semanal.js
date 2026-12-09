@@ -65,13 +65,15 @@ function linhasContas(d) {
 function linhaCartao(c) {
   const real = c.realizado === null ? '<span class="muted">sem dados</span>'
     : `${fmt(c.realizado)}${c.previa ? ' <span class="etiqueta sug" title="A fatura ainda não fechou">prévia</span>' : ""}`;
+  const peloOrcado = c.conta_orcado
+    ? '<br><span class="muted" title="A fatura ainda está aberta: a sobra conta o orçado, que é maior que o lançado.">sobra usa o orçado</span>' : "";
   const dif = c.diferenca === null ? "" : `<span class="${c.diferenca > 0 ? "neg" : ""}">${fmt(c.diferenca)}</span>`;
   const pct = c.diferenca_pct === null ? "" : `<span class="${c.diferenca_pct > 0 ? "neg" : ""}">${c.diferenca_pct.toLocaleString("pt-BR")}%</span>`;
   return `<tr data-cartao="${c.cartao_id}" class="${c.status !== "a_pagar" ? "fechada" : ""}">
     <td>${dataBR(c.vencimento) || '<span class="muted">sem dia</span>'}</td>
     <td><a href="#" data-compras="${c.cartao_id}">${esc(c.nome)}</a>
-      <button class="mini" data-importar="${c.cartao_id}" data-nome="${esc(c.nome)}" title="Importar fatura (CSV ou XLSX)">importar</button></td>
-    <td class="num">${fmt(c.orcado)}</td><td class="num">${real}</td><td class="num">${dif}</td><td class="num">${pct}</td>
+      <button class="mini" data-importar="${c.cartao_id}" data-nome="${esc(c.nome)}" title="Importar o arquivo da fatura ou digitar as compras">lançar fatura</button></td>
+    <td class="num">${fmt(c.orcado)}</td><td class="num">${real}${peloOrcado}</td><td class="num">${dif}</td><td class="num">${pct}</td>
     <td>${seletorStatus(STATUS_CONTA, c.status)}</td>
     <td><input type="date" name="data_pagamento" value="${c.data_pagamento || ""}" ${c.status === "pago" ? "" : "disabled"}></td>
     <td><input name="valor_pago" class="valor" value="${c.valor_pago_cents !== null ? numBR(c.valor_pago_cents) : ""}" ${c.status === "pago" ? "" : "disabled"}></td>
@@ -127,7 +129,7 @@ function desenharMes(el, d) {
       <thead><tr><th>Vencimento</th><th>Cartão</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th><th class="num">%</th><th>Status</th><th>Pago em</th><th>Valor pago</th></tr></thead>
       <tbody>${d.cartoes.map(linhaCartao).join("") || '<tr><td colspan="9" class="vazio-linha">Nenhum cartão ativo. <a href="#cartoes">Cadastrar cartão</a></td></tr>'}</tbody>
     </table></div>
-    <p class="muted">Orçado = soma dos itens do orçamento pagos nesse cartão, de qualquer grupo. Realizado = fatura que vence neste mês (vem do Organizze ou da importação de fatura).</p>
+    <p class="muted">Orçado = soma dos itens do orçamento pagos nesse cartão, de qualquer grupo. Realizado = fatura que vence neste mês (vem do Organizze, de arquivo ou digitada). Fatura digitada ou importada ainda aberta conta o maior entre orçado e realizado.</p>
 
     <h2>Resumo</h2>
     <div class="cartoes-resumo">

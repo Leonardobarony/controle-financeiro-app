@@ -1,23 +1,28 @@
-"""Rotas da importação de fatura (CSV/XLSX) por cartão."""
+"""Rotas da fatura por cartão: importação de arquivo (CSV/XLSX) e lançamento à mão."""
 from __future__ import annotations
 
 import base64
-from datetime import date
+import re
+from datetime import date, datetime
 
-from app import faturas
+from app import backup, fatura_modelo, faturas
 from app import importar_fatura as imp
 from app.api import ErroUsuario, rota
 from app.api_orcamento import _int, _mes
 
 
-def _tabela(c: dict) -> dict:
+def _arquivo(c: dict) -> tuple[str, bytes]:
     arq = c.get("arquivo") or {}
     try:
-        dados = base64.b64decode(arq.get("b64") or "")
+        return arq.get("nome") or "", base64.b64decode(arq.get("b64") or "")
     except ValueError:
         raise ErroUsuario("Arquivo inválido.")
+
+
+def _tabela(c: dict) -> dict:
+    nome, dados = _arquivo(c)
     try:
-        return imp.ler_tabela(arq.get("nome") or "", dados, (c.get("mapa") or {}).get("aba") or c.get("aba"))
+        return imp.ler_tabela(nome, dados, (c.get("mapa") or {}).get("aba") or c.get("aba"))
     except imp.ErroArquivo as e:
         raise ErroUsuario(str(e))
 
@@ -40,8 +45,13 @@ def _mes_sugerido(cartao, hoje: date | None = None) -> tuple[int, int]:
 
 @rota("POST", "/api/fatura_import/ler")
 def ler(con, params, c):
-    t = _tabela(c)
     cartao = _cartao(con, c)
+    modelo = fatura_modelo.abrir_modelo(*_arquivo(c))
+    if modelo:  # o modelo do app não precisa mapear colunas nem escolher o mês
+        _manual(fatura_modelo.previa, con, cartao, modelo, set())  # recusa cartão do Organizze já aqui
+        outro = modelo["cartao"] if modelo["cartao"] != cartao["nome"] else None
+        return {"modelo": True, "outro_cartao": outro}
+    t = _tabela(c)
     ano, mes = _mes_sugerido(cartao)
     perfis = imp.perfis(con)
     ultimo = con.execute("SELECT valor FROM config WHERE chave = ?", (f"perfil_cartao:{cartao['id']}",)).fetchone()
@@ -54,8 +64,12 @@ def ler(con, params, c):
 
 
 def _processar(con, c, gravar: bool):
-    t = _tabela(c)
     cartao = _cartao(con, c)
+    modelo = fatura_modelo.abrir_modelo(*_arquivo(c))
+    if modelo:
+        excluir = {int(i) for i in c.get("excluir") or []}
+        return _manual(fatura_modelo.confirmar if gravar else fatura_modelo.previa, con, cartao, modelo, excluir)
+    t = _tabela(c)
     ano, mes = _int(c.get("ano"), "Ano"), _mes(c.get("mes"))
     try:
         linhas = imp.interpretar(t, c.get("mapa") or {}, ano, mes)
@@ -83,6 +97,61 @@ def previa(con, params, c):
 @rota("POST", "/api/fatura_import/confirmar")
 def confirmar(con, params, c):
     return _processar(con, c, gravar=True)
+
+
+def _manual(funcao, *args):
+    try:
+        return funcao(*args)
+    except imp.ErroArquivo as e:
+        raise ErroUsuario(str(e))
+
+
+@rota("POST", "/api/fatura_modelo/baixar")
+def baixar_modelo(con, params, c):
+    from app.api_painel import _ULTIMA_EXPORTACAO
+    nome = _cartao(con, c)["nome"]
+    seguro = re.sub(r'[\\/:*?"<>|]', "-", nome)
+    # com data e hora: baixar de novo não apaga um arquivo já preenchido
+    destino = backup._pasta_saida() / f"Fatura {seguro} {datetime.now():%Y-%m-%d %H%M%S}.xlsx"
+    try:
+        fatura_modelo.gerar_modelo(nome, destino)
+    except OSError as e:
+        raise ErroUsuario(f"Não consegui salvar o modelo: {e}")
+    _ULTIMA_EXPORTACAO["pasta"] = str(destino.parent)
+    return {"arquivo": str(destino)}
+
+
+@rota("GET", "/api/compras/manual")
+def manual(con, params, c):
+    p = params or {}
+    cartao = _cartao(con, p)
+    ano, mes = (_int(p["ano"], "Ano"), _mes(p.get("mes"))) if p.get("ano") else _mes_sugerido(cartao)
+    f = faturas.compras_da_fatura(con, cartao["id"], ano, mes)
+    compras = sorted((x for g in f["categorias"] for x in g["compras"]), key=lambda x: (x["data"], x["id"]))
+    for x in compras:
+        x["tem_seguintes"] = bool(imp.parcelas_seguintes(con, x))
+    categorias = [r[0] for r in con.execute(
+        "SELECT DISTINCT categoria FROM compras WHERE categoria IS NOT NULL AND categoria != '' ORDER BY categoria")]
+    return {"ano": ano, "mes": mes, "fonte": cartao["fonte"], "editavel": cartao["fonte"] == "importacao", "compras": compras,
+            "total": f["fatura"]["total_cents"] if f["fatura"] else 0, "categorias": categorias}
+
+
+@rota("POST", "/api/compras/lancar")
+def lancar(con, params, c):
+    return _manual(imp.lancar_manual, con, _cartao(con, c), _int(c.get("ano"), "Ano"), _mes(c.get("mes")),
+                   c.get("linhas") or [])
+
+
+@rota("POST", "/api/compras/editar")
+def editar(con, params, c):
+    _manual(imp.editar_compra, con, _int(c.get("id"), "Compra"), c, bool(c.get("seguintes")))
+    return {"ok": True}
+
+
+@rota("POST", "/api/compras/excluir")
+def excluir(con, params, c):
+    _manual(imp.excluir_compra, con, _int(c.get("id"), "Compra"), bool(c.get("seguintes")))
+    return {"ok": True}
 
 
 @rota("GET", "/api/fatura_import/perfis")

@@ -3,6 +3,9 @@
 Fluxo: ler o arquivo -> mapear colunas -> prévia -> confirmar. O mapeamento pode ser salvo por
 banco (perfil). Compras já importadas não se repetem: a chave é data + descrição + valor +
 parcela (+ quantas vezes a mesma compra aparece no arquivo).
+
+Também há o lançamento à mão (para o banco que não gera arquivo): a compra parcelada vai para as
+faturas dos meses seguintes. A origem "man:<série>:<n>" liga as parcelas de uma mesma compra.
 """
 from __future__ import annotations
 
@@ -13,6 +16,8 @@ import io
 import json
 import re
 import sqlite3
+import uuid
+from collections import Counter
 from datetime import date, datetime, timedelta
 
 from app.db import Transacao
@@ -202,9 +207,23 @@ def _datas_fatura(cartao, ano: int, mes: int) -> tuple[str | None, str | None]:
     return venc, fech
 
 
+def _chave_digitada(data: str, descricao: str, valor: int, parcela: str | None) -> tuple:
+    """Para reconhecer no arquivo uma compra digitada. Parcelada: a data não conta (cada banco usa uma)
+    e o "2/3" que o banco escreve na descrição é ignorado."""
+    if parcela:
+        descricao = RE_PARCELA.sub(" ", descricao)
+    texto = " ".join(re.sub(r"[\W_]+", " ", normalizar(descricao)).split())
+    return None if parcela else data, texto, valor, parcela
+
+
 def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
            excluir: set[int]) -> dict:
     existentes = {r[0] for r in con.execute("SELECT origem_id FROM compras WHERE cartao_id = ?", (cartao_id,))}
+    # compra já digitada nesta fatura: o arquivo não a repete (cada digitada cobre uma linha)
+    digitadas = Counter(
+        _chave_digitada(r["data"], r["descricao"], r["valor_cents"], r["parcela"]) for r in con.execute(
+            "SELECT c.* FROM compras c JOIN faturas f ON f.id = c.fatura_id WHERE c.cartao_id = ? AND f.ano = ? "
+            "AND f.mes = ? AND c.origem_id LIKE 'man:%'", (cartao_id, ano, mes)))
     novas = 0
     total_novas = 0
     for l in linhas:
@@ -213,6 +232,9 @@ def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: 
         if l["idx"] in excluir:
             l["status"] = "excluida"
         elif l["chave"] in existentes:
+            l["status"] = "duplicada"
+        elif digitadas[chave := _chave_digitada(l["data"], l["descricao"], l["valor_cents"], l["parcela"])] > 0:
+            digitadas[chave] -= 1
             l["status"] = "duplicada"
         else:
             novas += 1
@@ -227,17 +249,35 @@ def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: 
             "total_fatura_atual": total_atual, "total_fatura_depois": total_atual + total_novas}
 
 
+def _garantir_fatura(con, cartao, ano: int, mes: int) -> sqlite3.Row:
+    """A fatura do cartão no mês, criada vazia se ainda não existir."""
+    venc, fech = _datas_fatura(cartao, ano, mes)
+    con.execute("INSERT INTO faturas (cartao_id, ano, mes, vencimento, fechamento, total_cents, fonte) "
+                "VALUES (?, ?, ?, ?, ?, 0, 'importacao') ON CONFLICT (cartao_id, ano, mes) DO NOTHING",
+                (cartao["id"], ano, mes, venc, fech))
+    return con.execute("SELECT * FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?",
+                       (cartao["id"], ano, mes)).fetchone()
+
+
+def _assumir(con, fatura_id: int) -> None:
+    """Fatura sincronizada antes de o cartão deixar o Organizze: ao ser alterada à mão, passa a ser digitada."""
+    con.execute("UPDATE faturas SET fonte = 'importacao' WHERE id = ?", (fatura_id,))
+
+
+def _recalcular(con, fatura_id: int) -> int:
+    total = con.execute("SELECT COALESCE(SUM(valor_cents), 0) FROM compras WHERE fatura_id = ?",
+                        (fatura_id,)).fetchone()[0]
+    con.execute("UPDATE faturas SET total_cents = ?, atualizado_em = datetime('now', 'localtime') WHERE id = ?",
+                (total, fatura_id))
+    return total
+
+
 def confirmar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
               excluir: set[int]) -> dict:
     p = previa(con, cartao_id, ano, mes, linhas, excluir)
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
-    venc, fech = _datas_fatura(cartao, ano, mes)
     with Transacao(con):
-        con.execute("INSERT INTO faturas (cartao_id, ano, mes, vencimento, fechamento, total_cents, fonte) "
-                    "VALUES (?, ?, ?, ?, ?, 0, 'importacao') ON CONFLICT (cartao_id, ano, mes) DO NOTHING",
-                    (cartao_id, ano, mes, venc, fech))
-        fid = con.execute("SELECT id FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?",
-                          (cartao_id, ano, mes)).fetchone()[0]
+        fid = _garantir_fatura(con, cartao, ano, mes)["id"]
         for l in p["linhas"]:
             if l["status"] != "nova":
                 continue
@@ -245,11 +285,131 @@ def confirmar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linha
                         "origem_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (cartao_id, origem_id) DO NOTHING",
                         (fid, cartao_id, l["data"], l["descricao"], l["valor_cents"], l["parcela"], l["categoria"],
                          l["chave"]))
-        total = con.execute("SELECT COALESCE(SUM(valor_cents), 0) FROM compras WHERE fatura_id = ?", (fid,)).fetchone()[0]
-        con.execute("UPDATE faturas SET total_cents = ?, atualizado_em = datetime('now', 'localtime') WHERE id = ?",
-                    (total, fid))
+        total = _recalcular(con, fid)
     p["total_fatura_depois"] = total
     return p
+
+
+# ---------------------------------------------------------------- lançamento à mão
+RE_PARCELA_DIGITADA = re.compile(r"(\d{1,2})\s*/\s*(\d{1,2})")
+
+
+def _campos(d: dict, ano: int, mes: int) -> dict:
+    """Valida o que foi digitado: data, descrição, valor (texto em reais) e categoria."""
+    try:
+        data = ler_data(d.get("data") or "", "auto", ano, mes)
+    except ValueError:
+        raise ErroArquivo("data inválida. Ex.: 05/03")
+    descricao = str(d.get("descricao") or "").strip()
+    if not descricao:
+        raise ErroArquivo("escreva a descrição.")
+    try:
+        valor = para_centavos(str(d.get("valor") or ""))
+    except ValueError:
+        valor = 0
+    if not valor:
+        raise ErroArquivo("valor inválido. Ex.: 150,00")
+    return {"data": data.isoformat(), "descricao": descricao, "valor_cents": valor,
+            "categoria": str(d.get("categoria") or "").strip() or None}
+
+
+def _parcela_digitada(texto: object) -> tuple[int, int]:
+    """(parcela desta fatura, total). Quantidade de parcelas: '10' -> (1, 10). Compra que já vinha
+    sendo paga: '3/10' -> (3, 10). Vazio ou '1' -> (1, 1), à vista."""
+    t = "" if texto is None else str(texto).strip()
+    if not t:
+        return 1, 1
+    if re.fullmatch(r"0?[1-9]|[1-9]\d", t):
+        return 1, int(t)
+    m = RE_PARCELA_DIGITADA.fullmatch(t)
+    if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
+        raise ErroArquivo("parcelas: escreva em quantas vezes, ex.: 10")
+    return int(m.group(1)), int(m.group(2))
+
+
+def _mais_meses(ano: int, mes: int, n: int) -> tuple[int, int]:
+    t = ano * 12 + mes - 1 + n
+    return t // 12, t % 12 + 1
+
+
+def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict]) -> dict:
+    """Grava as compras digitadas na fatura do mês. Parcelada: também as parcelas que faltam, uma em
+    cada fatura seguinte. Tudo ou nada: valida todas as linhas antes de gravar."""
+    if cartao["fonte"] != "importacao":
+        raise ErroArquivo("Este cartão vem do Organizze. Para digitar, mude a fonte dele em Cartões.")
+    if not linhas:
+        raise ErroArquivo("Preencha pelo menos uma compra.")
+    prontas = []
+    for i, d in enumerate(linhas, 1):
+        if not any(str(v or "").strip() for v in d.values()):
+            continue  # linha em branco na tela: não grava, mas conta na numeração
+        try:
+            prontas.append((_campos(d, ano, mes), *_parcela_digitada(d.get("parcela"))))
+        except ErroArquivo as e:
+            raise ErroArquivo(f"Linha {i}: {e}") from e
+    if not prontas:
+        raise ErroArquivo("Preencha pelo menos uma compra.")
+
+    ultimo = 0
+    with Transacao(con):
+        for c, atual, de in prontas:
+            serie = f"man:{uuid.uuid4().hex}"
+            ultimo = max(ultimo, de - atual)
+            for n in range(atual, de + 1):
+                f = _garantir_fatura(con, cartao, *_mais_meses(ano, mes, n - atual))
+                _assumir(con, f["id"])
+                con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, parcela, "
+                            "categoria, origem_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            (f["id"], cartao["id"], c["data"], c["descricao"], c["valor_cents"],
+                             f"{n}/{de}" if de > 1 else None, c["categoria"], f"{serie}:{n}" if de > 1 else serie))
+                _recalcular(con, f["id"])
+    ate = _mais_meses(ano, mes, ultimo)
+    return {"novas": len(prontas), "parcelas_ate": {"ano": ate[0], "mes": ate[1]} if ultimo else None}
+
+
+def _compra_editavel(con, compra_id: int) -> sqlite3.Row:
+    c = con.execute("SELECT c.*, f.ano, f.mes, k.fonte FROM compras c JOIN faturas f ON f.id = c.fatura_id "
+                    "JOIN cartoes k ON k.id = c.cartao_id WHERE c.id = ?", (compra_id,)).fetchone()
+    if c is None:
+        raise ErroArquivo("Compra não encontrada.")
+    if c["fonte"] != "importacao":
+        raise ErroArquivo("Compras do Organizze são alteradas no Organizze.")
+    return c
+
+
+def parcelas_seguintes(con, compra) -> list[sqlite3.Row]:
+    """As próximas parcelas da mesma compra digitada (vazio se à vista ou vinda de arquivo)."""
+    partes = compra["origem_id"].split(":")
+    if partes[0] != "man" or len(partes) != 3:
+        return []
+    return [r for r in con.execute("SELECT * FROM compras WHERE cartao_id = ? AND origem_id LIKE ?",
+                                   (compra["cartao_id"], f"man:{partes[1]}:%"))
+            if int(r["origem_id"].split(":")[2]) > int(partes[2])]
+
+
+def editar_compra(con, compra_id: int, dados: dict, seguintes: bool = False) -> None:
+    """O número da parcela não muda. seguintes=True leva a mudança às próximas parcelas."""
+    with Transacao(con):
+        compra = _compra_editavel(con, compra_id)
+        c = _campos(dados, compra["ano"], compra["mes"])
+        for alvo in [compra, *(parcelas_seguintes(con, compra) if seguintes else [])]:
+            con.execute("UPDATE compras SET data = ?, descricao = ?, valor_cents = ?, categoria = ? WHERE id = ?",
+                        (c["data"], c["descricao"], c["valor_cents"], c["categoria"], alvo["id"]))
+            _assumir(con, alvo["fatura_id"])
+            _recalcular(con, alvo["fatura_id"])
+
+
+def excluir_compra(con, compra_id: int, seguintes: bool = False) -> None:
+    """A fatura que fica sem nenhuma compra é apagada (o mês volta a ficar sem dados)."""
+    with Transacao(con):
+        compra = _compra_editavel(con, compra_id)
+        for alvo in [compra, *(parcelas_seguintes(con, compra) if seguintes else [])]:
+            con.execute("DELETE FROM compras WHERE id = ?", (alvo["id"],))
+            _assumir(con, alvo["fatura_id"])
+            if con.execute("SELECT 1 FROM compras WHERE fatura_id = ?", (alvo["fatura_id"],)).fetchone():
+                _recalcular(con, alvo["fatura_id"])
+            else:
+                con.execute("DELETE FROM faturas WHERE id = ?", (alvo["fatura_id"],))
 
 
 # ---------------------------------------------------------------- perfis (mapeamento por banco)

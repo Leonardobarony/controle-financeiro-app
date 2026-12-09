@@ -72,7 +72,7 @@ def valor_efetivo(status: str, previsto: int, pago: int | None) -> int:
     return previsto
 
 
-def fatura_realizada(con, cartao_id: int, ano: int, mes: int) -> tuple[int | None, bool]:
+def fatura_realizada(con, cartao_id: int, ano: int, mes: int, hoje: date | None = None) -> tuple[int | None, bool]:
     """(total da fatura que vence neste mês, é prévia?). Sem dados -> (None, False).
     A fonte (Organizze ou importação) entra nas etapas 4 e 5."""
     tem = con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'faturas'").fetchone()
@@ -82,7 +82,7 @@ def fatura_realizada(con, cartao_id: int, ano: int, mes: int) -> tuple[int | Non
                     (cartao_id, ano, mes)).fetchone()
     if r is None:
         return None, False
-    return r["total_cents"], not fatura_fechada(r["fechamento"])
+    return r["total_cents"], not fatura_fechada(r["fechamento"], hoje)
 
 
 def fatura_fechada(fechamento: str | None, hoje: date | None = None) -> bool:
@@ -90,6 +90,16 @@ def fatura_fechada(fechamento: str | None, hoje: date | None = None) -> bool:
     if not fechamento:
         return False
     return (hoje or date.today()).isoformat() > fechamento
+
+
+def importada_aberta(con, cartao_id: int, ano: int, mes: int, hoje: date | None = None) -> bool:
+    """Fatura digitada ou importada de arquivo que ainda vai receber compras: até o fechamento ou,
+    sem dia de fechamento, até o vencimento (sem os dois, até o fim do mês)."""
+    r = con.execute("SELECT k.fonte, f.fechamento, f.vencimento FROM faturas f JOIN cartoes k ON k.id = f.cartao_id "
+                    "WHERE f.cartao_id = ? AND f.ano = ? AND f.mes = ?", (cartao_id, ano, mes)).fetchone()
+    if r is None or r["fonte"] != "importacao":
+        return False
+    return not fatura_fechada(r["fechamento"] or r["vencimento"] or data_no_mes(ano, mes, 31), hoje)
 
 
 def orcado_cartao(con, cartao_id: int, ano: int, mes: int) -> int:
@@ -111,7 +121,7 @@ def _por_data_e_nome(linha: dict) -> tuple:
 
 
 # ---------------------------------------------------------------- visão do mês
-def ver_mes(con: sqlite3.Connection, ano: int, mes: int) -> dict:
+def ver_mes(con: sqlite3.Connection, ano: int, mes: int, hoje: date | None = None) -> dict:
     gerar_mes(con, ano, mes)
     linhas = []
     for r in con.execute(
@@ -132,16 +142,21 @@ def ver_mes(con: sqlite3.Connection, ano: int, mes: int) -> dict:
     cartoes = []
     for c in con.execute("SELECT * FROM cartoes WHERE ativo = 1 ORDER BY ordem, id").fetchall():
         orcado = orcado_cartao(con, c["id"], ano, mes)
-        realizado, previa = fatura_realizada(con, c["id"], ano, mes)
+        realizado, previa = fatura_realizada(con, c["id"], ano, mes, hoje)
         st = con.execute("SELECT * FROM cartoes_mes WHERE cartao_id = ? AND ano = ? AND mes = ?",
                          (c["id"], ano, mes)).fetchone()
         status = st["status"] if st else "a_pagar"
         base = realizado if realizado is not None else orcado
+        # fatura digitada/importada ainda aberta: o que falta lançar não vira sobra
+        conta_orcado = realizado is not None and orcado > realizado and importada_aberta(con, c["id"], ano, mes, hoje)
+        if conta_orcado:
+            base = orcado
         dif = None if realizado is None else realizado - orcado
         venc = data_no_mes(ano, mes, c["dia_vencimento"])
         cartoes.append({
             "cartao_id": c["id"], "nome": c["nome"], "fonte": c["fonte"], "vencimento": venc,
             "orcado": orcado, "realizado": realizado, "previa": previa, "diferenca": dif,
+            "conta_orcado": conta_orcado and status == "a_pagar",
             "diferenca_pct": None if dif is None or not orcado else round(dif * 100 / orcado, 1),
             "status": status, "data_pagamento": st["data_pagamento"] if st else None,
             "valor_pago_cents": st["valor_pago_cents"] if st else None,
@@ -204,12 +219,15 @@ def atualizar_linha(con, linha_id: int, status: str, data_pagamento: str | None,
 
 
 def atualizar_cartao(con, cartao_id: int, ano: int, mes: int, status: str, data_pagamento: str | None,
-                     valor_pago: int | None) -> None:
+                     valor_pago: int | None, hoje: date | None = None) -> None:
     if status == "pago":
         data_pagamento = data_pagamento or date.today().isoformat()
         if valor_pago is None:
+            # o mesmo valor que a tela mostra como "a pagar"
             realizado, _ = fatura_realizada(con, cartao_id, ano, mes)
-            valor_pago = realizado if realizado is not None else orcado_cartao(con, cartao_id, ano, mes)
+            orcado = orcado_cartao(con, cartao_id, ano, mes)
+            usa_orcado = realizado is None or (orcado > realizado and importada_aberta(con, cartao_id, ano, mes, hoje))
+            valor_pago = orcado if usa_orcado else realizado
     else:
         data_pagamento, valor_pago = None, None
     with Transacao(con):

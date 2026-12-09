@@ -85,9 +85,10 @@ PAGINAS.cartoes = async (el) => {
       ${remotos.map((r) => `<option value="${r.id}" ${r.id === c.organizze_id ? "selected" : ""}>${esc(r.nome)} (vence dia ${r.vencimento ?? "?"})</option>`).join("")}
       ${c.organizze_id && !remotos.some((r) => r.id === c.organizze_id) ? `<option value="${c.organizze_id}" selected>vinculado (id ${c.organizze_id})</option>` : ""}
     </select>`;
+  // cada cartão é um <tbody>: os campos numa linha e os botões embaixo, para caber na janela
   const linha = (c) => `
-    <tr data-id="${c.id ?? ""}">
-      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" class="larg-g"></td>
+    <tbody data-id="${c.id ?? ""}"><tr class="campos-cartao">
+      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" class="larg-m"></td>
       <td><input name="dia_fechamento" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
       <td><input name="dia_vencimento" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
       <td><select name="fonte">
@@ -97,25 +98,28 @@ PAGINAS.cartoes = async (el) => {
       <td>${selOrg(c)}</td>
       <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="${c.fonte === "importacao" ? "digite" : "do Organizze"}" class="larg-p" title="${c.limite_manual ? "Digitado por você" : "Vem do Organizze (deixe vazio para manter)"}"></td>
       <td><label><input name="ativo" type="checkbox" ${c.ativo !== 0 ? "checked" : ""}> ativo</label></td>
-      <td><button data-salvar>Salvar</button></td>
-      <td>${c.id ? `<button data-importar="${c.id}" data-nome="${esc(c.nome)}">Importar fatura (CSV ou XLSX)</button>` : ""}</td>
-    </tr>`;
+    </tr>
+    <tr><td colspan="7"><div class="botoes-cartao"><button data-salvar>${c.id ? "Salvar" : "Cadastrar cartão"}</button>${c.id ? `
+        <button data-importar="${c.id}" data-nome="${esc(c.nome)}" title="Importar o arquivo da fatura ou digitar as compras">Lançar fatura</button>
+        <button class="perigo" data-excluir="${c.id}" aria-label="Excluir o cartão ${esc(c.nome)}">Excluir cartão</button>` : ""}</div></td></tr></tbody>`;
   el.innerHTML = `<h1>Cartões</h1>
     <p class="sub">Os cartões entram no orçamento e na sobra do mês. Dia de fechamento e vencimento definem o mês da fatura.</p>
-    <div class="tabela"><table>
-      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th>Cartão no Organizze</th><th>Limite (R$)</th><th></th><th></th><th></th></tr></thead>
-      <tbody>${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}</tbody>
+    <div class="tabela cartoes"><table>
+      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th>Cartão no Organizze</th><th>Limite (R$)</th><th></th></tr></thead>
+      ${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}
     </table></div>
     <p class="muted">A última linha em branco serve para cadastrar um cartão novo. "Cartão no Organizze" diz de qual cartão vêm as faturas:
-      mudar o nome aqui não muda esse vínculo. Depois de trocar o vínculo, clique em Atualizar do Organizze.</p>`;
+      mudar o nome aqui não muda esse vínculo. Depois de trocar o vínculo, clique em Atualizar do Organizze.
+      Para só esconder um cartão sem perder o histórico, desmarque "ativo" em vez de excluir.</p>`;
   el.addEventListener("click", async (ev) => {
     if (ev.target.matches("[data-importar]")) return abrirImportacao(+ev.target.dataset.importar, ev.target.dataset.nome);
+    if (ev.target.matches("[data-excluir]")) return confirmarExclusaoCartao(+ev.target.dataset.excluir);
     if (!ev.target.matches("[data-salvar]")) return;
-    const tr = ev.target.closest("tr");
-    const v = (n) => tr.querySelector(`[name=${n}]`);
+    const cartao = ev.target.closest("tbody");
+    const v = (n) => cartao.querySelector(`[name=${n}]`);
     try {
       await api("/api/cartoes/salvar", { json: {
-        id: tr.dataset.id || null, nome: v("nome").value, dia_fechamento: v("dia_fechamento").value,
+        id: cartao.dataset.id || null, nome: v("nome").value, dia_fechamento: v("dia_fechamento").value,
         dia_vencimento: v("dia_vencimento").value, fonte: v("fonte").value, ativo: v("ativo").checked,
         organizze_id: v("organizze_id").value || null, limite: v("limite").value } });
       avisar("Cartão salvo.");
@@ -123,6 +127,38 @@ PAGINAS.cartoes = async (el) => {
     } catch (e) { avisar(e.message, true); }
   });
 };
+
+async function confirmarExclusaoCartao(id) {
+  const dlg = $("#dlgGlobal");
+  let u;
+  try { u = await api(`/api/cartoes/uso?id=${id}`); } catch (e) { return avisar(e.message, true); }
+  const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
+  dlg.innerHTML = `<div class="dlg-corpo">
+    <h2>Excluir o cartão ${esc(u.nome)}?</h2>
+    ${u.itens.length
+      ? `<p>Ainda não dá para excluir: estes itens do orçamento usam este cartão.</p>
+         <ul class="lista">${u.itens.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
+         <p>Troque a forma de pagamento deles no <a href="#orcamento" data-ir>Orçamento</a> e volte aqui.</p>`
+      : `<p>Serão apagados o cartão, ${n(u.faturas, "fatura", "faturas")} e ${n(u.compras, "compra", "compras")}. Não dá para desfazer pela tela (o app guarda um backup antes).</p>
+         <p class="muted">Para só esconder o cartão e manter o histórico, cancele e desmarque "ativo".</p>`}
+    <div class="acoes fim"><button id="excCancelar">${u.itens.length ? "Fechar" : "Cancelar"}</button>
+      ${u.itens.length ? "" : '<button class="perigo cheio" id="excOk">Excluir cartão</button>'}</div></div>`;
+  dlg.showModal();
+  $("#excCancelar", dlg).onclick = () => dlg.close();
+  const ir = $("[data-ir]", dlg);
+  if (ir) ir.onclick = () => dlg.close();
+  const ok = $("#excOk", dlg);
+  if (ok) ok.onclick = async () => {
+    ok.disabled = true;
+    try {
+      await api("/api/cartoes/excluir", { json: { id } });
+      RASCUNHOS.delete(id); // o número do cartão pode ser reaproveitado por um novo
+      dlg.close();
+      avisar("Cartão excluído.");
+      abrir();
+    } catch (e) { ok.disabled = false; avisar(e.message, true); }
+  };
+}
 
 // ---------- Importar planilha + revisão
 function relatorioHTML(r, quando) {

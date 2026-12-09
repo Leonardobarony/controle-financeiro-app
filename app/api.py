@@ -110,6 +110,44 @@ def salvar_cartao(con, params, c):
     return listar_cartoes(con, None, None)
 
 
+def _cartao_existente(con, valor) -> sqlite3.Row:
+    try:
+        cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (int(valor),)).fetchone()
+    except (TypeError, ValueError):
+        cartao = None
+    if cartao is None:
+        raise ErroUsuario("Cartão não encontrado.")
+    return cartao
+
+
+@rota("GET", "/api/cartoes/uso")
+def uso_cartao(con, params, c):
+    """O que está ligado ao cartão, para a confirmação de exclusão."""
+    cartao = _cartao_existente(con, (params or {}).get("id"))
+    cid = cartao["id"]
+    itens = [r["nome"] for r in con.execute(
+        "SELECT nome FROM itens WHERE cartao_id = ? OR valor_de_fatura_cartao_id = ?", (cid, cid))]
+    contar = lambda tabela: con.execute(f"SELECT COUNT(*) FROM {tabela} WHERE cartao_id = ?", (cid,)).fetchone()[0]
+    return {"nome": cartao["nome"], "itens": sorted(itens, key=orc.chave_item),
+            "faturas": contar("faturas"), "compras": contar("compras")}
+
+
+@rota("POST", "/api/cartoes/excluir")
+def excluir_cartao(con, params, c):
+    """Definitivo: leva junto faturas, compras e pagamentos do cartão. Item do orçamento que ainda
+    usa o cartão bloqueia, para não ficar sem forma de pagamento sem a pessoa saber."""
+    cid = _cartao_existente(con, c.get("id"))["id"]
+    itens = uso_cartao(con, {"id": cid}, None)["itens"]
+    if itens:
+        raise ErroUsuario(f"Há itens do orçamento neste cartão: {', '.join(itens)}. "
+                          "Troque a forma de pagamento deles antes de excluir.")
+    backup.copiar_antes_de_excluir(con)
+    with Transacao(con):
+        con.execute("DELETE FROM cartoes WHERE id = ?", (cid,))  # faturas, compras e pagamentos saem em cascata
+        con.execute("DELETE FROM config WHERE chave = ?", (f"perfil_cartao:{cid}",))
+    return listar_cartoes(con, None, None)
+
+
 # ---------------------------------------------------------------- importação da planilha
 @rota("POST", "/api/importar/planilha")
 def importar_planilha(con, params, corpo):
