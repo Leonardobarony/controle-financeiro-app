@@ -52,6 +52,8 @@ com pywebview. Fale em português.
   `$env:CF_DADOS = "<pasta temporária>"`.
 - `CF_DADOS` não isola as credenciais: com token salvo e cartão ativo de fonte Organizze, abrir a
   interface sincroniza sozinho se ainda não sincronizou no dia.
+- `CF_DADOS` também não isola as exportações: os arquivos Excel (inclusive o modelo de fatura) vão
+  para a pasta Downloads real.
 - `instalador\instalar.ps1` fecha o app se estiver aberto e substitui a instalação.
 - Não há linter configurado. `construir.ps1` roda os testes antes do build.
 
@@ -70,7 +72,7 @@ com pywebview. Fale em português.
 - Upload de arquivo tem dois formatos: a planilha vai como bytes crus (`api(..., {arquivo})`,
   cabeçalho `X-Arquivo`); a fatura vai em JSON com `arquivo: {nome, b64}`.
 - `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
-- `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: CSV/XLSX. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
+- `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: fatura por CSV/XLSX e digitada à mão; `app/fatura_modelo.py`: modelo de Excel por cartão. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), pasta extra opcional (7), restauração, cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
 - Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
   (linhas inteiras de comentário são removidas antes).
 - GET também grava: `mes.ver_mes` chama `gerar_mes` (usado pelo Controle Semanal e pelo Início).
@@ -109,6 +111,15 @@ com pywebview. Fale em português.
   No Controle Semanal, por vencimento e depois nome, sem exceção para "Outros".
 - Sem dupla contagem: item com forma de pagamento = cartão entra no ORÇADO do cartão e nunca vira conta.
 - Os três cartões (inclusive o da mãe) entram no orçamento e na sobra.
+- Digitar, editar ou excluir compra (e o modelo de Excel) só em cartão com `fonte = 'importacao'`.
+- `compras.origem_id` = `man:<série>` (à vista) ou `man:<série>:<n>` (parcela). É o que liga as
+  parcelas e evita que um arquivo do banco repita o que foi digitado.
+- `faturas.total_cents` é gravado, não calculado: ao mexer em `compras`, use `_assumir` e
+  `_recalcular` (`importar_fatura.py`). Fatura que fica sem compras ao excluir é apagada.
+- Fatura de fonte importação ainda aberta conta o maior entre orçado e lançado
+  (`mes.importada_aberta`), tanto na sobra quanto no valor ao marcar como paga.
+- Excluir cartão é definitivo (faturas, compras e pagamentos saem em cascata): é bloqueado se algum
+  item usa o cartão e faz `backup.copiar_antes_de_excluir` antes.
 - API Organizze (ver CLAUDE.md do organizze-app, só leitura): Basic auth + User-Agent obrigatório,
   `/transactions` corta em 500 itens (buscar mês a mês), valores pelos campos `*_cents`,
   compras agrupadas pelo mês da fatura.
