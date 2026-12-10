@@ -23,7 +23,8 @@ com pywebview. Fale em português.
 ## Fluxo de entrega (toda alteração pedida)
 
 1. Implementar e rodar os testes.
-2. Revisar: `/code-review` sempre; `/frontend-design:frontend-design` se o diff tocar `app/web/`. Corrigir e testar de novo.
+2. Revisar o próprio diff, corrigir o que achar e testar de novo. **Não** chamar `/code-review` nem
+   `/frontend-design` por conta própria: só quando o usuário digitar o comando.
 3. Instalar a versão nova (`construir.ps1` + `instalar.ps1`), listar o que mudou e o que conferir, e **pedir ao usuário para testar. Parar aqui.**
 4. Só após "aprovado": atualizar `app/web/guia.html` (Como usar; `docs/guia.html` é cópia gerada por
    `criar_setup.ps1`, não editar à mão) e o `README.md` se afetar instalação/etapas;
@@ -61,6 +62,10 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - Sem `CF_DADOS`, `app.principal`, `app.servidor` e `app.importar_planilha` usam o banco REAL em
   `%LOCALAPPDATA%\ControleFinanceiro` (migrações novas rodam nele). Para experimentar:
   `$env:CF_DADOS = "<pasta temporária>"`.
+- Dados fictícios para ver as telas (orçamento de 2030), sem tocar no banco real:
+  `$env:CF_DADOS = "<pasta temporária>"`, depois
+  `.venv\Scripts\python -c "import sys; from tests.conftest import criar_planilha; criar_planilha(sys.argv[1])" "$env:CF_DADOS\demo.xlsx"` e
+  `.venv\Scripts\python -m app.importar_planilha "$env:CF_DADOS\demo.xlsx"`.
 - `CF_DADOS` não isola as credenciais: com token salvo e cartão ativo de fonte Organizze, abrir a
   interface sincroniza sozinho se ainda não sincronizou no dia.
 - `CF_DADOS` também não isola as exportações: os arquivos Excel (inclusive o modelo de fatura) vão
@@ -85,6 +90,9 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - Rota: `f(con, params, corpo)` devolve algo serializável. `api.ErroUsuario` vira HTTP 400 com a
   mensagem (qualquer outra exceção vira 500). POST que não é JSON chega como `{"bytes", "nome"}`.
   A conexão é uma por thread, em autocommit.
+- Os módulos de regra (`orcamento`, `mes`, `backup` etc.) levantam `ValueError`: a rota precisa
+  capturar e relançar como `ErroUsuario`, senão o usuário vê "Erro inesperado" (500).
+  Para validar entrada, reaproveite `_int`, `_mes` e `_centavos` (`api_orcamento.py`).
 - Upload de arquivo tem dois formatos: a planilha vai como bytes crus (`api(..., {arquivo})`,
   cabeçalho `X-Arquivo`); a fatura vai em JSON com `arquivo: {nome, b64}`.
 - `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
@@ -111,6 +119,8 @@ Onde a skill divergir deste arquivo, vale este arquivo:
   `app.js`/`componentes.js` usam ao carregar não pode ser declarado nos scripts das telas.
 - Cada navegação troca o `#conteudo` por um clone vazio para descartar listeners: registre os da tela
   no `el` recebido, não no `document`. Texto vindo dos dados passa por `esc()` antes do `innerHTML`.
+- Algumas ações usam `confirm()` nativo (desfazer importação, criar ano, restaurar backup, remover
+  token): ao testar por automação do navegador, ele trava a sessão.
 - Duas importações de planilha: a original e o modelo padrão (`modelo_planilha.py`).
 - Dados em `%LOCALAPPDATA%\ControleFinanceiro` (ou `CF_DADOS`).
 - No JS, a data de hoje é `hojeISO()` (`semanal.js`), não `toISOString()`: é UTC e depois das 21h já

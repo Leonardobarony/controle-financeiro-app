@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prévia — Orçamento anual (paleta Marinho &amp; Ouro)</title>
+<style>
+:root {
+  /* marca (60%) */
+  --marinho-950: #0B1626;
+  --marinho-900: #102038;
+  --marinho-800: #142844;
+  --marinho-700: #1E3A5F;
+  --marinho-500: #3D5A80;
+  --marinho-200: #C9D3E1;
+  --marinho-100: #E4E9F1;
+  --marinho-50:  #F1F4F8;
+  /* base (30%) */
+  --marfim: #F3EFE6;
+  --marfim-claro: #FAF8F3;
+  --superficie: #FFFFFF;
+  --linha: #E4DFD3;
+  --linha-forte: #CFC8B8;
+  --texto: #142033;
+  --suave: #5E6B7D;
+  /* destaque (10%) – só ação principal e item ativo */
+  --ouro: #B8904A;
+  --ouro-hover: #A47D3A;
+  --ouro-claro: #F4EAD5;
+  /* semânticas */
+  --positivo: #1E7A4F;  --positivo-claro: #E3F2EA;
+  --negativo: #B3261E;  --negativo-claro: #FBE8E6;
+  --alerta:   #A8521A;  --alerta-claro:   #FCEEE2;
+  --info:     #2F6FB0;  --info-claro:     #E6F0FA;
+  /* grupos */
+  --g-receitas: #2F6FB0; --g-essencial: #6B7A90; --g-estilo: #8E5BB5; --g-invest: #1F8A8A;
+  --raio: 10px;
+  --sombra: 0 1px 2px rgba(16,32,56,.06), 0 1px 3px rgba(16,32,56,.04);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--texto); background: var(--marfim);
+  display: grid; grid-template-columns: 228px 1fr; }
+
+/* ---------- lateral */
+.lateral { background: linear-gradient(180deg, var(--marinho-800), var(--marinho-900)); color: #DCE3EE; padding: 22px 14px; height: 100vh; display: flex; flex-direction: column; gap: 8px; }
+.marca { display: flex; gap: 10px; align-items: center; padding: 0 8px 20px; }
+.monograma { width: 34px; height: 34px; border-radius: 9px; background: var(--ouro); color: var(--marinho-900); display: grid; place-items: center; font-weight: 800; font-size: 15px; letter-spacing: -.02em; }
+.marca b { display: block; color: #fff; font-size: 15px; line-height: 1.1; }
+.marca span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #8FA2BD; }
+nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: inherit; text-decoration: none; margin-bottom: 2px; position: relative; }
+nav a svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; opacity: .85; }
+nav a:hover { background: rgba(255,255,255,.06); }
+nav a.ativo { background: rgba(255,255,255,.10); color: #fff; font-weight: 600; }
+nav a.ativo::before { content: ""; position: absolute; left: -14px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ouro); }
+.secao-nav { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #7C90AC; padding: 14px 10px 6px; }
+nav .sec a { font-size: 13px; color: #A9B8CD; padding: 6px 10px; }
+.sync { margin-top: auto; border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; }
+.sync button { width: 100%; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.22); display: flex; gap: 8px; align-items: center; justify-content: center; }
+.sync .info { font-size: 11.5px; color: #8FA2BD; margin-top: 8px; display: flex; gap: 6px; align-items: center; }
+.ponto-ok { width: 7px; height: 7px; border-radius: 50%; background: #4FBF8A; }
+
+/* ---------- conteúdo */
+main { padding: 26px 32px 40px; overflow: hidden; min-width: 0; height: 100vh; display: flex; flex-direction: column; }
+.cabecalho { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+.sobretitulo { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--suave); font-weight: 600; }
+h1 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 26px; margin: 2px 0 0; letter-spacing: -.01em; color: var(--marinho-800); }
+.acoes { display: flex; gap: 8px; align-items: center; }
+.nav-ano { display: inline-flex; align-items: center; border: 1px solid var(--linha-forte); border-radius: 8px; background: var(--superficie); overflow: hidden; }
+.nav-ano button { border: 0; background: none; padding: 7px 10px; color: var(--suave); font: inherit; }
+.nav-ano b { padding: 0 10px; font-variant-numeric: tabular-nums; }
+.bt { font: inherit; font-size: 13.5px; padding: 8px 14px; border-radius: 8px; cursor: pointer; display: inline-flex; gap: 7px; align-items: center; }
+.bt svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+.bt.sec { background: var(--superficie); color: var(--marinho-800); border: 1px solid var(--linha-forte); }
+.bt.pri { background: var(--ouro); color: var(--marinho-950); border: 1px solid var(--ouro); font-weight: 600; box-shadow: 0 1px 0 rgba(0,0,0,.08); }
+
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; box-shadow: var(--sombra); }
+.kpi .rot { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.kpi .rot i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.kpi .val { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; letter-spacing: -.01em; }
+.kpi .val small, td small { font-size: .62em; color: var(--suave); font-weight: 500; margin-right: 3px; }
+.kpi .det { font-size: 12px; color: var(--suave); margin-top: 2px; }
+.kpi.principal { background: var(--marinho-800); border-color: var(--marinho-800); color: #fff; }
+.kpi.principal .rot { color: #9FB1CB; }
+.kpi.principal .val { font-size: 28px; }
+.kpi.principal .val small { color: #9FB1CB; }
+.kpi.principal .det { color: #B9C6D8; }
+.barrinha { height: 4px; background: rgba(255,255,255,.14); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+.barrinha i { display: block; height: 100%; width: 18%; background: #7FD1A8; }
+
+.filtros { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.chips { display: flex; gap: 6px; }
+.chip { font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--linha-forte); background: var(--superficie); color: var(--texto); display: inline-flex; gap: 7px; align-items: center; }
+.chip i { width: 8px; height: 8px; border-radius: 50%; }
+.chip.on { background: var(--marinho-800); border-color: var(--marinho-800); color: #fff; }
+.legenda { font-size: 12px; color: var(--suave); display: flex; gap: 14px; align-items: center; }
+.legenda span { display: inline-flex; gap: 6px; align-items: center; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid var(--linha); }
+
+/* ---------- grade */
+.grade-wrap { flex: 1; min-height: 0; overflow: auto; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra); }
+table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-variant-numeric: tabular-nums; }
+th, td { height: 31px; padding: 0 8px; border-bottom: 1px solid #EFEBE2; white-space: nowrap; }
+thead th { position: sticky; top: 0; z-index: 5; background: var(--marfim-claro); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--suave); font-weight: 600; text-align: right; border-bottom: 1px solid var(--linha-forte); }
+th.rot { position: sticky; left: 0; z-index: 2; background: var(--superficie); text-align: left; min-width: 250px; font-weight: 500; font-size: 13px; color: var(--texto); letter-spacing: 0; text-transform: none; }
+thead th.rot { z-index: 6; background: var(--marfim-claro); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--suave); font-weight: 600; }
+td { text-align: right; min-width: 76px; font-size: 13px; }
+td.zero { color: #B4B9C2; }
+td.neg { color: var(--negativo); }
+td.tot { font-weight: 600; background: var(--marfim-claro); border-left: 1px solid var(--linha); }
+thead th.tot { border-left: 1px solid var(--linha-forte); }
+th.mes-atual { color: var(--marinho-800); box-shadow: inset 0 -3px 0 var(--ouro); }
+td.mes-atual { background: #F6F3EA; }
+tr.item:hover th.rot, tr.item:hover td { background: var(--marinho-50); }
+tr.item td.org { background: var(--info-claro); color: #1D4F7A; }
+tr.grupo th.rot, tr.grupo td { background: var(--superficie); font-weight: 700; border-bottom: 1px solid var(--linha); height: 36px; }
+tr.grupo th.rot { padding-left: 0; }
+.tit-grupo { display: flex; align-items: center; gap: 8px; }
+.faixa { width: 4px; align-self: stretch; height: 36px; border-radius: 0 3px 3px 0; }
+.seta { color: var(--suave); font-size: 10px; width: 10px; }
+.qtd { font-size: 11px; font-weight: 500; color: var(--suave); background: var(--marinho-50); border-radius: 99px; padding: 1px 7px; }
+tr.item th.rot { padding-left: 32px; }
+.nome { display: flex; gap: 8px; align-items: center; }
+.tag { font-size: 10.5px; padding: 1px 6px; border-radius: 99px; font-weight: 600; }
+.tag.org { background: var(--info-claro); color: var(--info); }
+tbody.totais th.rot, tbody.totais td { background: var(--marfim-claro); font-weight: 600; }
+tbody.totais tr.sobra th.rot, tbody.totais tr.sobra td { position: sticky; top: 31px; z-index: 3; background: var(--marinho-800); color: #fff; font-weight: 700; height: 36px; border-bottom: 0; }
+tbody.totais tr.sobra th.rot { z-index: 4; }
+tbody.totais tr.sobra td.neg { color: #FFB4A8; }
+tbody.totais tr.sobra td.pos-forte { color: #8FE0B5; }
+tbody.totais tr.pct th.rot, tbody.totais tr.pct td { color: var(--suave); font-weight: 500; font-size: 12px; }
+
+/* ---------- gaveta editar item */
+.veu { position: fixed; inset: 0; z-index: 20; background: rgba(11,22,38,.38); display: none; }
+.gaveta { position: fixed; z-index: 21; top: 0; right: 0; bottom: 0; width: 520px; background: var(--superficie); box-shadow: -12px 0 40px rgba(11,22,38,.25); display: none; flex-direction: column; }
+body.com-gaveta .veu { display: block; } body.com-gaveta .gaveta { display: flex; }
+.g-cab { padding: 20px 24px 14px; border-bottom: 1px solid var(--linha); }
+.g-cab h2 { margin: 2px 0 6px; font-size: 20px; color: var(--marinho-800); }
+.g-abas { display: flex; gap: 4px; margin-top: 12px; }
+.g-abas span { font-size: 13px; padding: 6px 12px; border-radius: 8px; color: var(--suave); font-weight: 600; }
+.g-abas span.on { background: var(--marinho-50); color: var(--marinho-800); }
+.g-corpo { flex: 1; overflow: auto; padding: 18px 24px; display: grid; gap: 16px; align-content: start; }
+.campo { display: grid; gap: 5px; min-width: 0; font-size: 12px; color: var(--suave); font-weight: 600; }
+.campo input, .campo select { font: inherit; font-size: 14px; color: var(--texto); padding: 8px 10px; border: 1px solid var(--linha-forte); border-radius: 8px; background: #fff; font-weight: 400; width: 100%; min-width: 0; }
+.campo .ajuda { font-weight: 400; font-size: 11.5px; }
+.dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.seg { display: inline-flex; border: 1px solid var(--linha-forte); border-radius: 8px; overflow: hidden; }
+.seg span { padding: 7px 12px; font-size: 13px; font-weight: 500; color: var(--texto); }
+.seg span.on { background: var(--marinho-800); color: #fff; }
+.meses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 8px; }
+.meses .campo input { text-align: right; padding: 6px 8px; font-variant-numeric: tabular-nums; }
+.g-rod { border-top: 1px solid var(--linha); padding: 14px 24px; display: flex; gap: 8px; align-items: center; background: var(--marfim-claro); }
+.g-rod .perigo { margin-right: auto; color: var(--negativo); background: none; border: 0; font: inherit; font-size: 13px; }
+.dica { font-size: 11.5px; color: var(--suave); }
+kbd { font: 11px Consolas, monospace; border: 1px solid var(--linha-forte); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; }
+</style>
+</head>
+<body>
+<aside class="lateral">
+  <div class="marca"><div class="monograma">CF</div><div><b>Controle Financeiro</b><span>Pessoal</span></div></div>
+  <nav>
+    <a href="#"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
+    <a href="#" class="ativo"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 4v17"/></svg>Orçamento anual</a>
+    <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>Controle Semanal</a>
+    <a href="#"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Estilo de vida</a>
+    <a href="#"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Análises</a>
+    <div class="sec">
+      <div class="secao-nav">Dados</div>
+      <a href="#">Cartões</a><a href="#">Importar planilha</a><a href="#">Exportar planilha</a>
+      <div class="secao-nav">Sistema</div>
+      <a href="#">Configurações</a><a href="#">Ajuda (como usar)</a>
+    </div>
+  </nav>
+  <div class="sync">
+    <button>⟳ Atualizar do Organizze</button>
+    <div class="info"><span class="ponto-ok"></span>Sincronizado hoje às 09:12</div>
+  </div>
+</aside>
+
+<main>
+  <div class="cabecalho">
+    <div><div class="sobretitulo">Planejamento</div><h1>Orçamento anual</h1></div>
+    <div class="acoes">
+      <div class="nav-ano"><button>◀</button><b>2026</b><button>▶</button></div>
+      <button class="bt sec"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Exportar</button>
+      <button class="bt sec">Criar 2027</button>
+      <button class="bt pri"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Novo item</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="rot"><i style="background:var(--g-receitas)"></i>Receita do ano</div><div class="val"><small>R$</small>186.000,00</div><div class="det">Média de R$ 15.500,00/mês</div></div>
+    <div class="kpi"><div class="rot"><i style="background:var(--g-essencial)"></i>Gastos do ano</div><div class="val"><small>R$</small>121.940,00</div><div class="det">65,6% da receita</div></div>
+    <div class="kpi"><div class="rot"><i style="background:var(--g-invest)"></i>Investimentos</div><div class="val"><small>R$</small>30.000,00</div><div class="det">16,1% da receita</div></div>
+    <div class="kpi principal"><div class="rot">Sobra do ano</div><div class="val"><small>R$</small>34.060,00</div><div class="det">18,3% da receita · 2 meses no vermelho</div><div class="barrinha"><i></i></div></div>
+  </div>
+
+  <div class="filtros">
+    <div class="chips">
+      <button class="chip on">Todos</button>
+      <button class="chip"><i style="background:var(--g-receitas)"></i>Receitas</button>
+      <button class="chip"><i style="background:var(--g-essencial)"></i>Essencial</button>
+      <button class="chip"><i style="background:var(--g-estilo)"></i>Estilo de vida</button>
+      <button class="chip"><i style="background:var(--g-invest)"></i>Investimentos</button>
+    </div>
+    <div class="legenda">
+      <span><i class="sw" style="background:#F6F3EA"></i>Mês atual</span>
+      <span><i class="sw" style="background:var(--info-claro)"></i>Vem da fatura (Organizze)</span>
+      <span style="color:var(--negativo)">−1.234 negativo</span>
+    </div>
+  </div>
+
+  <div class="grade-wrap"><table id="grade"></table></div>
+</main>
+
+<div class="veu"></div>
+<aside class="gaveta">
+  <div class="g-cab">
+    <div class="sobretitulo">Essencial · editar item</div>
+    <h2>Aluguel</h2>
+    <div class="dica">Total no ano: <b>R$ 33.600,00</b> · 12 meses no período</div>
+    <div class="g-abas"><span class="on">Geral e valores</span><span>Divisão no mês</span><span>Histórico</span></div>
+  </div>
+  <div class="g-corpo">
+    <label class="campo">Nome<input value="Aluguel"></label>
+    <div class="dupla">
+      <label class="campo">Grupo<select><option>Essencial</option></select></label>
+      <label class="campo">Vencimento (dia)<input value="10"></label>
+    </div>
+    <div class="dupla">
+      <label class="campo">Início<input value="jan/2026"></label>
+      <label class="campo">Fim<input placeholder="sem fim"><span class="ajuda">Vazio = continua nos próximos anos</span></label>
+    </div>
+    <div class="campo">De onde vem o valor
+      <div class="seg"><span class="on">Digitado</span><span>Fatura de cartão</span></div>
+    </div>
+    <div class="campo">Valores por mês (R$)
+      <div class="meses" id="meses"></div>
+      <span class="ajuda">Dica: digite em Jan e use “Repetir para os meses seguintes”.</span>
+    </div>
+    <label class="campo">Situação<select><option>Ativo</option></select></label>
+  </div>
+  <div class="g-rod">
+    <button class="perigo">Excluir item</button>
+    <span class="dica"><kbd>Esc</kbd> fecha · <kbd>Ctrl</kbd>+<kbd>S</kbd> salva</span>
+    <button class="bt sec">Cancelar</button>
+    <button class="bt pri">Salvar</button>
+  </div>
+</aside>
+
+<script>
+const M = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const ATUAL = 11;
+const fmt = v => v === 0 ? '—' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits: 2});
+const grupos = [
+  ['Receitas', '--g-receitas', [['Salário', a(14500)], ['Freelas', [0,0,1500,0,0,2000,0,0,1500,0,0,2500]], ['Outros', [0,0,0,0,0,0,0,0,0,0,0,4500]]]],
+  ['Essencial', '--g-essencial', [['Aluguel', a(2800)], ['Condomínio', a(780)], ['Energia', [310,290,280,260,240,230,240,250,270,290,320,340]], ['Internet', a(120)], ['Mercado', a(1600)], ['Plano de saúde', a(950)], ['Outros', a(200)]]],
+  ['Estilo de vida', '--g-estilo', [['Cartão A', [3200,2900,3100,3400,2800,3000,4200,3100,2900,3300,3600,5200], 'org'], ['Cartão B', [800,750,900,820,780,700,950,800,760,820,900,1400], 'org'], ['Restaurantes', a(600)], ['Viagens', [0,0,0,0,0,0,6000,0,0,0,0,4000]]]],
+  ['Investimentos', '--g-invest', [['Reserva de emergência', a(1500)], ['Previdência', a(1000)]]],
+];
+function a(v) { return Array(12).fill(v); }
+const soma = arr => arr.reduce((x, y) => x + y, 0);
+let h = '<thead><tr><th class="rot">Item</th>' + M.map((m, i) => `<th class="${i === ATUAL ? 'mes-atual' : ''}">${m}</th>`).join('') + '<th class="tot">Total</th></tr></thead>';
+const tg = {}; let corpo = '';
+for (const [nome, cor, itens] of grupos) {
+  const t = Array(12).fill(0); itens.forEach(([, v]) => v.forEach((x, i) => t[i] += x)); tg[nome] = t;
+  corpo += `<tbody><tr class="grupo"><th class="rot"><div class="tit-grupo"><span class="faixa" style="background:var(${cor})"></span><span class="seta">▾</span>${nome}<span class="qtd">${itens.length}</span></div></th>` +
+    t.map((x, i) => `<td class="${i === ATUAL ? 'mes-atual' : ''}">${fmt(x)}</td>`).join('') + `<td class="tot">${fmt(soma(t))}</td></tr>`;
+  for (const [n, v, tipo] of itens) {
+    corpo += `<tr class="item"><th class="rot"><div class="nome">${n}${tipo === 'org' ? ' <span class="tag org">fatura</span>' : ''}</div></th>` +
+      v.map((x, i) => `<td class="${x === 0 ? 'zero ' : ''}${tipo === 'org' ? 'org ' : ''}${i === ATUAL && tipo !== 'org' ? 'mes-atual' : ''}">${fmt(x)}</td>`).join('') + `<td class="tot">${fmt(soma(v))}</td></tr>`;
+  }
+  corpo += '</tbody>';
+}
+const rec = tg['Receitas'];
+const gas = rec.map((_, i) => tg['Essencial'][i] + tg['Estilo de vida'][i] + tg['Investimentos'][i]);
+const sob = rec.map((r, i) => r - gas[i]);
+h += '<tbody class="totais">' +
+  `<tr><th class="rot">Receita total</th>${rec.map(x => `<td>${fmt(x)}</td>`).join('')}<td class="tot">${fmt(soma(rec))}</td></tr>` +
+  `<tr><th class="rot">Gastos total (com investimentos)</th>${gas.map(x => `<td>${fmt(x)}</td>`).join('')}<td class="tot">${fmt(soma(gas))}</td></tr>` +
+  `<tr class="sobra"><th class="rot">Sobra mensal</th>${sob.map(x => `<td class="${x < 0 ? 'neg' : ''}">${fmt(x)}</td>`).join('')}<td class="${soma(sob) < 0 ? 'neg' : 'pos-forte'}">${fmt(soma(sob))}</td></tr>` +
+  `<tr class="pct"><th class="rot">% sobra / receita</th>${sob.map((x, i) => `<td class="${x < 0 ? 'neg' : ''}">${(x / rec[i] * 100).toFixed(1).replace('.', ',')}%</td>`).join('')}<td>${(soma(sob) / soma(rec) * 100).toFixed(1).replace('.', ',')}%</td></tr>` +
+  '</tbody>' + corpo;
+document.getElementById('grade').innerHTML = h;
+document.getElementById('meses').innerHTML = M.map(m => `<label class="campo">${m}<input value="2.800,00"></label>`).join('');
+if (location.hash === '#gaveta') document.body.classList.add('com-gaveta');
+</script>
+</body>
+</html>

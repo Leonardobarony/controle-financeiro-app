@@ -1,0 +1,10 @@
+{
+  "skillOverrides": {
+    "code-review": "user-invocable-only",
+    "frontend-design": "user-invocable-only"
+  },
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": false,
+    "code-review@claude-plugins-official": false
+  }
+}
