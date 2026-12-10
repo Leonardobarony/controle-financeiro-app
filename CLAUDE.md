@@ -34,6 +34,17 @@ com pywebview. Fale em português.
    Por fim, commit com resumo em pt-BR e `git push origin main`.
 5. Reprovado: corrigir e voltar ao passo 1.
 
+## Commit
+
+Sempre que o usuário pedir um commit ("commit", "commita", "faz o commit", "salva no git",
+"finaliza" ou algo parecido), e também no commit do passo 4 acima, chame a skill `commit`
+(`.claude/skills/commit`) antes de rodar `git commit`.
+
+Onde a skill divergir deste arquivo, vale este arquivo:
+
+- Adicione os arquivos pelo nome, mesmo que a skill sugira `git add -A`.
+- Mensagem em pt-BR (o prefixo `feat:`, `fix:`, `docs:` etc. continua).
+
 ## Comandos
 
 - Ambiente (Python 3.14): `python -m venv .venv` e `.venv\Scripts\python -m pip install -r requirements.txt`
