@@ -85,10 +85,11 @@ PAGINAS.cartoes = async (el) => {
       ${remotos.map((r) => `<option value="${r.id}" ${r.id === c.organizze_id ? "selected" : ""}>${esc(r.nome)} (vence dia ${r.vencimento ?? "?"})</option>`).join("")}
       ${c.organizze_id && !remotos.some((r) => r.id === c.organizze_id) ? `<option value="${c.organizze_id}" selected>vinculado (id ${c.organizze_id})</option>` : ""}
     </select>`;
-  // cada cartão é um <tbody>: os campos numa linha e os botões embaixo, para caber na janela
+  // cada cartão é um <tbody> de uma linha só; as ações ficam numa coluna presa à direita
   const linha = (c) => `
-    <tbody data-id="${c.id ?? ""}"><tr class="campos-cartao">
-      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" class="larg-m"></td>
+    <tbody data-id="${c.id ?? ""}"><tr${c.id ? "" : ' class="cartao-novo"'}>
+      <td><input name="ativo" type="checkbox" role="switch" class="chave" aria-label="${c.id ? `Cartão ${esc(c.nome)} ativo` : "Cartão novo ativo"}" ${c.ativo !== 0 ? "checked" : ""}></td>
+      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão"></td>
       <td><input name="dia_fechamento" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
       <td><input name="dia_vencimento" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
       <td><select name="fonte">
@@ -96,21 +97,23 @@ PAGINAS.cartoes = async (el) => {
         <option value="importacao" ${c.fonte === "importacao" ? "selected" : ""}>Importação de fatura</option>
       </select></td>
       <td>${selOrg(c)}</td>
-      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="${c.fonte === "importacao" ? "digite" : "do Organizze"}" class="larg-p" title="${c.limite_manual ? "Digitado por você" : "Vem do Organizze (deixe vazio para manter)"}"></td>
-      <td><label><input name="ativo" type="checkbox" ${c.ativo !== 0 ? "checked" : ""}> ativo</label></td>
-    </tr>
-    <tr><td colspan="7"><div class="botoes-cartao"><button data-salvar>${c.id ? "Salvar" : "Cadastrar cartão"}</button>${c.id ? `
+      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="${c.fonte === "importacao" ? "digite" : "do Organizze"}" title="${c.limite_manual ? "Digitado por você" : "Vem do Organizze (deixe vazio para manter)"}"></td>
+      <td class="col-acoes"><div class="botoes-cartao"><button class="primario" data-salvar>${c.id ? "Salvar" : "Cadastrar cartão"}</button>${c.id ? `
         <button data-importar="${c.id}" data-nome="${esc(c.nome)}" title="Importar o arquivo da fatura ou digitar as compras">Lançar fatura</button>
-        <button class="perigo" data-excluir="${c.id}" aria-label="Excluir o cartão ${esc(c.nome)}">Excluir cartão</button>` : ""}</div></td></tr></tbody>`;
+        <button type="button" class="mais" popovertarget="menuCartao${c.id}" style="anchor-name: --cartao${c.id}" aria-label="Mais ações do cartão ${esc(c.nome)}" title="Mais ações">⋯</button>
+        <div id="menuCartao${c.id}" class="menu-cartao" popover style="position-anchor: --cartao${c.id}">
+          <button class="perigo" data-excluir="${c.id}" popovertarget="menuCartao${c.id}" popovertargetaction="hide" aria-label="Excluir o cartão ${esc(c.nome)}">Excluir cartão</button>
+        </div>` : ""}</div></td>
+    </tr></tbody>`;
   el.innerHTML = `<h1>Cartões</h1>
     <p class="sub">Os cartões entram no orçamento e na sobra do mês. Dia de fechamento e vencimento definem o mês da fatura.</p>
     <div class="tabela cartoes"><table>
-      <thead><tr><th>Nome</th><th>Fechamento</th><th>Vencimento</th><th>Fonte dos dados</th><th>Cartão no Organizze</th><th>Limite (R$)</th><th></th></tr></thead>
+      <thead><tr><th>Ativo</th><th>Nome</th><th title="Dia de fechamento">Fech.</th><th title="Dia de vencimento">Venc.</th><th title="Fonte dos dados">Fonte</th><th>Cartão Organizze</th><th title="Limite em reais">Limite</th><th class="col-acoes">Ações</th></tr></thead>
       ${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}
     </table></div>
-    <p class="muted">A última linha em branco serve para cadastrar um cartão novo. "Cartão no Organizze" diz de qual cartão vêm as faturas:
+    <p class="muted">A última linha em branco serve para cadastrar um cartão novo. "Cartão Organizze" diz de qual cartão vêm as faturas:
       mudar o nome aqui não muda esse vínculo. Depois de trocar o vínculo, clique em Atualizar do Organizze.
-      Para só esconder um cartão sem perder o histórico, desmarque "ativo" em vez de excluir.</p>`;
+      Para só esconder um cartão sem perder o histórico, desligue "Ativo" e salve, em vez de excluir.</p>`;
   el.addEventListener("click", async (ev) => {
     if (ev.target.matches("[data-importar]")) return abrirImportacao(+ev.target.dataset.importar, ev.target.dataset.nome);
     if (ev.target.matches("[data-excluir]")) return confirmarExclusaoCartao(+ev.target.dataset.excluir);
@@ -140,7 +143,7 @@ async function confirmarExclusaoCartao(id) {
          <ul class="lista">${u.itens.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
          <p>Troque a forma de pagamento deles no <a href="#orcamento" data-ir>Orçamento</a> e volte aqui.</p>`
       : `<p>Serão apagados o cartão, ${n(u.faturas, "fatura", "faturas")} e ${n(u.compras, "compra", "compras")}. Não dá para desfazer pela tela (o app guarda um backup antes).</p>
-         <p class="muted">Para só esconder o cartão e manter o histórico, cancele e desmarque "ativo".</p>`}
+         <p class="muted">Para só esconder o cartão e manter o histórico, cancele, desligue "Ativo" e salve.</p>`}
     <div class="acoes fim"><button id="excCancelar">${u.itens.length ? "Fechar" : "Cancelar"}</button>
       ${u.itens.length ? "" : '<button class="perigo cheio" id="excOk">Excluir cartão</button>'}</div></div>`;
   dlg.showModal();

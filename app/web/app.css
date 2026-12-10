@@ -1,5 +1,5 @@
 /* Paleta "Marinho & Ouro". Nenhuma cor fora deste bloco.
-   Ouro = "clique aqui": só botão primário (um por tela), menu ativo, mês atual e monograma.
+   Ouro = "clique aqui": só botão primário (um por tela; em Cartões, um por linha), menu ativo, mês atual e monograma.
    Verde e vermelho só para significado (pago/positivo, atrasado/negativo). */
 :root {
   --marinho-950: #0b1626;
@@ -160,7 +160,7 @@ tfoot td { background: var(--marfim-claro); }
 tr.clicavel { cursor: pointer; }
 
 /* ---------- botões e campos
-   primário (ouro, um por tela) · secundário (padrão) · terciário (.texto) · perigo */
+   primário (ouro, um por tela; em Cartões, um por linha) · secundário (padrão) · terciário (.texto) · perigo */
 button, .botao { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px;
   border: 1px solid var(--linha-forte); background: var(--superficie); color: var(--marinho-800);
   padding: 5px 14px; border-radius: var(--raio-botao); cursor: pointer; text-decoration: none; }
@@ -318,11 +318,35 @@ dialog:has(.importacao) { width: min(1040px, 96vw); }
 .importacao h3 { margin: 14px 0 6px; font-size: 15px; }
 .importacao td, .importacao th { padding: 4px 8px; }
 .importacao .abas { margin-bottom: 10px; }
+
+/* ---------- Cartões: uma linha por cartão, ações presas à direita quando a tabela rola */
 .tabela.cartoes { overflow-x: auto; }
-.tabela.cartoes tr.campos-cartao > td { border-bottom: 0; padding-bottom: 2px; }
-.tabela.cartoes tbody tr:hover > td { background: transparent; }
-.botoes-cartao { display: flex; gap: 8px; flex-wrap: wrap; }
-.botoes-cartao .perigo { margin-left: auto; }
+.tabela.cartoes th, .tabela.cartoes td { padding: 9px 5px; white-space: nowrap; }
+.tabela.cartoes th:first-child, .tabela.cartoes td:first-child { padding-left: 12px; width: 1%; }
+.tabela.cartoes thead th { letter-spacing: .04em; }
+.tabela.cartoes td > :is(input:not(.chave), select) { width: 100%; }
+.tabela.cartoes input[name=nome] { min-width: 120px; }
+.tabela.cartoes input[type=number] { min-width: 58px; }
+.tabela.cartoes select { min-width: 132px; }
+.tabela.cartoes select[name=fonte] { min-width: 158px; }
+.tabela.cartoes input[name=limite] { min-width: 100px; }
+/* -1px: com right: 0 sobra uma fresta por onde o conteudo rolado aparece */
+.tabela.cartoes .col-acoes { position: sticky; right: -1px; width: 1%; padding: 9px 12px 9px 10px; text-align: right; box-shadow: -1px 0 0 var(--linha); }
+.tabela.cartoes td.col-acoes { z-index: 1; background: var(--superficie); }
+.tabela.cartoes thead th.col-acoes { z-index: 2; }
+.tabela.cartoes tr.cartao-novo > td { background: var(--marfim-claro); }
+.tabela.cartoes tbody tr:hover > td { background: var(--marinho-50); }
+.botoes-cartao { display: flex; gap: 6px; justify-content: flex-end; font-size: 14px; }
+.botoes-cartao .mais { width: 34px; padding: 0; }
+/* "Cadastrar cartão" ocupa a coluna toda: começa onde começam os "Salvar" */
+.cartao-novo .botoes-cartao [data-salvar] { flex: 1; }
+.menu-cartao { position: fixed; inset: auto; position-area: bottom span-left; position-try-fallbacks: flip-block; margin: 4px 0; padding: 4px;
+  border: 1px solid var(--linha); border-radius: var(--raio-botao); background: var(--superficie); box-shadow: var(--sombra-alta); }
+/* chave liga/desliga (é um checkbox) */
+input[type=checkbox].chave { appearance: none; display: block; width: 34px; height: 20px; margin: 0; padding: 2px; border: 0; border-radius: 999px; background: var(--suave); cursor: pointer; }
+input[type=checkbox].chave::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--superficie); transition: transform .15s; }
+input[type=checkbox].chave:checked { background: var(--marinho-800); }
+input[type=checkbox].chave:checked::before { transform: translateX(14px); }
 table.manual input { width: 100%; min-height: 30px; padding: 3px 7px; }
 table.manual input.m-data { width: 108px; }
 table.manual input.m-desc { min-width: 150px; }

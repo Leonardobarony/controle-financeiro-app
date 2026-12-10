@@ -2,6 +2,15 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-10
+
+### Tabela de Cartões em uma linha por cartão
+- Cada cartão ocupa uma linha só, com uma coluna Ações fixa à direita: Salvar, Lançar fatura e o
+  menu ⋯, onde ficou o "Excluir cartão".
+- A caixa "ativo" virou uma chave liga/desliga antes do nome.
+- Salvar e Cadastrar cartão usam o botão dourado, como em Configurações.
+- Cabeçalhos mais curtos: Fech., Venc., Fonte, Cartão Organizze e Limite.
+
 ## 2026-12-09
 
 ### Lançar a fatura sem arquivo do banco, e excluir cartão
