@@ -70,12 +70,17 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 
 ## Arquitetura
 
+- Fluxo central: valor do item no mês (`orcamento.valor`) → dividido em parcelas (`orcamento.dividir`,
+  ou um dia só se houver `excecoes_mes`) → `mes.gerar_mes` grava em `contas_mes` → `mes.ver_mes`
+  alimenta o Controle Semanal e o Início. Item pago no cartão não passa por `contas_mes`: soma em
+  `mes.orcado_cartao`, que é comparado com a fatura em `faturas` (status em `cartoes_mes`).
 - `app/db.py`: migrações por `PRAGMA user_version` (só acrescente migrações novas no fim de `MIGRACOES`).
   Grupos fixos: receitas, essencial, estilo_vida, investimentos.
 - `item_parcelas`: divisão do item no mês. Cada parcela tem `valor_cents` ou `percentual_bp`
   (5000 = 50%); com os dois `NULL`, é o restante do valor do mês (`orcamento.dividir`).
 - `orcamento(item_id, ano, mes, valor_cents)`: valores mensais.
 - `app/api*.py`: rotas JSON (`@rota`, definido em `api.py`), registradas no import em `servidor.py` (módulo `api_*` novo precisa entrar nesse import). POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
+  `api_painel.py` tem as rotas do Início e também as de Estilo de vida, Análises, exportação, backup e restauração.
 - Frontend `app/web/`: JS puro sem build, scripts globais carregados em ordem no `index.html` (`app.js` e `componentes.js` primeiro, um arquivo por tela). O guia do usuário é `app/web/guia.html` (editar ali; `criar_setup.ps1` copia para `docs/guia.html` e `dist/`).
 - Rota: `f(con, params, corpo)` devolve algo serializável. `api.ErroUsuario` vira HTTP 400 com a
   mensagem (qualquer outra exceção vira 500). POST que não é JSON chega como `{"bytes", "nome"}`.
@@ -121,7 +126,7 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - Ordem nas telas: itens por nome sem acento/maiúsculas, com "Outros" por último (`orcamento.chave_item`).
   No Controle Semanal, por vencimento e depois nome, sem exceção para "Outros".
 - Sem dupla contagem: item com forma de pagamento = cartão entra no ORÇADO do cartão e nunca vira conta.
-- Os três cartões (inclusive o da mãe) entram no orçamento e na sobra.
+- Todo cartão ativo entra no Controle Semanal e na sobra, mesmo o que paga gastos de outra pessoa.
 - Digitar, editar ou excluir compra (e o modelo de Excel) só em cartão com `fonte = 'importacao'`.
 - `compras.origem_id` = `man:<série>` (à vista) ou `man:<série>:<n>` (parcela). É o que liga as
   parcelas e evita que um arquivo do banco repita o que foi digitado.
