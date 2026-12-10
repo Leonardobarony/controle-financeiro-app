@@ -4,6 +4,17 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-10
 
+### Despesa fixa no cartão e modelo de Excel com validação
+- Escrever "fixa" em Parcelas (no modelo de Excel ou na digitação) lança a despesa todo mês, até 12
+  meses à frente. O app cria os próximos meses sozinho.
+- "Salvar esta e as próximas" muda a despesa daí em diante, "Excluir esta e as próximas" encerra e
+  "Excluir só esta" pula um mês. Reimportar o arquivo, ou importar o do banco, não duplica.
+- Modelo de Excel: um formato só por coluna (Fatura como 12_2026, Data como data, Parcelas de 1 a 99
+  ou "fixa", Valor como número).
+- Com qualquer erro, nada é importado, e a tela lista todos os erros com o número da linha. Arquivo
+  do modelo antigo precisa ser copiado para o modelo novo.
+- Vale para cartão com fonte "Importação de fatura".
+
 ### Tabela de Cartões em uma linha por cartão
 - Cada cartão ocupa uma linha só, com uma coluna Ações fixa à direita: Salvar, Lançar fatura e o
   menu ⋯, onde ficou o "Excluir cartão".

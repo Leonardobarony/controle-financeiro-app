@@ -195,18 +195,26 @@
   <h3>1. Importar o arquivo do banco (CSV ou XLSX)</h3>
   <ol><li>Na aba <i>Importar arquivo</i>, escolha o arquivo do banco.</li>
     <li>Confira as colunas (data, descrição, valor, parcela, categoria), se as compras vêm positivas ou negativas e o mês da fatura.</li>
-    <li>Veja a prévia, desmarque o que não for compra (ex.: pagamento) e confirme. Importar de novo não duplica.</li></ol>
+    <li>Veja a prévia, desmarque o que não for compra (ex.: pagamento) e confirme. Importar de novo não duplica, e a cobrança de uma despesa fixa (mesma descrição e valor) não entra outra vez.</li></ol>
 
   <h3>2. Preencher o modelo de Excel (vários meses de uma vez)</h3>
   <p>Para quando o banco não gera arquivo.</p>
   <ol><li>Na aba <i>Importar arquivo</i>, clique em <b>Baixar modelo de Excel</b>. É um arquivo por cartão e vai para a pasta Downloads.</li>
     <li>Preencha a aba <b>Compras</b>, uma compra por linha, e salve.</li>
-    <li>Volte ao app, escolha o arquivo, confira a prévia e confirme. Linha com erro fica de fora, com o número dela no Excel e o motivo. Importar de novo não duplica, então dá para ir acrescentando linhas.</li></ol>
+    <li>Volte ao app, escolha o arquivo, confira a prévia e confirme. Importar de novo não duplica, então dá para ir acrescentando linhas.</li></ol>
   <table><tr><th>Fatura</th><th>Data</th><th>Descrição</th><th>Parcelas</th><th>Categoria</th><th>Valor</th></tr>
-    <tr><td>12/2026</td><td>20/11</td><td>Mercado</td><td></td><td>Mercado</td><td>150,00</td></tr>
-    <tr><td>12/2026</td><td>22/11</td><td>Loja</td><td>10</td><td></td><td>40,00</td></tr>
-    <tr><td>01/2027</td><td>15/12</td><td>Curso</td><td>3/10</td><td></td><td>60,00</td></tr></table>
-  <p><b>Fatura</b> é o mês em que ela vence. As outras colunas funcionam como na digitação, abaixo.</p>
+    <tr><td>12_2026</td><td>20/11/2026</td><td>Mercado</td><td>1</td><td>Mercado</td><td>150,00</td></tr>
+    <tr><td>12_2026</td><td>22/11/2026</td><td>Loja</td><td>10</td><td></td><td>40,00</td></tr>
+    <tr><td>12_2026</td><td>10/11/2026</td><td>Streaming</td><td>fixa</td><td>Assinaturas</td><td>29,90</td></tr></table>
+  <p>No Excel cada coluna aceita um formato só:</p>
+  <table><tr><th>Coluna</th><th>Como preencher</th></tr>
+    <tr><td>Fatura</td><td>Mês em que ela vence, com 2 dígitos no mês e sublinhado: <code>12_2026</code>, <code>01_2027</code></td></tr>
+    <tr><td>Data</td><td>Dia da compra, como data do Excel: <code>20/11/2026</code></td></tr>
+    <tr><td>Descrição</td><td>Obrigatória</td></tr>
+    <tr><td>Parcelas</td><td>Número de 1 a 99 (à vista é <code>1</code>) ou <code>fixa</code>. Compra que já vinha sendo paga: escreva quantas parcelas faltam</td></tr>
+    <tr><td>Categoria</td><td>Opcional</td></tr>
+    <tr><td>Valor</td><td>Só o número, o de cada parcela. Estorno leva sinal de menos</td></tr></table>
+  <p><b>Se uma linha estiver errada, nada é importado.</b> O app lista todos os erros, com o número da linha no Excel e como corrigir. Arquivo preenchido em um modelo antigo precisa ser copiado para o modelo novo.</p>
 
   <h3>3. Digitar à mão</h3>
   <ol><li>Abra a aba <i>Digitar à mão</i> e escolha o mês em que a fatura vence.</li>
@@ -214,11 +222,22 @@
     <li>Clique em <b>Salvar compras</b>. Compra já lançada tem os botões <i>editar</i> e <i>excluir</i>.</li></ol>
 
   <h3>Compras parceladas</h3>
+  <p>Na tela <i>Digitar à mão</i>:</p>
   <table><tr><th>Em Parcelas</th><th>O que é lançado</th></tr>
     <tr><td>vazio ou <code>1</code></td><td>À vista</td></tr>
     <tr><td><code>10</code></td><td>10 prestações, uma em cada fatura a partir desta</td></tr>
-    <tr><td><code>3/10</code></td><td>Compra que já vinha sendo paga: da 3ª até a 10ª</td></tr></table>
+    <tr><td><code>3/10</code></td><td>Compra que já vinha sendo paga: da 3ª até a 10ª</td></tr>
+    <tr><td><code>fixa</code></td><td>Despesa fixa: repete todo mês (veja abaixo)</td></tr></table>
   <p>O <b>valor</b> é sempre o de cada prestação, não o total da compra. Ao editar ou excluir uma prestação digitada, o app pergunta se vale <b>só para esta</b> ou <b>para esta e as próximas</b>.</p>
+
+  <h3>Despesa fixa</h3>
+  <p>Para assinaturas e outras cobranças que vêm todo mês. Escreva <code>fixa</code> em Parcelas, no modelo de Excel ou na digitação. Ela entra na fatura informada e nas seguintes, até 12 meses à frente, e o app cria os próximos meses sozinho. As faturas futuras passam a aparecer no Controle Semanal e nas Análises com esse valor.</p>
+  <table><tr><th>O que aconteceu</th><th>O que fazer (aba <i>Digitar à mão</i>)</th></tr>
+    <tr><td>Mudou o preço</td><td><i>editar</i> no mês em que mudou e <b>Salvar esta e as próximas</b></td></tr>
+    <tr><td>Um mês veio diferente</td><td><i>editar</i> e <b>Salvar só esta</b></td></tr>
+    <tr><td>Um mês não foi cobrado</td><td><i>excluir</i> e <b>Excluir só esta</b></td></tr>
+    <tr><td>Cancelou</td><td><i>excluir</i> no primeiro mês sem cobrança e <b>Excluir esta e as próximas</b></td></tr></table>
+  <p>Importar o mesmo Excel de novo não duplica nem traz de volta o que você excluiu.</p>
 
   <h3>Excluir um cartão</h3>
   <p>Na linha do cartão, clique em <b>⋯</b> e depois em <b>Excluir cartão</b>. Isso apaga o cartão com todas as faturas e compras dele; o app guarda uma cópia do banco antes. Se algum item do orçamento ainda for pago nele, troque a forma de pagamento desses itens primeiro. Para só esconder o cartão e manter o histórico, desligue <b>Ativo</b> e salve.</p>

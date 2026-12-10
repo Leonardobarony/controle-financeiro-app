@@ -250,6 +250,25 @@ MIGRACOES: list[str] = [
     ALTER TABLE contas_mes_nova RENAME TO contas_mes;
     CREATE INDEX contas_mes_mes ON contas_mes(ano, mes);
     """,
+    # 11: despesa fixa no cartão. As compras de cada mês têm parcela = 'fixa' e origem_id = man:<serie>:<n>
+    """
+    -- chave = o que foi lançado da primeira vez (não muda): impede que reimportar o arquivo duplique
+    -- ou reative. deslocamento = meses entre a data da compra e a fatura. ultimo = último mês já criado.
+    CREATE TABLE despesas_fixas (
+        id INTEGER PRIMARY KEY,
+        cartao_id INTEGER NOT NULL REFERENCES cartoes(id) ON DELETE CASCADE,
+        serie TEXT NOT NULL UNIQUE,
+        chave TEXT NOT NULL,
+        descricao TEXT NOT NULL,
+        valor_cents INTEGER NOT NULL,
+        categoria TEXT,
+        dia INTEGER NOT NULL CHECK (dia BETWEEN 1 AND 31),
+        deslocamento INTEGER NOT NULL,
+        inicio TEXT NOT NULL,
+        ultimo TEXT NOT NULL,
+        encerrada INTEGER NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 

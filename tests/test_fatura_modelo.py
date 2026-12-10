@@ -1,4 +1,4 @@
-"""Modelo de Excel da fatura: um arquivo por cartão, vários meses numa carga só."""
+"""Modelo de Excel da fatura: um formato por coluna, e um erro bloqueia a carga inteira."""
 import base64
 import io
 from datetime import datetime
@@ -27,10 +27,18 @@ def preencher(con, cartao, tmp_path, *linhas):
     return {"cartao_id": cartao, "arquivo": arquivo("modelo.xlsx", buf.getvalue())}
 
 
-#          fatura     data     descrição   parcela  categoria  valor
-MERCADO = ("03/2030", "20/02", "Mercado", None, "Mercado", 150)
-LOJA = ("03/2030", "22/02", "Loja", "1/3", None, "40,00")
-FARMACIA = ("04/2030", "15/03", "Farmacia", None, "Saude", 60.5)
+#          fatura     data                  descrição   parcelas  categoria  valor
+MERCADO = ("03_2030", datetime(2030, 2, 20), "Mercado", 1, "Mercado", 150)
+LOJA = ("03_2030", datetime(2030, 2, 22), "Loja", 3, None, 40)
+FARMACIA = ("04_2030", datetime(2030, 3, 15), "Farmacia", 1, "Saude", 60.5)
+
+
+def linha(fatura="03_2030", data=datetime(2030, 2, 20), descricao="Loja", parcelas=1, categoria=None, valor=40):
+    return fatura, data, descricao, parcelas, categoria, valor
+
+
+def erros(con, cartao, tmp_path, *linhas):
+    return aif.previa(con, {}, preencher(con, cartao, tmp_path, *linhas))["erros"]
 
 
 def test_modelo_vazio_e_reconhecido_e_nao_traz_exemplos(con, cartao, tmp_path):
@@ -43,7 +51,7 @@ def test_modelo_vazio_e_reconhecido_e_nao_traz_exemplos(con, cartao, tmp_path):
 def test_carga_de_varios_meses_com_parcelas(con, cartao, tmp_path):
     corpo = preencher(con, cartao, tmp_path, MERCADO, LOJA, FARMACIA)
     p = aif.previa(con, {}, corpo)
-    assert (p["novas"], p["parcelas_futuras"], p["duplicadas"], p["ignoradas"]) == (3, 2, 0, 0)
+    assert (p["novas"], p["parcelas_futuras"], p["duplicadas"], p["erros"]) == (3, 2, 0, [])
     assert p["total_novas"] == 15000 + 4000 + 6050
     assert [(f["ano"], f["mes"], f["antes"], f["depois"]) for f in p["faturas"]] == \
         [(2030, 3, 0, 19000), (2030, 4, 0, 10050), (2030, 5, 0, 4000)]
@@ -65,42 +73,6 @@ def test_duas_compras_iguais_no_arquivo_entram_as_duas(con, cartao, tmp_path):
     corpo = preencher(con, cartao, tmp_path, LOJA, LOJA)
     aif.confirmar(con, {}, corpo)
     assert totais(con, cartao) == {(2030, 3): 8000, (2030, 4): 8000, (2030, 5): 8000}
-
-
-@pytest.mark.parametrize("ordem", [1, -1])
-def test_parcela_seguinte_escrita_no_arquivo_nao_conta_duas_vezes(con, cartao, tmp_path, ordem):
-    segunda = ("04/2030", "22/02", "Loja", "2/3", None, 40)
-    aif.confirmar(con, {}, preencher(con, cartao, tmp_path, *[LOJA, segunda][::ordem]))
-    assert totais(con, cartao) == {(2030, 3): 4000, (2030, 4): 4000, (2030, 5): 4000}
-
-
-def test_o_que_ja_foi_digitado_nao_se_repete(con, cartao, tmp_path):
-    lancar(con, cartao, compra("Loja", parcela="2/3"), ano=2030, mes=4)   # cria abril e maio
-    segunda = ("04/2030", "22/02", "Loja", "2/3", None, 40)
-    aif.confirmar(con, {}, preencher(con, cartao, tmp_path, LOJA, segunda))
-    assert totais(con, cartao) == {(2030, 3): 4000, (2030, 4): 4000, (2030, 5): 4000}
-
-
-def test_linhas_com_erro_ficam_de_fora_com_o_numero_da_linha(con, cartao, tmp_path):
-    corpo = preencher(con, cartao, tmp_path,
-                      MERCADO,
-                      (None, "20/02", "Sem fatura", None, None, 1),
-                      ("13/2030", "20/02", "Mes ruim", None, None, 1),
-                      (None, None, None, None, None, None),
-                      ("03/2030", "31/02", "Data ruim", None, None, 1),
-                      ("03/2030", "20/02", "Parcela ruim", "5/3", None, 1),
-                      ("03/2030", "20/02", "Sem valor", None, None, None))
-    p = aif.previa(con, {}, corpo)
-    ruins = {l["idx"]: l["erro"] for l in p["linhas"] if l["status"] == "ignorada"}
-    assert sorted(ruins) == [3, 4, 6, 7, 8]
-    assert "fatura" in ruins[3].lower() and "data" in ruins[6] and "parcela" in ruins[7] and "valor" in ruins[8]
-    assert p["novas"] == 1
-
-
-def test_celulas_que_o_excel_converteu_em_data(con, cartao, tmp_path):
-    corpo = preencher(con, cartao, tmp_path, (datetime(2030, 3, 1), datetime(2030, 2, 5), "Cinema", None, None, 30))
-    aif.confirmar(con, {}, corpo)
-    assert ver(con, cartao, 2030, 3)["compras"][0]["data"] == "2030-02-05"
 
 
 def test_deixar_linha_de_fora(con, cartao, tmp_path):
@@ -158,89 +130,140 @@ def test_parcela_que_ja_estava_na_fatura_completa_as_seguintes(con, cartao, tmp_
     assert totais(con, cartao) == {(2030, 3): 4000, (2030, 4): 4000, (2030, 5): 4000}
 
 
-def test_linha_coberta_pela_parcela_anterior_nao_aparece_como_ja_lancada(con, cartao, tmp_path):
-    segunda = ("04/2030", "22/02", "Loja", "2/3", None, 40)
-    p = aif.previa(con, {}, preencher(con, cartao, tmp_path, LOJA, segunda))
-    assert [l["status"] for l in p["linhas"]] == ["nova", "incluida"]
-    assert (p["novas"], p["incluidas"], p["duplicadas"], p["parcelas_futuras"]) == (1, 1, 0, 2)
+def test_o_que_ja_foi_digitado_nao_se_repete(con, cartao, tmp_path):
+    lancar(con, cartao, compra("Loja", parcela="3", data="22/02"))
+    r = aif.confirmar(con, {}, preencher(con, cartao, tmp_path, LOJA))
+    assert (r["novas"], r["duplicadas"], r["parcelas_futuras"]) == (0, 1, 0)
+    assert totais(con, cartao) == {(2030, 3): 4000, (2030, 4): 4000, (2030, 5): 4000}
 
 
-@pytest.mark.parametrize("data", [datetime(2030, 12, 20), "20/12/2030"])
-def test_data_depois_do_mes_da_fatura_e_apontada(con, cartao, tmp_path, data):
-    p = aif.previa(con, {}, preencher(con, cartao, tmp_path, ("01/2030", data, "Ano errado", None, None, 1)))
-    assert p["linhas"][0]["status"] == "ignorada" and "ano" in p["linhas"][0]["erro"]
+@pytest.mark.parametrize("fatura", ["12/2029", "1_2030", "13_2029", "2029-12", "12_29", datetime(2029, 12, 1), None])
+def test_fatura_so_no_formato_mm_aaaa(con, cartao, tmp_path, fatura):
+    e = erros(con, cartao, tmp_path, linha(fatura=fatura, data=datetime(2029, 11, 20)))
+    assert len(e) == 1 and e[0].startswith("Linha 2: Fatura") and "Escreva" in e[0]
 
 
-def test_modelo_formata_a_coluna_de_data_inteira_como_texto(tmp_path):
-    ws = openpyxl.load_workbook(fm.gerar_modelo("X", tmp_path / "m.xlsx"))["Compras"]
-    assert [ws.column_dimensions[c].number_format for c in "ABD"] == ["@", "@", "@"]
-
-
-def preencher_parcela_data(con, cartao, tmp_path, valor: datetime, formato: str):
-    """Como o Excel grava "1/3" digitado numa célula que não está como texto."""
-    corpo = preencher(con, cartao, tmp_path, ("03/2030", "20/02", "Loja", None, None, 40))
-    wb = openpyxl.load_workbook(io.BytesIO(base64.b64decode(corpo["arquivo"]["b64"])))
-    celula = wb["Compras"]["D2"]
-    celula.value, celula.number_format = valor, formato
-    buf = io.BytesIO()
-    wb.save(buf)
-    return {**corpo, "arquivo": arquivo("modelo.xlsx", buf.getvalue())}
-
-
-@pytest.mark.parametrize("valor, formato, parcela", [
-    (datetime(2026, 3, 1), "d-mmm", "1/3"),          # Excel em português: dia 1 de março
-    (datetime(2026, 1, 3), "mm-dd-yy", "1/3"),       # Excel em inglês: 3 de janeiro
-    (datetime(2026, 10, 3), "dd/mm/yyyy", "3/10"),
-    (datetime(2026, 12, 10), "[$-416]d\\-mmm;@", "10/12"),
+@pytest.mark.parametrize("fatura, sugerido", [
+    ("12/2029", "12_2029"), ("1_2030", "01_2030"), (datetime(2029, 12, 1), "12_2029"),
 ])
-def test_parcela_que_o_excel_virou_data_e_lida_de_volta(con, cartao, tmp_path, valor, formato, parcela):
-    p = aif.previa(con, {}, preencher_parcela_data(con, cartao, tmp_path, valor, formato))
-    assert (p["linhas"][0]["status"], p["linhas"][0]["parcela"]) == ("nova", parcela)
+def test_erro_de_fatura_sugere_como_escrever(con, cartao, tmp_path, fatura, sugerido):
+    e = erros(con, cartao, tmp_path, linha(fatura=fatura, data=datetime(2029, 11, 20)))
+    assert f"Escreva como {sugerido}." in e[0]
 
 
-@pytest.mark.parametrize("formato", ["mmm-yy", "[$-416]mmm\\-yy;@"])
-def test_parcela_que_virou_mes_e_ano_nao_e_adivinhada(con, cartao, tmp_path, formato):
-    # "3/26" vira março de 2026: pelo dia 1 pareceria 1/3
-    p = aif.previa(con, {}, preencher_parcela_data(con, cartao, tmp_path, datetime(2026, 3, 1), formato))
-    assert p["linhas"][0]["status"] == "ignorada" and "parcela" in p["linhas"][0]["erro"]
+@pytest.mark.parametrize("data", ["20/02/2030", "20/02", 20, datetime(1900, 1, 5), None])
+def test_data_so_como_celula_de_data(con, cartao, tmp_path, data):
+    e = erros(con, cartao, tmp_path, linha(data=data))
+    assert len(e) == 1 and e[0].startswith("Linha 2: Data")
+
+
+def test_data_depois_do_mes_da_fatura(con, cartao, tmp_path):
+    e = erros(con, cartao, tmp_path, linha(fatura="01_2030", data=datetime(2030, 12, 20)))
+    assert len(e) == 1 and "depois do mês da fatura" in e[0] and "ano" in e[0]
+
+
+@pytest.mark.parametrize("descricao", [None, "   "])
+def test_descricao_obrigatoria(con, cartao, tmp_path, descricao):
+    e = erros(con, cartao, tmp_path, linha(descricao=descricao))
+    assert len(e) == 1 and e[0].startswith("Linha 2: Descrição")
+
+
+@pytest.mark.parametrize("parcelas", [None, 0, -2, 2.5, 100, "2,5", "3/10", "3_10", "dez", datetime(2030, 3, 1)])
+def test_parcelas_so_numero_inteiro_ou_fixa(con, cartao, tmp_path, parcelas):
+    e = erros(con, cartao, tmp_path, linha(parcelas=parcelas))
+    assert len(e) == 1 and e[0].startswith("Linha 2: Parcelas")
+    assert "Escreva um número inteiro ou fixa." in e[0]
 
 
 @pytest.mark.parametrize("celula, parcelas", [
-    (None, [None]), (1, [None]), ("1", [None]), (3, ["1/3", "2/3", "3/3"]), (3.0, ["1/3", "2/3", "3/3"]),
-    (" 3 ", ["1/3", "2/3", "3/3"]), ("2/3", ["2/3", "3/3"]),
+    (1, [None]), ("1", [None]), (3, ["1/3", "2/3", "3/3"]), (3.0, ["1/3", "2/3", "3/3"]),
+    (" 3 ", ["1/3", "2/3", "3/3"]), ("03", ["1/3", "2/3", "3/3"]),
 ])
 def test_coluna_parcelas_aceita_a_quantidade(con, cartao, tmp_path, celula, parcelas):
-    aif.confirmar(con, {}, preencher(con, cartao, tmp_path, ("03/2030", "20/02", "Loja", celula, None, 40)))
+    aif.confirmar(con, {}, preencher(con, cartao, tmp_path, linha(parcelas=celula)))
     assert [r[0] for r in con.execute("SELECT parcela FROM compras ORDER BY fatura_id")] == parcelas
     assert set(totais(con, cartao).values()) == {4000}    # o valor é o de cada parcela
 
 
-@pytest.mark.parametrize("celula", [0, -2, 2.5, 100, "dez"])
-def test_quantidade_de_parcelas_invalida(con, cartao, tmp_path, celula):
-    p = aif.previa(con, {}, preencher(con, cartao, tmp_path, ("03/2030", "20/02", "Loja", celula, None, 40)))
-    assert p["linhas"][0]["status"] == "ignorada" and "parcela" in p["linhas"][0]["erro"].lower()
+@pytest.mark.parametrize("valor", [None, 0, 0.001, "40,00", "abc", True])
+def test_valor_so_numero_diferente_de_zero(con, cartao, tmp_path, valor):
+    e = erros(con, cartao, tmp_path, linha(valor=valor))
+    assert len(e) == 1 and e[0].startswith("Linha 2: Valor")
 
 
-@pytest.mark.parametrize("mostrado, quantidade", [
-    (datetime(1900, 1, 10), 10), (datetime(1900, 1, 31), 31), (datetime(1900, 2, 5), 36), (datetime(1900, 3, 12), 72),
-])
-def test_numero_digitado_em_celula_que_ficou_como_data(con, cartao, tmp_path, mostrado, quantidade):
-    # numa célula com formato de data, a quantidade aparece como um dia de 1900
-    p = aif.previa(con, {}, preencher_parcela_data(con, cartao, tmp_path, mostrado, "d-mmm"))
-    assert p["linhas"][0]["parcela"] == f"1/{quantidade}"
+def test_valor_negativo_e_estorno(con, cartao, tmp_path):
+    aif.confirmar(con, {}, preencher(con, cartao, tmp_path, linha(valor=-10.5)))
+    assert totais(con, cartao) == {(2030, 3): -1050}
 
 
-@pytest.mark.parametrize("texto, parcela", [("03", "1/3"), ("01", None)])
-def test_quantidade_com_zero_a_esquerda(con, cartao, tmp_path, texto, parcela):
-    p = aif.previa(con, {}, preencher(con, cartao, tmp_path, ("03/2030", "20/02", "Loja", texto, None, 40)))
-    assert (p["linhas"][0]["status"], p["linhas"][0]["parcela"]) == ("nova", parcela)
+def test_uma_linha_errada_nao_grava_nenhuma(con, cartao, tmp_path):
+    corpo = preencher(con, cartao, tmp_path, MERCADO, linha(fatura="03/2030"), (None,) * 6,
+                      LOJA, linha(parcelas="3/10", valor=None), FARMACIA)
+    p = aif.previa(con, {}, corpo)
+    assert [e.split(":")[0] for e in p["erros"]] == ["Linha 3", "Linha 6", "Linha 6"]  # todos de uma vez
+    assert p["novas"] == 0 and p["linhas"] == [] and p["faturas"] == []
+    with pytest.raises(ErroUsuario) as e:
+        aif.confirmar(con, {}, corpo)
+    texto = str(e.value)
+    assert texto.startswith("Nada foi importado. Corrija o arquivo e envie de novo.")
+    assert 'Linha 3: Fatura "03/2030" inválida. Escreva como 03_2030.' in texto and "Linha 6: Parcelas" in texto
+    assert totais(con, cartao) == {}
 
 
-def test_modelo_antigo_com_a_coluna_parcela_continua_valendo(con, cartao, tmp_path):
-    corpo = preencher(con, cartao, tmp_path, LOJA)
+def test_deixar_de_fora_nao_esconde_o_erro(con, cartao, tmp_path):
+    corpo = preencher(con, cartao, tmp_path, MERCADO, linha(valor=None))
+    with pytest.raises(ErroUsuario):
+        aif.confirmar(con, {}, {**corpo, "excluir": [3]})
+    assert totais(con, cartao) == {}
+
+
+def regravar(corpo, mudar):
     wb = openpyxl.load_workbook(io.BytesIO(base64.b64decode(corpo["arquivo"]["b64"])))
-    assert wb["Compras"]["D1"].value == "Parcelas"
-    wb["Compras"]["D1"] = "Parcela"
+    mudar(wb["Compras"])
     buf = io.BytesIO()
     wb.save(buf)
-    assert aif.ler(con, {}, {**corpo, "arquivo": arquivo("antigo.xlsx", buf.getvalue())})["modelo"] is True
+    return {**corpo, "arquivo": arquivo("antigo.xlsx", buf.getvalue())}
+
+
+def test_modelo_antigo_e_reconhecido_e_sugere_baixar_o_novo(con, cartao, tmp_path):
+    def antigo(ws):  # no modelo antigo a coluna Data era texto e o título podia ser "Parcela"
+        ws["D1"] = "Parcela"
+        ws["B2"].number_format = "@"
+
+    corpo = regravar(preencher(con, cartao, tmp_path, linha(fatura="03/2030", data="20/02")), antigo)
+    assert aif.ler(con, {}, corpo)["modelo"] is True
+    assert aif.previa(con, {}, corpo)["modelo_antigo"] is True
+    with pytest.raises(ErroUsuario) as e:
+        aif.confirmar(con, {}, corpo)
+    assert "Baixe o modelo novo" in str(e.value)
+
+
+def test_modelo_antigo_salvo_pelo_excel_tambem_e_reconhecido(con, cartao, tmp_path):
+    def salvo_pelo_excel(ws):  # o Excel junta A e B numa faixa só: o formato da coluna B some, o da célula fica
+        del ws.column_dimensions["B"]
+        for n in range(2, 501):
+            ws[f"B{n}"].number_format = "@"
+        ws["B2"] = "20/02"
+
+    corpo = regravar(preencher(con, cartao, tmp_path, linha()), salvo_pelo_excel)
+    assert aif.previa(con, {}, corpo)["modelo_antigo"] is True
+
+
+def test_modelo_novo_com_erro_nao_fala_em_modelo_antigo(con, cartao, tmp_path):
+    corpo = preencher(con, cartao, tmp_path, linha(valor=None))
+    assert aif.previa(con, {}, corpo)["modelo_antigo"] is False
+
+
+def test_modelo_formata_data_como_data_e_fatura_como_texto(tmp_path):
+    ws = openpyxl.load_workbook(fm.gerar_modelo("X", tmp_path / "m.xlsx"))["Compras"]
+    assert [ws.column_dimensions[c].number_format for c in "ABD"] == ["@", "dd/mm/yyyy", "@"]
+    assert [ws[c].number_format for c in ("A500", "B500", "D500")] == ["@", "dd/mm/yyyy", "@"]
+
+
+def test_os_exemplos_do_modelo_importam_sem_erro(con, cartao, tmp_path):
+    ajuda = openpyxl.load_workbook(fm.gerar_modelo("X", tmp_path / "m.xlsx"))["Como preencher"]
+    linhas = [[c.value for c in r] for r in ajuda.iter_rows(max_col=6)]
+    exemplos = linhas[linhas.index(fm.COLUNAS) + 1:]
+    assert sorted(str(e[3]) for e in exemplos) == ["1", "10", "fixa"]  # à vista, parcelada e fixa
+    p = aif.previa(con, {}, preencher(con, cartao, tmp_path, *exemplos))
+    assert p["erros"] == [] and p["novas"] == 3

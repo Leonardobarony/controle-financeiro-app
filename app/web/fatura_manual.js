@@ -1,9 +1,11 @@
 "use strict";
 // Aba "Digitar à mão" da janela da fatura: para o banco que não gera CSV nem Excel.
-// Compra parcelada vai sozinha para as faturas dos meses seguintes.
+// Compra parcelada vai sozinha para as faturas dos meses seguintes; "fixa" repete todo mês.
 
 // linhas digitadas e não salvas, por cartão: fechar a janela sem querer não joga o trabalho fora
 const RASCUNHOS = new Map();
+// coluna Parcelas: "3/10", nada ou a marca da despesa fixa
+const marcaParcela = (p) => (p === "fixa" ? '<span class="etiqueta org" title="Despesa fixa: repete todo mês">fixa</span>' : esc(p || ""));
 
 function montarManual(box, dlg, cartaoId, aoGravar) {
   const vazia = () => ({ data: "", descricao: "", parcela: "", categoria: "", valor: "" });
@@ -21,6 +23,7 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
   const igual = (a, b) => a.trim().toLocaleLowerCase("pt-BR") === b.trim().toLocaleLowerCase("pt-BR");
   // como a compra ficaria gravada: "10" -> "1/10", "03/10" -> "3/10", "1" ou vazio -> à vista
   const parcelaLimpa = (t) => {
+    if (t.trim().toLowerCase() === "fixa") return "fixa";
     const [a, b] = t.split("/").map((x) => +x.trim());
     return b === undefined ? (a > 1 ? `1/${a}` : "") : b > 1 ? `${a}/${b}` : "";
   };
@@ -30,7 +33,7 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
     if (!v || !n.descricao.trim()) return false;
     const [dia, mes] = n.data.split(/[/.-]/).map(Number);
     const parcela = parcelaLimpa(n.parcela);
-    return st.d.compras.some((c) => c.valor_cents === v && igual(c.descricao, n.descricao) && (parcela
+    return st.d.compras.some((c) => c.valor_cents === v && igual(c.descricao, n.descricao) && (parcela // fixa: a data não conta
       ? c.parcela === parcela
       : !c.parcela && +c.data.slice(8) === dia && +c.data.slice(5, 7) === mes));
   }
@@ -40,8 +43,8 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
     <td><input name="data" value="${esc(v.data)}" placeholder="dd/mm" aria-label="Data" class="m-data" inputmode="numeric"></td>
     <td><input name="descricao" value="${esc(v.descricao)}" placeholder="ex.: Mercado" aria-label="Descrição" class="m-desc"></td>
     <td>${parcelaFixa === undefined
-      ? `<input name="parcela" value="${esc(v.parcela)}" placeholder="1" aria-label="Quantidade de parcelas" title="Em quantas vezes. À vista: deixe vazio. Já vinha sendo paga: 3/10" class="m-parc" inputmode="numeric">`
-      : `<span class="muted">${esc(parcelaFixa || "")}</span>`}</td>
+      ? `<input name="parcela" value="${esc(v.parcela)}" placeholder="1" aria-label="Quantidade de parcelas" title="Em quantas vezes. À vista: deixe vazio. Já vinha sendo paga: 3/10. Todo mês: fixa" class="m-parc">`
+      : `<span class="muted">${marcaParcela(parcelaFixa)}</span>`}</td>
     <td><input name="categoria" value="${esc(v.categoria)}" placeholder="opcional" aria-label="Categoria (opcional)" class="m-cat" list="manCategorias"></td>
     <td class="num"><input name="valor" value="${esc(v.valor)}" placeholder="0,00" aria-label="Valor" class="m-valor" inputmode="decimal"></td>`;
 
@@ -59,7 +62,7 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
     const acoes = st.d.editavel && !excluindo
       ? `<button type="button" class="texto mini" data-editar aria-label="Editar ${esc(c.descricao)}">editar</button>
          <button type="button" class="perigo mini" data-excluir aria-label="Excluir ${esc(c.descricao)}">excluir</button>` : "";
-    return `<tr data-id="${c.id}"><td>${dataBR(c.data)}</td><td>${esc(c.descricao)}</td><td>${esc(c.parcela || "")}</td>
+    return `<tr data-id="${c.id}"><td>${dataBR(c.data)}</td><td>${esc(c.descricao)}</td><td>${marcaParcela(c.parcela)}</td>
       <td>${esc(c.categoria || "")}</td><td class="num ${c.valor_cents < 0 ? "neg" : ""}">${fmt(c.valor_cents)}</td><td class="m-acoes">${acoes}</td></tr>${excluindo ? linhaAcao(c, `
       <span class="m-pergunta">Excluir ${esc(c.descricao)}?</span>
       <button type="button" class="perigo cheio" data-apagar="uma">${c.tem_seguintes ? "Excluir só esta" : "Excluir"}</button>
@@ -93,7 +96,7 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
           ${!d.compras.length && !podeLancar ? '<tr><td colspan="6" class="vazio-linha">Nenhuma compra nesta fatura.</td></tr>' : ""}</tbody>
       </table></div>
       ${podeLancar ? `<div class="linha-campos"><button type="button" id="manMais">+ nova linha</button></div>
-        <p class="muted">Compra parcelada: em Parcelas escreva em quantas vezes (ex.: 10) e o valor <b>de cada parcela</b>; as próximas entram sozinhas nos meses seguintes. Se já vinha sendo paga, escreva 3/10. Estorno leva valor negativo.</p>` : ""}
+        <p class="muted">Compra parcelada: em Parcelas escreva em quantas vezes (ex.: 10) e o valor <b>de cada parcela</b>; as próximas entram sozinhas nos meses seguintes. Se já vinha sendo paga, escreva 3/10. Despesa que se repete todo mês: escreva <b>fixa</b>. Estorno leva valor negativo.</p>` : ""}
       <div class="acoes fim"><span id="manTotais" class="a-esquerda"></span><button type="button" id="manFechar">Fechar</button>
         <button type="button" class="primario" id="manSalvar" ${podeLancar ? "" : "hidden"}>Salvar compras</button></div>`;
     somar();
@@ -131,8 +134,8 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
     if (!preenchidas().length) return;
     // vão todas, com as em branco: o "Linha N" do erro bate com a tela
     const ok = await enviar("/api/compras/lancar", { cartao_id: cartaoId, ano: st.d.ano, mes: st.d.mes, linhas: st.novas }, (r) => {
-      const ate = r.parcelas_ate;
-      return `${r.novas === 1 ? "1 compra lançada" : `${r.novas} compras lançadas`}.${ate ? ` Parcelas lançadas até ${NOMES_MES[ate.mes - 1].slice(0, 3).toLowerCase()}/${ate.ano}.` : ""}`;
+      const mesAno = (m) => `${NOMES_MES[m.mes - 1].slice(0, 3).toLowerCase()}/${m.ano}`;
+      return `${r.novas === 1 ? "1 compra lançada" : `${r.novas} compras lançadas`}.${r.parcelas_ate ? ` Parcelas lançadas até ${mesAno(r.parcelas_ate)}.` : ""}${r.fixas_ate ? ` Despesa fixa lançada até ${mesAno(r.fixas_ate)}; os próximos meses entram sozinhos.` : ""}`;
     });
     if (!ok) return;
     st.novas.splice(0, st.novas.length, vazia());
@@ -140,9 +143,12 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
     focar(0);
   }
 
+  const ehFixa = (id) => st.d.compras.find((c) => c.id === id)?.parcela === "fixa";
+
   async function salvarEdicao(seguintes) {
+    const todas = ehFixa(st.editando.id) ? "Despesa fixa atualizada deste mês em diante." : "Parcelas atualizadas.";
     const ok = await enviar("/api/compras/editar", { ...st.editando, seguintes },
-      () => (seguintes ? "Parcelas atualizadas." : "Compra atualizada."));
+      () => (seguintes ? todas : "Compra atualizada."));
     if (ok) carregar(st.d.ano, st.d.mes);
   }
 
@@ -189,7 +195,8 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
     if (b.dataset.gravar) return salvarEdicao(b.dataset.gravar === "seguintes");
     if (b.dataset.apagar) {
       const seguintes = b.dataset.apagar === "seguintes";
-      const ok = await enviar("/api/compras/excluir", { id, seguintes }, () => (seguintes ? "Parcelas excluídas." : "Compra excluída."));
+      const todas = ehFixa(id) ? "Despesa fixa encerrada." : "Parcelas excluídas.";
+      const ok = await enviar("/api/compras/excluir", { id, seguintes }, () => (seguintes ? todas : "Compra excluída."));
       if (ok) carregar(st.d.ano, st.d.mes);
     }
   });

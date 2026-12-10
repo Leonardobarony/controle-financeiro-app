@@ -4,7 +4,7 @@ Regras (reescritas a partir do dashboard do organizze-app, que é só consultado
 - Sem dupla contagem: despesa = consumo da conta + investimentos + faturas dos cartões. Compras de
   cartão só detalham os cartões; nunca somam de novo na despesa.
 - Compras agrupadas pelo mês da fatura (vencimento).
-- Tipo da compra pela parcela: sem parcela ou 1/1 = avulsa; até 48 = parcelada; acima de 48 = recorrente.
+- Tipo da compra pela parcela: sem parcela ou 1/1 = avulsa; até 48 = parcelada; acima de 48 ou despesa fixa = recorrente.
 - % de poupança = (receita - consumo - faturas) / receita; investimento conta como poupança.
 - Divergência quando |soma das compras - fatura registrada| > R$ 1,00.
 - Base "previsto" = orçamento do app, cada item lançado onde é pago (cartão -> faturas; fora -> consumo
@@ -26,6 +26,8 @@ GRUPOS_DESPESA = ("essencial", "estilo_vida", "investimentos")
 
 
 def tipo_compra(parcela: str | None) -> str:
+    if parcela == "fixa":
+        return "recorrente"
     if not parcela or "/" not in parcela:
         return "avulsa"
     try:

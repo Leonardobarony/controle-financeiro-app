@@ -129,7 +129,8 @@ def manual(con, params, c):
     f = faturas.compras_da_fatura(con, cartao["id"], ano, mes)
     compras = sorted((x for g in f["categorias"] for x in g["compras"]), key=lambda x: (x["data"], x["id"]))
     for x in compras:
-        x["tem_seguintes"] = bool(imp.parcelas_seguintes(con, x))
+        # a despesa fixa sempre oferece "esta e as próximas": é como se encerra, até no último mês criado
+        x["tem_seguintes"] = x["parcela"] == "fixa" or bool(imp.parcelas_seguintes(con, x))
     categorias = [r[0] for r in con.execute(
         "SELECT DISTINCT categoria FROM compras WHERE categoria IS NOT NULL AND categoria != '' ORDER BY categoria")]
     return {"ano": ano, "mes": mes, "fonte": cartao["fonte"], "editavel": cartao["fonte"] == "importacao", "compras": compras,

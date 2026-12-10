@@ -6,6 +6,9 @@ parcela (+ quantas vezes a mesma compra aparece no arquivo).
 
 Também há o lançamento à mão (para o banco que não gera arquivo): a compra parcelada vai para as
 faturas dos meses seguintes. A origem "man:<série>:<n>" liga as parcelas de uma mesma compra.
+
+Despesa fixa (tabela despesas_fixas): vira uma compra por mês, com parcela 'fixa', até
+MESES_A_FRENTE do mês atual. completar_fixas cria os meses que forem faltando.
 """
 from __future__ import annotations
 
@@ -207,13 +210,17 @@ def _datas_fatura(cartao, ano: int, mes: int) -> tuple[str | None, str | None]:
     return venc, fech
 
 
+def _texto(descricao: str) -> str:
+    """Descrição para comparar: sem acento, maiúsculas nem pontuação."""
+    return " ".join(re.sub(r"[\W_]+", " ", normalizar(descricao)).split())
+
+
 def _chave_digitada(data: str, descricao: str, valor: int, parcela: str | None) -> tuple:
     """Para reconhecer no arquivo uma compra digitada. Parcelada: a data não conta (cada banco usa uma)
     e o "2/3" que o banco escreve na descrição é ignorado."""
     if parcela:
         descricao = RE_PARCELA.sub(" ", descricao)
-    texto = " ".join(re.sub(r"[\W_]+", " ", normalizar(descricao)).split())
-    return None if parcela else data, texto, valor, parcela
+    return None if parcela else data, _texto(descricao), valor, parcela
 
 
 def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
@@ -224,6 +231,11 @@ def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: 
         _chave_digitada(r["data"], r["descricao"], r["valor_cents"], r["parcela"]) for r in con.execute(
             "SELECT c.* FROM compras c JOIN faturas f ON f.id = c.fatura_id WHERE c.cartao_id = ? AND f.ano = ? "
             "AND f.mes = ? AND c.origem_id LIKE 'man:%'", (cartao_id, ano, mes)))
+    # a cobrança de uma despesa fixa também: basta o mesmo texto e valor (a data muda de banco para banco)
+    fixas = Counter(
+        (_texto(r["descricao"]), r["valor_cents"]) for r in con.execute(
+            "SELECT c.* FROM compras c JOIN faturas f ON f.id = c.fatura_id WHERE c.cartao_id = ? AND f.ano = ? "
+            "AND f.mes = ? AND c.parcela = 'fixa'", (cartao_id, ano, mes)))
     novas = 0
     total_novas = 0
     for l in linhas:
@@ -235,6 +247,9 @@ def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: 
             l["status"] = "duplicada"
         elif digitadas[chave := _chave_digitada(l["data"], l["descricao"], l["valor_cents"], l["parcela"])] > 0:
             digitadas[chave] -= 1
+            l["status"] = "duplicada"
+        elif fixas[cobranca := (_texto(l["descricao"]), l["valor_cents"])] > 0:
+            fixas[cobranca] -= 1
             l["status"] = "duplicada"
         else:
             novas += 1
@@ -332,9 +347,123 @@ def _mais_meses(ano: int, mes: int, n: int) -> tuple[int, int]:
     return t // 12, t % 12 + 1
 
 
-def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict]) -> dict:
+# ---------------------------------------------------------------- despesa fixa
+MESES_A_FRENTE = 12
+
+
+def _chave_mes(ano: int, mes: int) -> str:
+    return f"{ano:04d}-{mes:02d}"
+
+
+def _dia_e_deslocamento(data: str, ano: int, mes: int) -> tuple[int, int]:
+    d = date.fromisoformat(data)
+    return d.day, (d.year * 12 + d.month) - (ano * 12 + mes)
+
+
+def _data_fixa(ano: int, mes: int, dia: int, deslocamento: int) -> str:
+    """A data da compra no mês: dia 31 em mês curto vira o último dia."""
+    a, m = _mais_meses(ano, mes, deslocamento)
+    return date(a, m, min(dia, calendar.monthrange(a, m)[1])).isoformat()
+
+
+def meses_da_fixa(inicio: tuple[int, int], hoje: date | None = None) -> list[tuple[int, int]]:
+    """Da fatura informada até MESES_A_FRENTE do mês atual (no mínimo a informada)."""
+    hoje = hoje or date.today()
+    fim = max(inicio, _mais_meses(hoje.year, hoje.month, MESES_A_FRENTE))
+    n = (fim[0] - inicio[0]) * 12 + fim[1] - inicio[1]
+    return [_mais_meses(*inicio, i) for i in range(n + 1)]
+
+
+def veio_do_banco(con, cartao_id: int, ano: int, mes: int, descricao: str, valor: int, ordem: int = 0) -> bool:
+    """A cobrança da fixa já está na fatura por um arquivo do banco? ordem = quantas fixas iguais
+    vêm antes desta (cada cobrança do arquivo cobre uma só)."""
+    achadas = sum(1 for r in con.execute(
+        "SELECT c.descricao FROM compras c JOIN faturas f ON f.id = c.fatura_id WHERE c.cartao_id = ? AND f.ano = ? "
+        "AND f.mes = ? AND c.valor_cents = ? AND c.origem_id NOT LIKE 'man:%'", (cartao_id, ano, mes, valor))
+        if _texto(r["descricao"]) == _texto(descricao))
+    return achadas > ordem
+
+
+def fixas_iguais(con, cartao_id: int, descricao: str, valor: int, antes_de: int | None = None) -> int:
+    return sum(1 for r in con.execute(
+        "SELECT id, descricao FROM despesas_fixas WHERE cartao_id = ? AND valor_cents = ?", (cartao_id, valor))
+        if _texto(r["descricao"]) == _texto(descricao) and (antes_de is None or r["id"] < antes_de))
+
+
+def _chave_fixa(ano: int, mes: int, descricao: str, valor: int) -> str:
+    return f"{_chave_mes(ano, mes)}|{_texto(descricao)}|{valor}"
+
+
+def fixa_existente(con, cartao_id: int, ano: int, mes: int, descricao: str, valor: int, usadas: set) -> int | None:
+    """Despesa fixa já cadastrada que corresponde a uma linha do arquivo: a que nasceu assim (mesmo
+    que depois tenha mudado de preço ou sido encerrada) ou a que já tem essa cobrança na fatura."""
+    for r in con.execute("SELECT id FROM despesas_fixas WHERE cartao_id = ? AND chave = ? ORDER BY id",
+                         (cartao_id, _chave_fixa(ano, mes, descricao, valor))):
+        if r["id"] not in usadas:
+            return r["id"]
+    na_fatura = con.execute(
+        "SELECT c.descricao, x.id FROM compras c JOIN faturas f ON f.id = c.fatura_id "
+        "JOIN despesas_fixas x ON x.cartao_id = c.cartao_id AND c.origem_id LIKE 'man:' || x.serie || ':%' "
+        "WHERE c.cartao_id = ? AND f.ano = ? AND f.mes = ? AND c.valor_cents = ? ORDER BY x.id",
+        (cartao_id, ano, mes, valor))
+    return next((r["id"] for r in na_fatura
+                 if r["id"] not in usadas and _texto(r["descricao"]) == _texto(descricao)), None)
+
+
+def _lancar_mes(con, cartao, fixa, ano: int, mes: int) -> None:
+    ordem = fixas_iguais(con, cartao["id"], fixa["descricao"], fixa["valor_cents"], fixa["id"])
+    if veio_do_banco(con, cartao["id"], ano, mes, fixa["descricao"], fixa["valor_cents"], ordem):
+        return
+    inicio = int(fixa["inicio"][:4]), int(fixa["inicio"][5:7])
+    n = (ano - inicio[0]) * 12 + mes - inicio[1] + 1
+    f = _garantir_fatura(con, cartao, ano, mes)
+    _assumir(con, f["id"])
+    con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, parcela, categoria, "
+                "origem_id) VALUES (?, ?, ?, ?, ?, 'fixa', ?, ?)",
+                (f["id"], cartao["id"], _data_fixa(ano, mes, fixa["dia"], fixa["deslocamento"]), fixa["descricao"],
+                 fixa["valor_cents"], fixa["categoria"], f"man:{fixa['serie']}:{n}"))
+    _recalcular(con, f["id"])
+
+
+def criar_fixa(con, cartao, ano: int, mes: int, c: dict, hoje: date | None = None) -> tuple[int, int]:
+    """Cadastra a despesa e cria os meses. Devolve o último mês. Chame dentro de uma Transacao."""
+    meses = meses_da_fixa((ano, mes), hoje)
+    dia, deslocamento = _dia_e_deslocamento(c["data"], ano, mes)
+    fid = con.execute(
+        "INSERT INTO despesas_fixas (cartao_id, serie, chave, descricao, valor_cents, categoria, dia, deslocamento, "
+        "inicio, ultimo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (cartao["id"], uuid.uuid4().hex, _chave_fixa(ano, mes, c["descricao"], c["valor_cents"]), c["descricao"],
+         c["valor_cents"], c["categoria"], dia, deslocamento, _chave_mes(ano, mes), _chave_mes(*meses[-1]))).lastrowid
+    fixa = con.execute("SELECT * FROM despesas_fixas WHERE id = ?", (fid,)).fetchone()
+    for a, m in meses:
+        _lancar_mes(con, cartao, fixa, a, m)
+    return meses[-1]
+
+
+def completar_fixas(con, hoje: date | None = None) -> None:
+    """Cria os meses que faltam para cada fixa ativa chegar a MESES_A_FRENTE. Só vai além do último
+    mês já criado: o que foi excluído não volta. Cartão que passou para o Organizze fica como está."""
+    hoje = hoje or date.today()
+    alvo = _chave_mes(*_mais_meses(hoje.year, hoje.month, MESES_A_FRENTE))
+    atrasadas = ("SELECT x.* FROM despesas_fixas x JOIN cartoes k ON k.id = x.cartao_id "
+                 "WHERE x.encerrada = 0 AND k.fonte = 'importacao' AND x.ultimo < ? ORDER BY x.id")
+    if con.execute(atrasadas, (alvo,)).fetchone() is None:  # o caso comum: não abre transação
+        return
+    with Transacao(con):
+        for fixa in con.execute(atrasadas, (alvo,)).fetchall():
+            cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (fixa["cartao_id"],)).fetchone()
+            ano, mes = _mais_meses(int(fixa["ultimo"][:4]), int(fixa["ultimo"][5:7]), 1)
+            while _chave_mes(ano, mes) <= alvo:
+                _lancar_mes(con, cartao, fixa, ano, mes)
+                ano, mes = _mais_meses(ano, mes, 1)
+            con.execute("UPDATE despesas_fixas SET ultimo = ? WHERE id = ?", (alvo, fixa["id"]))
+
+
+# ---------------------------------------------------------------- gravação do que foi digitado
+def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict], hoje: date | None = None) -> dict:
     """Grava as compras digitadas na fatura do mês. Parcelada: também as parcelas que faltam, uma em
-    cada fatura seguinte. Tudo ou nada: valida todas as linhas antes de gravar."""
+    cada fatura seguinte. "fixa" em parcelas cria uma despesa fixa. Tudo ou nada: valida todas as
+    linhas antes de gravar."""
     if cartao["fonte"] != "importacao":
         raise ErroArquivo("Este cartão vem do Organizze. Para digitar, mude a fonte dele em Cartões.")
     if not linhas:
@@ -344,15 +473,20 @@ def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict]) -> dict:
         if not any(str(v or "").strip() for v in d.values()):
             continue  # linha em branco na tela: não grava, mas conta na numeração
         try:
-            prontas.append((_campos(d, ano, mes), *_parcela_digitada(d.get("parcela"))))
+            fixa = str(d.get("parcela") or "").strip().lower() == "fixa"
+            prontas.append((_campos(d, ano, mes), *((None, None) if fixa else _parcela_digitada(d.get("parcela")))))
         except ErroArquivo as e:
             raise ErroArquivo(f"Linha {i}: {e}") from e
     if not prontas:
         raise ErroArquivo("Preencha pelo menos uma compra.")
 
     ultimo = 0
+    fixas_ate = None
     with Transacao(con):
         for c, atual, de in prontas:
+            if de is None:
+                fixas_ate = criar_fixa(con, cartao, ano, mes, c, hoje)
+                continue
             serie = f"man:{uuid.uuid4().hex}"
             ultimo = max(ultimo, de - atual)
             for n in range(atual, de + 1):
@@ -364,7 +498,8 @@ def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict]) -> dict:
                              f"{n}/{de}" if de > 1 else None, c["categoria"], f"{serie}:{n}" if de > 1 else serie))
                 _recalcular(con, f["id"])
     ate = _mais_meses(ano, mes, ultimo)
-    return {"novas": len(prontas), "parcelas_ate": {"ano": ate[0], "mes": ate[1]} if ultimo else None}
+    return {"novas": len(prontas), "parcelas_ate": {"ano": ate[0], "mes": ate[1]} if ultimo else None,
+            "fixas_ate": {"ano": fixas_ate[0], "mes": fixas_ate[1]} if fixas_ate else None}
 
 
 def _compra_editavel(con, compra_id: int) -> sqlite3.Row:
@@ -378,7 +513,8 @@ def _compra_editavel(con, compra_id: int) -> sqlite3.Row:
 
 
 def parcelas_seguintes(con, compra) -> list[sqlite3.Row]:
-    """As próximas parcelas da mesma compra digitada (vazio se à vista ou vinda de arquivo)."""
+    """As próximas parcelas (ou meses da despesa fixa) da mesma compra digitada; vazio se à vista ou
+    vinda de arquivo."""
     partes = compra["origem_id"].split(":")
     if partes[0] != "man" or len(partes) != 3:
         return []
@@ -388,21 +524,37 @@ def parcelas_seguintes(con, compra) -> list[sqlite3.Row]:
 
 
 def editar_compra(con, compra_id: int, dados: dict, seguintes: bool = False) -> None:
-    """O número da parcela não muda. seguintes=True leva a mudança às próximas parcelas."""
+    """O número da parcela não muda. seguintes=True leva a mudança às próximas parcelas e, na despesa
+    fixa, também aos meses que ainda serão criados."""
     with Transacao(con):
         compra = _compra_editavel(con, compra_id)
         c = _campos(dados, compra["ano"], compra["mes"])
+        fixa = compra["parcela"] == "fixa"
+        dia, deslocamento = _dia_e_deslocamento(c["data"], compra["ano"], compra["mes"])
+        if fixa and seguintes:
+            con.execute("UPDATE despesas_fixas SET descricao = ?, valor_cents = ?, categoria = ?, dia = ?, "
+                        "deslocamento = ? WHERE cartao_id = ? AND serie = ?",
+                        (c["descricao"], c["valor_cents"], c["categoria"], dia, deslocamento, compra["cartao_id"],
+                         compra["origem_id"].split(":")[1]))
         for alvo in [compra, *(parcelas_seguintes(con, compra) if seguintes else [])]:
+            data = c["data"]
+            if fixa and alvo["id"] != compra["id"]:  # cada mês da fixa tem a sua data
+                f = con.execute("SELECT ano, mes FROM faturas WHERE id = ?", (alvo["fatura_id"],)).fetchone()
+                data = _data_fixa(f["ano"], f["mes"], dia, deslocamento)
             con.execute("UPDATE compras SET data = ?, descricao = ?, valor_cents = ?, categoria = ? WHERE id = ?",
-                        (c["data"], c["descricao"], c["valor_cents"], c["categoria"], alvo["id"]))
+                        (data, c["descricao"], c["valor_cents"], c["categoria"], alvo["id"]))
             _assumir(con, alvo["fatura_id"])
             _recalcular(con, alvo["fatura_id"])
 
 
 def excluir_compra(con, compra_id: int, seguintes: bool = False) -> None:
-    """A fatura que fica sem nenhuma compra é apagada (o mês volta a ficar sem dados)."""
+    """A fatura que fica sem nenhuma compra é apagada (o mês volta a ficar sem dados). Na despesa
+    fixa, excluir "esta e as próximas" encerra; excluir só um mês não o recria."""
     with Transacao(con):
         compra = _compra_editavel(con, compra_id)
+        if compra["parcela"] == "fixa" and seguintes:
+            con.execute("UPDATE despesas_fixas SET encerrada = 1 WHERE cartao_id = ? AND serie = ?",
+                        (compra["cartao_id"], compra["origem_id"].split(":")[1]))
         for alvo in [compra, *(parcelas_seguintes(con, compra) if seguintes else [])]:
             con.execute("DELETE FROM compras WHERE id = ?", (alvo["id"],))
             _assumir(con, alvo["fatura_id"])

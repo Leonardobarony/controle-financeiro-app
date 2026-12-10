@@ -144,24 +144,30 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   async function verModelo() {
     try {
       const p = await api("/api/fatura_import/previa", { json: corpo() });
+      if (p.erros.length) { // um erro que seja bloqueia a carga inteira
+        $("#impOk", dlg).disabled = true;
+        $("#impPrevia", dlg).innerHTML = `<div class="painel alerta" role="alert">
+          <p><b>Nada foi importado. Corrija o arquivo e envie de novo.</b></p>
+          <div class="rolagem curta"><ul class="lista">${p.erros.map((e) => `<li>${esc(e)}</li>`).join("")}</ul></div>
+          ${p.modelo_antigo ? "<p>Este arquivo é do modelo antigo. Clique em <b>Baixar modelo de Excel</b> e copie as compras para o novo.</p>" : ""}</div>`;
+        return;
+      }
       $("#impPrevia", dlg).innerHTML = !p.linhas.length
         ? '<p class="painel alerta">O modelo está vazio. Preencha a aba <b>Compras</b>, salve no Excel e escolha o arquivo de novo.</p>'
         : `<h3>Prévia</h3>
-        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""} · ${p.duplicadas} já lançadas${p.incluidas ? ` · ${p.incluidas} já contadas pela parcela anterior` : ""} · ${p.ignoradas} com erro · ${p.excluidas} deixadas de fora.</p>
+        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""}${p.fixas_futuras ? ` + <b>${p.fixas_futuras}</b> meses de despesas fixas` : ""} · ${p.duplicadas} já lançadas · ${p.excluidas} deixadas de fora.</p>
         ${p.faturas.length ? `<p class="muted">${p.faturas.map((f) => `Fatura ${mesCurto(f)}: ${fmt(f.antes)} → <b>${fmt(f.depois)}</b>`).join(" · ")}</p>` : ""}
         <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Fatura</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
-        <tbody>${p.linhas.map((l) => l.status === "ignorada"
-          ? `<tr class="fechada"><td></td><td colspan="6">Linha ${l.idx} do Excel: ${esc(l.bruto.join(" · "))} <span class="neg">${esc(l.erro)}</span></td><td>${ROT.ignorada}</td></tr>`
-          : `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" aria-label="Importar ${esc(l.descricao)}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" || l.status === "incluida" ? "disabled" : ""}></td>
-             <td>${mesCurto(l)}</td><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${esc(l.parcela || "")}</td><td>${esc(l.categoria || "")}</td>
-             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${{ duplicada: '<span class="etiqueta">já lançada</span>', incluida: '<span class="etiqueta ok" title="Esta parcela entra automaticamente por causa da linha da parcela anterior">pela anterior</span>' }[l.status] || ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>`;
+        <tbody>${p.linhas.map((l) => `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" aria-label="Importar ${esc(l.descricao)}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" ? "disabled" : ""}></td>
+             <td>${mesCurto(l)}</td><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${marcaParcela(l.parcela)}</td><td>${esc(l.categoria || "")}</td>
+             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "duplicada" ? '<span class="etiqueta">já lançada</span>' : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>`;
       $("#impPrevia", dlg).onchange = (e) => {
         if (!e.target.matches("[data-idx]")) return;
         const i = +e.target.dataset.idx;
         if (e.target.checked) st.excluir.delete(i); else st.excluir.add(i);
         verModelo();
       };
-      $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras;
+      $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras && !p.fixas_futuras;
     } catch (e) { avisar(e.message, true); }
   }
 
@@ -206,7 +212,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
     try {
       const r = await api("/api/fatura_import/confirmar", { json: corpo({ salvar_perfil: $("#impNomePerfil", dlg)?.value || "" }) });
       avisar(st.leitura.modelo
-        ? `${r.novas} compras importadas${r.parcelas_futuras ? ` e ${r.parcelas_futuras} parcelas nos meses seguintes` : ""}.`
+        ? `${r.novas} compras importadas${r.parcelas_futuras ? ` e ${r.parcelas_futuras} parcelas nos meses seguintes` : ""}${r.fixas_futuras ? `. Despesas fixas lançadas em mais ${r.fixas_futuras} meses` : ""}.`
         : `${r.novas} compras importadas. Fatura: ${fmt(r.total_fatura_depois)}.`);
       gravou = true;
       dlg.close();

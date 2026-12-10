@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from app import api, api_importar_fatura, api_mes, api_orcamento, api_organizze, api_painel  # noqa: F401  (rotas)
 from app.caminhos import WEB
 from app.db import conectar
+from app.importar_fatura import completar_fixas
 
 HOST = "127.0.0.1"
 PORTA_PADRAO = 8502
@@ -106,7 +107,9 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 corpo = {"bytes": bruto, "nome": unquote(self.headers.get("X-Arquivo", ""))}
         try:
-            self._json(200, rota(_con(), params, corpo))
+            con = _con()
+            completar_fixas(con)  # antes de qualquer tela, para nenhuma mostrar mês faltando
+            self._json(200, rota(con, params, corpo))
         except api.ErroUsuario as e:
             self._json(400, {"erro": str(e)})
         except Exception as e:  # erro inesperado: mostra a mensagem, registra o detalhe
