@@ -68,7 +68,12 @@ def _processar(con, c, gravar: bool):
     modelo = fatura_modelo.abrir_modelo(*_arquivo(c))
     if modelo:
         excluir = {int(i) for i in c.get("excluir") or []}
-        return _manual(fatura_modelo.confirmar if gravar else fatura_modelo.previa, con, cartao, modelo, excluir)
+        atual = None
+        if c.get("fatura_atual"):
+            ano, _, mes = str(c["fatura_atual"]).partition("-")
+            atual = _int(ano, "Ano"), _mes(mes)
+        return _manual(fatura_modelo.confirmar if gravar else fatura_modelo.previa, con, cartao, modelo, excluir,
+                       None, c.get("modo_fatura") or "fechamento", atual)
     t = _tabela(c)
     ano, mes = _int(c.get("ano"), "Ano"), _mes(c.get("mes"))
     try:
@@ -76,17 +81,18 @@ def _processar(con, c, gravar: bool):
     except imp.ErroArquivo as e:
         raise ErroUsuario(str(e))
     excluir = {int(i) for i in c.get("excluir") or []}
+    projetar = bool(c.get("projetar", True))
     if c.get("auto_excluir"):
         excluir |= {l["idx"] for l in linhas if l.get("sugerir_excluir")}
     if gravar:
-        r = imp.confirmar(con, cartao["id"], ano, mes, linhas, excluir)
+        r = imp.confirmar(con, cartao["id"], ano, mes, linhas, excluir, projetar)
         nome = (c.get("salvar_perfil") or "").strip()
         if nome:
             imp.salvar_perfil(con, nome, c.get("mapa") or {})
             con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
                         (f"perfil_cartao:{cartao['id']}", nome))
         return r
-    return imp.previa(con, cartao["id"], ano, mes, linhas, excluir)
+    return imp.previa(con, cartao["id"], ano, mes, linhas, excluir, projetar)
 
 
 @rota("POST", "/api/fatura_import/previa")

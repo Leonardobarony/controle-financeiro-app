@@ -99,7 +99,9 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: fatura por CSV/XLSX e digitada à mão; `app/fatura_modelo.py`: modelo de Excel por cartão. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), pasta extra opcional (7), restauração, cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
 - Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
   (linhas inteiras de comentário são removidas antes).
-- GET também grava: `mes.ver_mes` chama `gerar_mes` (usado pelo Controle Semanal e pelo Início).
+- GET também grava: o servidor chama `importar_fatura.completar_fixas` antes de **toda** rota
+  `/api/` (cria os meses que faltam das despesas fixas), e `mes.ver_mes` chama `gerar_mes`
+  (usado pelo Controle Semanal e pelo Início).
 - Item ligado a um cartão (`itens.valor_de_fatura_cartao_id`): o valor não é gravado, é lido de
   `faturas` a cada consulta (aberta ou futura inclusive; total <= 0 conta como sem fatura) e não é
   editável. Use `orcamento.valor` / `valores_do_ano`: ler a tabela `orcamento` direto só dá o digitado.
@@ -138,8 +140,20 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - Sem dupla contagem: item com forma de pagamento = cartão entra no ORÇADO do cartão e nunca vira conta.
 - Todo cartão ativo entra no Controle Semanal e na sobra, mesmo o que paga gastos de outra pessoa.
 - Digitar, editar ou excluir compra (e o modelo de Excel) só em cartão com `fonte = 'importacao'`.
+- Mês da fatura no modelo de Excel (`fatura_modelo._definir_meses`): por padrão calculado com
+  `faturas.mes_da_fatura` (data + fechamento). Parcela em andamento (2ª em diante) vai para a "fatura
+  atual do arquivo" (a da compra mais recente). A coluna Fatura só vale se escolhida na prévia ou se o
+  cartão não tiver os dias. O arquivo do banco é um arquivo = uma fatura.
+- Coluna Parcelas (modelo e arquivo do banco): `importar_fatura.ler_coluna_parcelas`. As parcelas
+  seguintes dos dois fluxos saem de `importar_fatura.seguintes`.
 - `compras.origem_id` = `man:<série>` (à vista) ou `man:<série>:<n>` (parcela). É o que liga as
-  parcelas e evita que um arquivo do banco repita o que foi digitado.
+  parcelas e evita que um arquivo do banco repita o que foi digitado. A série de uma parcelada vinda
+  do arquivo do banco é derivada da chave `imp:` da linha, para reconhecer o reenvio em outro mês.
+- Despesa fixa (`despesas_fixas`, só em cartão com `fonte = 'importacao'`): uma compra por mês com
+  `parcela = 'fixa'`, até `MESES_A_FRENTE` (12) do mês atual, pulando o mês em que a cobrança já veio
+  no arquivo do banco. A geração só avança além de `ultimo`, então o que foi excluído não volta.
+  `chave` guarda o primeiro lançamento e não muda: impede que reimportar o arquivo duplique ou
+  reative. Excluir esta e as seguintes marca `encerrada`.
 - `faturas.total_cents` é gravado, não calculado: ao mexer em `compras`, use `_assumir` e
   `_recalcular` (`importar_fatura.py`). Fatura que fica sem compras ao excluir é apagada.
 - Fatura de fonte importação ainda aberta conta o maior entre orçado e lançado

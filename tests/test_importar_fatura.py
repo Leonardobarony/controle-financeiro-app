@@ -69,7 +69,9 @@ def test_confirmar_nao_duplica_e_entra_no_controle_semanal(con, cartao):
     # importar o mesmo arquivo de novo: tudo duplicado, nada muda
     r2 = aif.confirmar(con, {}, corpo(cartao, auto_excluir=True))
     assert r2["novas"] == 0 and r2["duplicadas"] == 4
-    assert con.execute("SELECT COUNT(*) FROM compras").fetchone()[0] == 4   # as duas "Loja Teste" iguais ficam
+    na_fatura = "SELECT COUNT(*) FROM compras c JOIN faturas f ON f.id = c.fatura_id WHERE f.mes = 3"
+    assert con.execute(na_fatura).fetchone()[0] == 4   # as duas "Loja Teste" iguais ficam
+    assert con.execute("SELECT COUNT(*) FROM compras").fetchone()[0] == 4 + 2 * 7   # cada 3/10 vai até a 10/10
     v = m.ver_mes(con, 2030, 3)
     c = v["cartoes"][0]
     assert (c["orcado"], c["realizado"]) == (50000, 67550)

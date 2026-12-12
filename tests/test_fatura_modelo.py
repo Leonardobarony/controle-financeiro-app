@@ -121,12 +121,12 @@ def test_segunda_compra_igual_acrescentada_leva_todas_as_parcelas(con, cartao, t
 
 
 def test_parcela_que_ja_estava_na_fatura_completa_as_seguintes(con, cartao, tmp_path):
-    # a 1/3 veio do arquivo do banco, que não cria as próximas
+    # a 1/3 veio do arquivo do banco, que já criou as próximas
     csv = "Data;Descrição;Valor;Parcela\n22/02/2030;Loja;40,00;1/3\n".encode()
     mapa = {"col_data": "Data", "col_descricao": "Descrição", "col_valor": "Valor", "col_parcela": "Parcela"}
     aif.confirmar(con, {}, {"cartao_id": cartao, "arquivo": arquivo("f.csv", csv), "ano": 2030, "mes": 3, "mapa": mapa})
     r = aif.confirmar(con, {}, preencher(con, cartao, tmp_path, LOJA))
-    assert (r["novas"], r["duplicadas"], r["parcelas_futuras"]) == (0, 1, 2)
+    assert (r["novas"], r["duplicadas"], r["parcelas_futuras"]) == (0, 1, 0)
     assert totais(con, cartao) == {(2030, 3): 4000, (2030, 4): 4000, (2030, 5): 4000}
 
 
@@ -137,7 +137,7 @@ def test_o_que_ja_foi_digitado_nao_se_repete(con, cartao, tmp_path):
     assert totais(con, cartao) == {(2030, 3): 4000, (2030, 4): 4000, (2030, 5): 4000}
 
 
-@pytest.mark.parametrize("fatura", ["12/2029", "1_2030", "13_2029", "2029-12", "12_29", datetime(2029, 12, 1), None])
+@pytest.mark.parametrize("fatura", ["12/2029", "1_2030", "13_2029", "2029-12", "12_29", datetime(2029, 12, 1)])
 def test_fatura_so_no_formato_mm_aaaa(con, cartao, tmp_path, fatura):
     e = erros(con, cartao, tmp_path, linha(fatura=fatura, data=datetime(2029, 11, 20)))
     assert len(e) == 1 and e[0].startswith("Linha 2: Fatura") and "Escreva" in e[0]
@@ -158,7 +158,8 @@ def test_data_so_como_celula_de_data(con, cartao, tmp_path, data):
 
 
 def test_data_depois_do_mes_da_fatura(con, cartao, tmp_path):
-    e = erros(con, cartao, tmp_path, linha(fatura="01_2030", data=datetime(2030, 12, 20)))
+    corpo = preencher(con, cartao, tmp_path, linha(fatura="01_2030", data=datetime(2030, 12, 20)))
+    e = aif.previa(con, {}, {**corpo, "modo_fatura": "coluna"})["erros"]
     assert len(e) == 1 and "depois do mês da fatura" in e[0] and "ano" in e[0]
 
 
@@ -168,11 +169,11 @@ def test_descricao_obrigatoria(con, cartao, tmp_path, descricao):
     assert len(e) == 1 and e[0].startswith("Linha 2: Descrição")
 
 
-@pytest.mark.parametrize("parcelas", [None, 0, -2, 2.5, 100, "2,5", "3/10", "3_10", "dez", datetime(2030, 3, 1)])
+@pytest.mark.parametrize("parcelas", [0, -2, 2.5, 100, "2,5", "11/03", "3_10", "dez", datetime(2030, 3, 1)])
 def test_parcelas_so_numero_inteiro_ou_fixa(con, cartao, tmp_path, parcelas):
     e = erros(con, cartao, tmp_path, linha(parcelas=parcelas))
     assert len(e) == 1 and e[0].startswith("Linha 2: Parcelas")
-    assert "Escreva um número inteiro ou fixa." in e[0]
+    assert "Texto" in e[0] or "Escreva a quantidade" in e[0]
 
 
 @pytest.mark.parametrize("celula, parcelas", [
@@ -198,7 +199,7 @@ def test_valor_negativo_e_estorno(con, cartao, tmp_path):
 
 def test_uma_linha_errada_nao_grava_nenhuma(con, cartao, tmp_path):
     corpo = preencher(con, cartao, tmp_path, MERCADO, linha(fatura="03/2030"), (None,) * 6,
-                      LOJA, linha(parcelas="3/10", valor=None), FARMACIA)
+                      LOJA, linha(parcelas="dez", valor=None), FARMACIA)
     p = aif.previa(con, {}, corpo)
     assert [e.split(":")[0] for e in p["erros"]] == ["Linha 3", "Linha 6", "Linha 6"]  # todos de uma vez
     assert p["novas"] == 0 and p["linhas"] == [] and p["faturas"] == []

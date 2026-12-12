@@ -2,6 +2,18 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-12
+
+### Importar fatura: mês pelo fechamento, parcelas e próximos meses
+- No modelo de Excel, o mês da fatura é calculado pela data da compra e pelo fechamento do cartão. A
+  coluna Fatura virou opcional, e na prévia dá para escolher usá-la.
+- Parcela em andamento (ex.: 2/6) vai para a fatura atual do arquivo, que pode ser trocada na prévia.
+- A coluna Parcelas aceita vazio (à vista), quantidade (10), parcela e total (2/10) e "fixa" (só no
+  modelo).
+- A prévia mostra o que entra em cada fatura, mês a mês, antes de confirmar.
+- O arquivo do banco (CSV ou Excel) também lança as parcelas nos meses seguintes, com opção de
+  desligar.
+
 ## 2026-12-10
 
 ### Despesa fixa no cartão e modelo de Excel com validação

@@ -194,24 +194,31 @@
 
   <h3>1. Importar o arquivo do banco (CSV ou XLSX)</h3>
   <ol><li>Na aba <i>Importar arquivo</i>, escolha o arquivo do banco.</li>
-    <li>Confira as colunas (data, descrição, valor, parcela, categoria), se as compras vêm positivas ou negativas e o mês da fatura.</li>
+    <li>Confira as colunas (data, descrição, valor, parcela, categoria), se as compras vêm positivas ou negativas e o mês da fatura. O arquivo do banco vale para uma fatura só.</li>
     <li>Veja a prévia, desmarque o que não for compra (ex.: pagamento) e confirme. Importar de novo não duplica, e a cobrança de uma despesa fixa (mesma descrição e valor) não entra outra vez.</li></ol>
+  <p>As compras parceladas também vão para as faturas dos meses seguintes (veja <i>Compras parceladas</i>). Desmarque <b>Lançar as parcelas nos próximos meses</b> se o app entender como parcela algo que não é (uma data na descrição, por exemplo).</p>
 
   <h3>2. Preencher o modelo de Excel (vários meses de uma vez)</h3>
   <p>Para quando o banco não gera arquivo.</p>
   <ol><li>Na aba <i>Importar arquivo</i>, clique em <b>Baixar modelo de Excel</b>. É um arquivo por cartão e vai para a pasta Downloads.</li>
     <li>Preencha a aba <b>Compras</b>, uma compra por linha, e salve.</li>
     <li>Volte ao app, escolha o arquivo, confira a prévia e confirme. Importar de novo não duplica, então dá para ir acrescentando linhas.</li></ol>
+  <h4>Em qual fatura cada compra entra</h4>
+  <p>Por padrão o app <b>calcula pela data da compra e pelo dia de fechamento do cartão</b>: com fechamento no dia 10 e vencimento no dia 17, uma compra de 11/12 vence em janeiro.</p>
+  <ul><li><b>Parcela já em andamento</b> (ex.: <code>2/6</code>) vai para a <b>fatura atual do arquivo</b>, que é a da compra mais recente, porque o banco costuma repetir a data da compra original. Se precisar, troque o mês na prévia.</li>
+    <li>Na prévia, <b>usar a coluna Fatura</b> faz valer o mês escrito no arquivo. O app avisa quantas linhas diferem do cálculo.</li>
+    <li>Cartão sem dia de fechamento ou de vencimento usa sempre a coluna Fatura.</li></ul>
+  <p>Em <b>O que entra em cada fatura</b>, abaixo da prévia, confira o valor de cada mês antes de confirmar.</p>
   <table><tr><th>Fatura</th><th>Data</th><th>Descrição</th><th>Parcelas</th><th>Categoria</th><th>Valor</th></tr>
     <tr><td>12_2026</td><td>20/11/2026</td><td>Mercado</td><td>1</td><td>Mercado</td><td>150,00</td></tr>
     <tr><td>12_2026</td><td>22/11/2026</td><td>Loja</td><td>10</td><td></td><td>40,00</td></tr>
     <tr><td>12_2026</td><td>10/11/2026</td><td>Streaming</td><td>fixa</td><td>Assinaturas</td><td>29,90</td></tr></table>
-  <p>No Excel cada coluna aceita um formato só:</p>
+  <p>Como preencher cada coluna:</p>
   <table><tr><th>Coluna</th><th>Como preencher</th></tr>
-    <tr><td>Fatura</td><td>Mês em que ela vence, com 2 dígitos no mês e sublinhado: <code>12_2026</code>, <code>01_2027</code></td></tr>
+    <tr><td>Fatura</td><td>Opcional. Mês em que ela vence, com 2 dígitos no mês e sublinhado: <code>12_2026</code>, <code>01_2027</code></td></tr>
     <tr><td>Data</td><td>Dia da compra, como data do Excel: <code>20/11/2026</code></td></tr>
     <tr><td>Descrição</td><td>Obrigatória</td></tr>
-    <tr><td>Parcelas</td><td>Número de 1 a 99 (à vista é <code>1</code>) ou <code>fixa</code>. Compra que já vinha sendo paga: escreva quantas parcelas faltam</td></tr>
+    <tr><td>Parcelas</td><td>Vazio ou <code>1</code> é à vista. <code>10</code> é em 10 vezes. <code>2/10</code> é a parcela atual e o total. <code>fixa</code> é despesa fixa</td></tr>
     <tr><td>Categoria</td><td>Opcional</td></tr>
     <tr><td>Valor</td><td>Só o número, o de cada parcela. Estorno leva sinal de menos</td></tr></table>
   <p><b>Se uma linha estiver errada, nada é importado.</b> O app lista todos os erros, com o número da linha no Excel e como corrigir. Arquivo preenchido em um modelo antigo precisa ser copiado para o modelo novo.</p>
@@ -222,7 +229,7 @@
     <li>Clique em <b>Salvar compras</b>. Compra já lançada tem os botões <i>editar</i> e <i>excluir</i>.</li></ol>
 
   <h3>Compras parceladas</h3>
-  <p>Na tela <i>Digitar à mão</i>:</p>
+  <p>Vale para a tela <i>Digitar à mão</i>, o modelo de Excel e a coluna de parcela do arquivo do banco:</p>
   <table><tr><th>Em Parcelas</th><th>O que é lançado</th></tr>
     <tr><td>vazio ou <code>1</code></td><td>À vista</td></tr>
     <tr><td><code>10</code></td><td>10 prestações, uma em cada fatura a partir desta</td></tr>

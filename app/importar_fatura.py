@@ -32,6 +32,19 @@ class ErroArquivo(Exception):
     pass
 
 
+class DiaMes(datetime):
+    """Célula de data cujo formato não mostra o ano: foi digitado algo como 05/06."""
+
+
+def valor_celula(c) -> object:
+    v = c.value
+    if v is None:
+        return None
+    if isinstance(v, datetime) and "y" not in re.sub(r'"[^"]*"|\[[^\]]*\]', "", c.number_format).lower():
+        return DiaMes(v.year, v.month, v.day)
+    return v
+
+
 # ---------------------------------------------------------------- leitura do arquivo
 def _ler_csv(dados: bytes) -> list[list[str]]:
     for cod in ("utf-8-sig", "cp1252", "latin-1"):
@@ -57,7 +70,7 @@ def _ler_xlsx(dados: bytes, aba: str | None) -> tuple[list[list], list[str]]:
         raise ErroArquivo(f"Não consegui abrir a planilha: {e}") from e
     abas = wb.sheetnames
     ws = wb[aba] if aba in abas else wb[abas[0]]
-    linhas = [[("" if v is None else v) for v in row] for row in ws.iter_rows(values_only=True)]
+    linhas = [[("" if (v := valor_celula(c)) is None else v) for c in row] for row in ws.iter_rows()]
     return linhas, abas
 
 
@@ -126,6 +139,39 @@ def ler_parcela(texto: object) -> str | None:
     return f"{a}/{b}"
 
 
+RE_PARCELA_COLUNA = re.compile(r"(?:parc(?:ela)?\.?\s*)?(\d{1,2})\s*(?:/|de)\s*(\d{1,2})", re.I)
+SEM_PARCELA = ("", "-", "unica", "a vista", "avista")
+
+
+def ler_coluna_parcelas(v: object) -> tuple[int, int]:
+    """(parcela desta fatura, total) do que está na coluna Parcelas. Vazio ou 1: à vista.
+    '4' ou '4x': em 4 vezes, a primeira agora. '2/6' ou '2 de 6': da 2ª até a 6ª."""
+    erro = ErroArquivo(f'Parcelas "{v}" inválida. Escreva um número inteiro (10) ou a parcela atual e o total (2/10).')
+    if v is None:
+        return 1, 1
+    if isinstance(v, DiaMes):
+        a, b = v.day, v.month
+    elif isinstance(v, (datetime, date)):
+        raise ErroArquivo(f'Parcelas virou data no Excel ({v:%m/%Y}). Formate a coluna como Texto e digite de novo.')
+    elif isinstance(v, (int, float)) and not isinstance(v, bool):
+        if v != int(v):
+            raise erro
+        a, b = 1, int(v)
+    else:
+        t = normalizar(str(v))
+        if t in SEM_PARCELA:
+            return 1, 1
+        if m := re.fullmatch(r"(\d{1,2})\s*x?", t):
+            a, b = 1, int(m.group(1))
+        elif m := RE_PARCELA_COLUNA.fullmatch(t):
+            a, b = int(m.group(1)), int(m.group(2))
+        else:
+            raise erro
+    if not 1 <= a <= b <= 99:
+        raise erro
+    return a, b
+
+
 def ler_data(v: object, formato: str, ano_ref: int, mes_ref: int) -> date:
     if isinstance(v, datetime):
         return v.date()
@@ -183,10 +229,18 @@ def interpretar(tabela: dict, mapa: dict, ano: int, mes: int) -> list[dict]:
                 valor = -valor
             data = ler_data(l[cd], formato, ano, mes)
             desc = str(l[cdesc]).strip()
-            parcela = ler_parcela(l[cp]) if cp is not None else ler_parcela(desc)
+            parcela, aviso = None, None
+            if cp is None:
+                parcela = ler_parcela(desc)
+            else:
+                try:
+                    atual, de = ler_coluna_parcelas(l[cp])
+                    parcela = f"{atual}/{de}" if de > 1 else None
+                except ErroArquivo:
+                    aviso = f'Parcela "{l[cp]}" não entendida: entra como à vista.'
             base = (data, normalizar(desc), valor, parcela)
             vistos[base] = vistos.get(base, 0) + 1
-            item.update(data=data.isoformat(), descricao=desc, valor_cents=valor, parcela=parcela,
+            item.update(data=data.isoformat(), descricao=desc, valor_cents=valor, parcela=parcela, aviso=aviso,
                         categoria=(str(l[cc]).strip() or None) if cc is not None else None,
                         chave=chave_compra(data, desc, valor, parcela, vistos[base]),
                         sugerir_excluir=valor < 0 and "pagamento" in normalizar(desc))
@@ -223,8 +277,8 @@ def _chave_digitada(data: str, descricao: str, valor: int, parcela: str | None) 
     return None if parcela else data, _texto(descricao), valor, parcela
 
 
-def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
-           excluir: set[int]) -> dict:
+def _classificar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
+                 excluir: set[int]) -> dict:
     existentes = {r[0] for r in con.execute("SELECT origem_id FROM compras WHERE cartao_id = ?", (cartao_id,))}
     # compra já digitada nesta fatura: o arquivo não a repete (cada digitada cobre uma linha)
     digitadas = Counter(
@@ -243,7 +297,8 @@ def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: 
             continue
         if l["idx"] in excluir:
             l["status"] = "excluida"
-        elif l["chave"] in existentes:
+        elif l["chave"] in existentes or (
+                l["parcela"] and f"{_serie(l['chave'])}:{l['parcela'].split('/')[0]}" in existentes):
             l["status"] = "duplicada"
         elif digitadas[chave := _chave_digitada(l["data"], l["descricao"], l["valor_cents"], l["parcela"])] > 0:
             digitadas[chave] -= 1
@@ -262,6 +317,71 @@ def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: 
             "ignoradas": sum(1 for l in linhas if l["status"] == "ignorada"),
             "excluidas": sum(1 for l in linhas if l["status"] == "excluida"),
             "total_fatura_atual": total_atual, "total_fatura_depois": total_atual + total_novas}
+
+
+def _serie(chave: str) -> str:
+    """Série das parcelas de uma linha do arquivo. Vem da chave dela ("imp:<hex>"), para o mesmo arquivo
+    ser reconhecido mesmo se for enviado de novo em outro mês."""
+    return "man:" + chave.split(":", 1)[1]
+
+
+def seguintes(na_fatura: Counter, reservadas: Counter, chave, ano: int, mes: int, atual: int, de: int):
+    """(ano, mês, nº) das parcelas depois desta que ainda não estão nas faturas. na_fatura conta o que já
+    existe; reservadas, o que já pertence a uma linha anterior do mesmo arquivo."""
+    for n in range(atual + 1, de + 1):
+        a, m = _mais_meses(ano, mes, n - atual)
+        k = chave(a, m, f"{n}/{de}")
+        if na_fatura[k] <= reservadas[k]:
+            na_fatura[k] += 1
+            yield a, m, n
+        reservadas[k] += 1
+
+
+def por_mes(con, cartao_id: int, lancamentos: list[tuple]) -> list[dict]:
+    """O que entra em cada fatura, para a prévia. lancamentos = (ano, mes, descricao, parcela, valor)."""
+    antes = {(r["ano"], r["mes"]): r["total_cents"]
+             for r in con.execute("SELECT * FROM faturas WHERE cartao_id = ?", (cartao_id,))}
+    meses: dict = {}
+    for ano, mes, descricao, parcela, valor in lancamentos:
+        meses.setdefault((ano, mes), []).append({"descricao": descricao, "parcela": parcela, "valor_cents": valor})
+    return [{"ano": a, "mes": m, "antes": antes.get((a, m), 0),
+             "depois": antes.get((a, m), 0) + sum(i["valor_cents"] for i in itens), "itens": itens}
+            for (a, m), itens in sorted(meses.items())]
+
+
+def _planejar_banco(con, cartao_id: int, ano: int, mes: int, linhas: list[dict], excluir: set[int],
+                    projetar: bool) -> tuple[dict, list]:
+    """(prévia, parcelas dos próximos meses como (ano, mes, linha, nº, total))."""
+    p = _classificar(con, cartao_id, ano, mes, linhas, excluir)
+    cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
+    futuras = []
+    if projetar and cartao["fonte"] == "importacao":  # no Organizze a sincronização refaz as faturas
+        def chave(a, m, l, parcela):
+            return a, m, _chave_digitada(l["data"], l["descricao"], l["valor_cents"], parcela)
+
+        na_fatura = Counter(
+            (r["ano"], r["mes"], _chave_digitada(r["data"], r["descricao"], r["valor_cents"], r["parcela"]))
+            for r in con.execute("SELECT c.*, f.ano, f.mes FROM compras c JOIN faturas f ON f.id = c.fatura_id "
+                                 "WHERE c.cartao_id = ?", (cartao_id,)))
+        reservadas: Counter = Counter()
+        for l in p["linhas"]:
+            if l["status"] in ("nova", "duplicada") and l["parcela"] not in (None, "fixa"):
+                # "já importada" que está em outra fatura: as parcelas dela partem de lá, não daqui
+                if l["status"] == "duplicada" and not na_fatura[chave(ano, mes, l, l["parcela"])]:
+                    continue
+                atual, de = map(int, l["parcela"].split("/"))
+                futuras += [(a, m, l, n, de) for a, m, n in seguintes(
+                    na_fatura, reservadas, lambda a, m, parc: chave(a, m, l, parc), ano, mes, atual, de)]
+    entra = [(ano, mes, l["descricao"], l["parcela"], l["valor_cents"]) for l in p["linhas"] if l["status"] == "nova"]
+    entra += [(a, m, l["descricao"], f"{n}/{de}", l["valor_cents"]) for a, m, l, n, de in futuras]
+    p["parcelas_futuras"] = len(futuras)
+    p["meses"] = por_mes(con, cartao_id, entra)
+    return p, futuras
+
+
+def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
+           excluir: set[int], projetar: bool = True) -> dict:
+    return _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar)[0]
 
 
 def _garantir_fatura(con, cartao, ano: int, mes: int) -> sqlite3.Row:
@@ -287,21 +407,32 @@ def _recalcular(con, fatura_id: int) -> int:
     return total
 
 
+def _gravar_compra(con, cartao, ano: int, mes: int, l: dict, parcela: str | None, origem: str) -> None:
+    f = _garantir_fatura(con, cartao, ano, mes)
+    _assumir(con, f["id"])
+    con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, parcela, categoria, "
+                "origem_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (cartao_id, origem_id) DO NOTHING",
+                (f["id"], cartao["id"], l["data"], l["descricao"], l["valor_cents"], parcela, l["categoria"], origem))
+    _recalcular(con, f["id"])
+
+
 def confirmar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
-              excluir: set[int]) -> dict:
-    p = previa(con, cartao_id, ano, mes, linhas, excluir)
+              excluir: set[int], projetar: bool = True) -> dict:
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
     with Transacao(con):
+        p, futuras = _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar)
         fid = _garantir_fatura(con, cartao, ano, mes)["id"]
+        # a parcelada que se projeta usa a origem "man:<série>:<n>", que liga as parcelas
+        series = {l["idx"]: _serie(l["chave"]) for _, _, l, _, _ in futuras}
         for l in p["linhas"]:
             if l["status"] != "nova":
                 continue
-            con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, parcela, categoria, "
-                        "origem_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (cartao_id, origem_id) DO NOTHING",
-                        (fid, cartao_id, l["data"], l["descricao"], l["valor_cents"], l["parcela"], l["categoria"],
-                         l["chave"]))
-        total = _recalcular(con, fid)
-    p["total_fatura_depois"] = total
+            serie = series.get(l["idx"])
+            origem = f"{serie}:{l['parcela'].split('/')[0]}" if serie else l["chave"]
+            _gravar_compra(con, cartao, ano, mes, l, l["parcela"], origem)
+        for a, m, l, n, de in futuras:
+            _gravar_compra(con, cartao, a, m, l, f"{n}/{de}", f"{series[l['idx']]}:{n}")
+        p["total_fatura_depois"] = _recalcular(con, fid)
     return p
 
 

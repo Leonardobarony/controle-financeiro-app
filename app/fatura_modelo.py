@@ -16,6 +16,7 @@ from pathlib import Path
 from app import importar_fatura as imp
 from app.db import Transacao
 from app.dinheiro import para_centavos
+from app.faturas import mes_da_fatura
 from app.texto import normalizar
 
 ABA = "Compras"
@@ -56,12 +57,13 @@ def gerar_modelo(nome_cartao: str, destino: Path) -> Path:
         "Preencha a aba Compras, uma compra por linha. Pode misturar vários meses.",
         "Se uma linha estiver errada, nada é importado: o app diz o que corrigir.",
         "",
-        "Fatura: mês em que a fatura VENCE, com 2 dígitos no mês e sublinhado: 12_2026, 01_2027.",
+        "Fatura: opcional. O app calcula pela data e pelo fechamento do cartão. Se preencher, é o mês em que",
+        "    a fatura VENCE: 12_2026, 01_2027. Na prévia dá para escolher usar esta coluna.",
         "Data: dia da compra, como data do Excel: 20/11/2026.",
         "Descrição: obrigatória.",
-        "Parcelas: número de 1 a 99, ou a palavra fixa. À vista: 1.",
+        "Parcelas: vazio ou 1 é à vista.",
         "    Parcelada: a quantidade (10 cria de 1/10 a 10/10, uma em cada fatura).",
-        "    Compra que já vinha sendo paga: escreva quantas parcelas faltam.",
+        "    Compra que já vinha sendo paga: a parcela atual e o total (2/10).",
         "    fixa: repete todo mês, até você encerrar no app.",
         "Categoria: opcional.",
         "Valor: só o número, o de CADA parcela. Estorno leva sinal de menos.",
@@ -99,16 +101,17 @@ def abrir_modelo(nome_arquivo: str, dados: bytes) -> dict | None:
     if ABA not in wb.sheetnames:
         return None
     ws = wb[ABA]
-    linhas = ws.iter_rows(max_col=len(COLUNAS), values_only=True)
-    titulos = [normalizar(str(c or "")) for c in next(linhas, ())]
+    linhas = ws.iter_rows(max_col=len(COLUNAS))
+    titulos = [normalizar(str(c.value or "")) for c in next(linhas, ())]
     # no modelo antigo a coluna Data era texto, e o título da quarta podia ser "Parcela". Olha a célula
     # e não a coluna: ao salvar, o Excel junta A e B numa faixa só
     antigo = "parcela" in titulos or ws["B2"].number_format == "@"
     if ["parcelas" if t == "parcela" else t for t in titulos] != [normalizar(c) for c in COLUNAS]:
         return None
     saida = []
-    for i, valores in enumerate(linhas, 2):
-        valores = tuple(valores) + (None,) * (len(COLUNAS) - len(valores))
+    for i, celulas in enumerate(linhas, 2):
+        valores = tuple(imp.valor_celula(c) for c in celulas)
+        valores += (None,) * (len(COLUNAS) - len(valores))
         if not all(_vazio(x) for x in valores):
             saida.append((i, valores))
     return {"cartao": wb.properties.subject, "antigo": antigo, "linhas": saida}
@@ -126,7 +129,10 @@ def _mostrar(v: object) -> str:
     return str(v).strip()
 
 
-def _fatura(v: object) -> tuple[int, int]:
+def _fatura(v: object) -> tuple[int, int] | None:
+    """None quando vazia: o mês é calculado pelo fechamento."""
+    if _vazio(v):
+        return None
     t = v.strip() if isinstance(v, str) else ""
     if m := re.fullmatch(r"(0[1-9]|1[0-2])_(20\d\d)", t):
         return int(m.group(2)), int(m.group(1))
@@ -137,8 +143,6 @@ def _fatura(v: object) -> tuple[int, int]:
     elif (m := re.fullmatch(r"(\d{1,2})\s*[/_.-]\s*(20\d\d)", t)) and 1 <= int(m.group(1)) <= 12:
         certo = f"{int(m.group(1)):02d}_{m.group(2)}"
     como = f"Escreva como {certo}." if certo else "Escreva o mês e o ano, como 12_2026."
-    if _vazio(v):
-        raise imp.ErroArquivo(f"Fatura vazia. {como}")
     raise imp.ErroArquivo(f'Fatura "{_mostrar(v)}" inválida. {como}')
 
 
@@ -157,20 +161,18 @@ def _descricao(v: object) -> str:
     return _mostrar(v)
 
 
-def _parcelas(v: object) -> int | str:
-    """Quantidade (1 a 99) ou "fixa"."""
-    como = "Escreva um número inteiro ou fixa."
-    if _vazio(v):
-        raise imp.ErroArquivo(f"Parcelas vazio. {como} (à vista é 1)")
-    if isinstance(v, str):
-        t = v.strip()
-        if t.lower() == "fixa":
-            return "fixa"
-        if re.fullmatch(r"\d{1,2}", t) and int(t):
-            return int(t)
-    elif isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 99 and v == int(v):
-        return int(v)
-    raise imp.ErroArquivo(f'Parcelas "{_mostrar(v)}" inválida. {como}')
+def _parcelas(v: object) -> tuple[int, int] | str:
+    """(parcela desta fatura, total) ou "fixa"."""
+    if isinstance(v, str) and v.strip().lower() == "fixa":
+        return "fixa"
+    try:
+        return imp.ler_coluna_parcelas(v)
+    except imp.ErroArquivo:
+        if isinstance(v, date):
+            como = "O Excel transformou em data: formate a coluna como Texto."
+        else:
+            como = "Escreva a quantidade (10), a parcela atual e o total (2/10) ou fixa."
+        raise imp.ErroArquivo(f'Parcelas "{_mostrar(v)}" inválida. {como}')
 
 
 def _categoria(v: object) -> str | None:
@@ -196,35 +198,71 @@ def _interpretar(numero: int, valores: tuple) -> tuple[dict | None, list[str]]:
             lido.append(None)
             erros.append(f"Linha {numero}: {e}")
     fatura, data, descricao, parcelas, categoria, valor = lido
-    if fatura and data and (data.year, data.month) > fatura:
-        erros.append(f"Linha {numero}: Data {_mostrar(data)} é depois do mês da fatura "
-                     f"({fatura[1]:02d}_{fatura[0]}). Confira o ano.")
     if erros:
         return None, erros
     fixa = parcelas == "fixa"
-    de = 1 if fixa else parcelas
-    return {"idx": numero, "status": "nova", "ano": fatura[0], "mes": fatura[1], "data": data.isoformat(),
-            "descricao": descricao, "categoria": categoria, "valor_cents": valor, "fixa": fixa, "de": de,
-            "parcela": "fixa" if fixa else f"1/{de}" if de > 1 else None}, []
+    atual, de = (1, 1) if fixa else parcelas
+    return {"idx": numero, "status": "nova", "coluna": fatura, "data": data.isoformat(), "descricao": descricao,
+            "categoria": categoria, "valor_cents": valor, "fixa": fixa, "atual": atual, "de": de,
+            "parcela": "fixa" if fixa else f"{atual}/{de}" if de > 1 else None}, []
+
+
+def _definir_meses(cartao, linhas: list[dict], modo: str, atual: tuple[int, int] | None) -> tuple[dict, list]:
+    """Põe ano e mes em cada linha. Pelo fechamento: a compra vai para a fatura da sua data, e a parcela
+    em andamento (2ª em diante) para a fatura atual do arquivo, porque o banco costuma repetir nela a
+    data da compra original. modo "coluna" respeita a coluna Fatura. Devolve (resumo da escolha, erros)."""
+    fech, venc = cartao["dia_fechamento"], cartao["dia_vencimento"]
+    pode = bool(fech and venc)
+    modo = "coluna" if modo == "coluna" or not pode else "fechamento"
+
+    def pela_data(l):
+        return mes_da_fatura(date.fromisoformat(l["data"]), fech, venc)
+
+    if pode and linhas and atual is None:
+        atual = pela_data(max(linhas, key=lambda l: l["data"]))
+    erros, divergentes = [], 0
+    for l in linhas:
+        calculado = (pela_data(l) if l["atual"] == 1 else atual) if pode else None
+        coluna = l.pop("coluna")
+        divergentes += bool(coluna and calculado and coluna != calculado)
+        usa_coluna = modo == "coluna" and coluna is not None
+        mes = coluna if usa_coluna else calculado
+        if mes is None:
+            erros.append(f"Linha {l['idx']}: Fatura vazia. Escreva como 12_2026 ou cadastre o dia de "
+                         "fechamento e o de vencimento do cartão em Cartões.")
+            continue
+        data = date.fromisoformat(l["data"])
+        if usa_coluna and (data.year, data.month) > mes:
+            erros.append(f"Linha {l['idx']}: Data {_mostrar(data)} é depois do mês da fatura "
+                         f"({mes[1]:02d}_{mes[0]}). Confira o ano.")
+        l["ano"], l["mes"] = mes
+    escolha = {"modo_fatura": modo, "pode_calcular": pode, "divergentes": divergentes,
+               "fatura_atual": {"ano": atual[0], "mes": atual[1]} if atual else None}
+    return escolha, erros
 
 
 # ---------------------------------------------------------------- prévia e gravação
-def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None) -> tuple[list, list, list]:
-    """(linhas com o status, o que será gravado como (ano, mes, linha, nº da parcela, série), erros).
-    Com qualquer erro não há linhas nem nada a gravar."""
+def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, modo: str,
+              atual: tuple[int, int] | None) -> tuple[list, list, list, dict]:
+    """(linhas com o status, o que será gravado como (ano, mes, linha, nº da parcela, série), erros,
+    escolha do mês). Com qualquer erro não há linhas nem nada a gravar."""
     if cartao["fonte"] != "importacao":
         raise imp.ErroArquivo("Este cartão vem do Organizze. Para usar o modelo, mude a fonte dele em Cartões.")
     lidas = [_interpretar(n, v) for n, v in modelo["linhas"]]
     erros = [e for _, da_linha in lidas for e in da_linha]
+    linhas = [l for l, _ in lidas if l]
+    escolha, sem_mes = _definir_meses(cartao, linhas, modo, atual)
+    erros = sorted(erros + sem_mes, key=lambda e: int(e.split()[1].rstrip(":")))
     if erros:
-        return [], [], erros
-    linhas = [l for l, _ in lidas]
+        return [], [], erros, escolha
 
     def chave(ano, mes, l, parcela):
-        return ano, mes, imp._chave_digitada(l["data"], l["descricao"], l["valor_cents"], parcela)
+        # à vista é reconhecida em qualquer fatura (trocar o modo do mês não lança duas vezes)
+        onde = (ano, mes) if parcela else (None, None)
+        return *onde, imp._chave_digitada(l["data"], l["descricao"], l["valor_cents"], parcela)
 
     na_fatura = Counter(
-        (r["ano"], r["mes"], imp._chave_digitada(r["data"], r["descricao"], r["valor_cents"], r["parcela"]))
+        chave(r["ano"], r["mes"], r, r["parcela"])
         for r in con.execute("SELECT c.*, f.ano, f.mes FROM compras c JOIN faturas f ON f.id = c.fatura_id "
                              "WHERE c.cartao_id = ?", (cartao["id"],)))
     reservadas: Counter = Counter()  # parcelas seguintes que já pertencem a uma linha anterior
@@ -254,23 +292,18 @@ def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None) -
             na_fatura[k] -= 1
             l["status"] = "duplicada"  # mas as parcelas seguintes que faltarem ainda são criadas
         else:
-            gravar.append((l["ano"], l["mes"], l, 1, serie))
-        for n in range(2, l["de"] + 1):
-            ano, mes = imp._mais_meses(l["ano"], l["mes"], n - 1)
-            k = chave(ano, mes, l, f"{n}/{l['de']}")
-            if na_fatura[k] <= reservadas[k]:
-                na_fatura[k] += 1
-                gravar.append((ano, mes, l, n, serie))
-            reservadas[k] += 1
-    return linhas, gravar, []
+            gravar.append((l["ano"], l["mes"], l, l["atual"], serie))
+        gravar += [(a, m, l, n, serie) for a, m, n in imp.seguintes(
+            na_fatura, reservadas, lambda a, m, parcela: chave(a, m, l, parcela), l["ano"], l["mes"],
+            l["atual"], l["de"])]
+    return linhas, gravar, [], escolha
 
 
-def _resumo(con, cartao_id: int, modelo: dict, linhas: list[dict], gravar: list[tuple], erros: list[str]) -> dict:
-    antes = {(r["ano"], r["mes"]): r["total_cents"]
-             for r in con.execute("SELECT * FROM faturas WHERE cartao_id = ?", (cartao_id,))}
-    soma: Counter = Counter()
-    for ano, mes, l, _, _ in gravar:
-        soma[ano, mes] += l["valor_cents"]
+def _resumo(con, cartao_id: int, modelo: dict, linhas: list[dict], gravar: list[tuple], erros: list[str],
+            escolha: dict) -> dict:
+    meses = imp.por_mes(con, cartao_id, [
+        (ano, mes, l["descricao"], "fixa" if l["fixa"] else f"{n}/{l['de']}" if l["de"] > 1 else None, l["valor_cents"])
+        for ano, mes, l, n, _ in gravar])
     futuras = [l for ano, mes, l, _, _ in gravar if (ano, mes) != (l["ano"], l["mes"])]
     contar = lambda status: sum(1 for l in linhas if l["status"] == status)
     return {"linhas": linhas, "erros": erros, "modelo_antigo": bool(erros) and modelo["antigo"],
@@ -278,32 +311,28 @@ def _resumo(con, cartao_id: int, modelo: dict, linhas: list[dict], gravar: list[
             "parcelas_futuras": sum(1 for l in futuras if not l["fixa"]),
             "fixas_futuras": sum(1 for l in futuras if l["fixa"]),
             "total_novas": sum(l["valor_cents"] for l in linhas if l["status"] == "nova"),
-            "faturas": [{"ano": a, "mes": m, "antes": antes.get((a, m), 0), "depois": antes.get((a, m), 0) + v}
-                        for (a, m), v in sorted(soma.items())]}
+            "meses": meses, "faturas": [{k: m[k] for k in ("ano", "mes", "antes", "depois")} for m in meses], **escolha}
 
 
-def previa(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None) -> dict:
-    return _resumo(con, cartao["id"], modelo, *_planejar(con, cartao, modelo, excluir, hoje))
+def previa(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None, modo: str = "fechamento",
+           atual: tuple[int, int] | None = None) -> dict:
+    return _resumo(con, cartao["id"], modelo, *_planejar(con, cartao, modelo, excluir, hoje, modo, atual))
 
 
-def confirmar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None) -> dict:
+def confirmar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None, modo: str = "fechamento",
+              atual: tuple[int, int] | None = None) -> dict:
     with Transacao(con):
-        linhas, gravar, erros = _planejar(con, cartao, modelo, excluir, hoje)
+        linhas, gravar, erros, escolha = _planejar(con, cartao, modelo, excluir, hoje, modo, atual)
         if erros:
             antigo = [MODELO_ANTIGO] if modelo["antigo"] else []
             raise imp.ErroArquivo("\n".join([NADA_IMPORTADO, *erros, *antigo]))
-        resumo = _resumo(con, cartao["id"], modelo, linhas, gravar, erros)
+        resumo = _resumo(con, cartao["id"], modelo, linhas, gravar, erros, escolha)
         for ano, mes, l, n, serie in gravar:
             if l["fixa"]:
                 continue
-            f = imp._garantir_fatura(con, cartao, ano, mes)
-            imp._assumir(con, f["id"])
             parcelada = l["de"] > 1
-            con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, parcela, categoria, "
-                        "origem_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (f["id"], cartao["id"], l["data"], l["descricao"], l["valor_cents"],
-                         f"{n}/{l['de']}" if parcelada else None, l["categoria"], f"{serie}:{n}" if parcelada else serie))
-            imp._recalcular(con, f["id"])
+            imp._gravar_compra(con, cartao, ano, mes, l, f"{n}/{l['de']}" if parcelada else None,
+                               f"{serie}:{n}" if parcelada else serie)
         for l in sorted(linhas, key=lambda x: (x["ano"], x["mes"], x["idx"])):
             if l["fixa"] and l["status"] == "nova":
                 imp.criar_fixa(con, cartao, l["ano"], l["mes"], l, hoje)

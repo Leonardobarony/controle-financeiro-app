@@ -13,7 +13,8 @@ function lerBase64(arquivo) {
 
 async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   const dlg = $("#dlgGlobal");
-  const st = { arquivo: null, leitura: null, excluir: new Set(), primeiraPrevia: true };
+  // modo e atual: como o modelo define o mês de cada compra (null = o app calcula a fatura atual)
+  const st = { arquivo: null, leitura: null, excluir: new Set(), primeiraPrevia: true, modo: "fechamento", atual: null };
   dlg.innerHTML = `<div class="dlg-corpo importacao">
     <h2>Fatura · ${esc(nomeCartao)}</h2>
     <div class="abas" role="tablist">
@@ -95,7 +96,8 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
             <option value="mdy" ${mapa.formato_data === "mdy" ? "selected" : ""}>mm/dd/aaaa</option></select></label>
           <label class="campo">Fatura que vence em${navMes(L.ano, L.mes, { id: "fatura", nome: "fatura_mes" })}</label>
         </div>
-        <p class="muted">Sem coluna de parcela, o app procura "3/10" na descrição. Compras já importadas (mesma data, descrição, valor e parcela) não se repetem.</p>
+        <div class="linha-campos"><label><input type="checkbox" name="projetar" checked> Lançar as parcelas nos próximos meses</label></div>
+        <p class="muted">Na coluna de parcela: 10 (em 10 vezes), 3/10 (da 3ª até a 10ª) ou vazio (à vista). Sem a coluna, o app procura "3/10" na descrição. Compras já importadas (mesma data, descrição, valor e parcela) não se repetem.</p>
       </fieldset>
       <details><summary>Primeiras linhas do arquivo</summary><div class="tabela"><table><thead><tr>${L.cabecalho.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
         <tbody>${L.amostra.map((l) => `<tr>${l.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`;
@@ -111,18 +113,20 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   }
 
   function corpo(extra = {}) {
-    if (st.leitura.modelo) return { cartao_id: cartaoId, arquivo: st.arquivo, excluir: [...st.excluir], ...extra };
+    if (st.leitura.modelo) return { cartao_id: cartaoId, arquivo: st.arquivo, excluir: [...st.excluir],
+      modo_fatura: st.modo, fatura_atual: st.atual, ...extra };
     const f = $("#impMapa", dlg);
     const [fa, fm] = f.querySelector("[name=fatura_mes]").value.split("-");
     return { cartao_id: cartaoId, arquivo: st.arquivo, mapa: mapaAtual(), ano: +fa,
-      mes: +fm, excluir: [...st.excluir], auto_excluir: st.primeiraPrevia, ...extra };
+      mes: +fm, excluir: [...st.excluir], auto_excluir: st.primeiraPrevia,
+      projetar: f.querySelector("[name=projetar]").checked, ...extra };
   }
 
   async function ler(aba) {
     $("#impOk", dlg).disabled = true; // arquivo novo: só confirma depois da prévia dele
     try {
       st.leitura = await api("/api/fatura_import/ler", { json: { cartao_id: cartaoId, arquivo: st.arquivo, aba } });
-      st.excluir = new Set(); st.primeiraPrevia = true;
+      st.excluir = new Set(); st.primeiraPrevia = true; st.modo = "fechamento"; st.atual = null;
       $("#impPrevia", dlg).innerHTML = "";
       $("#impVer", dlg).hidden = !!st.leitura.modelo;
       if (!st.leitura.modelo) return desenharMapa(st.leitura.mapa);
@@ -141,27 +145,55 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
 
   const mesCurto = (f) => `${String(f.mes).padStart(2, "0")}/${f.ano}`;
 
+  // o que entra em cada fatura, para conferir a carga antes de confirmar
+  function blocoMeses(meses) {
+    if (!meses.length) return "";
+    const abertos = new Set([...dlg.querySelectorAll("#impPrevia details[open]")].map((d) => d.dataset.mes));
+    return `<h3>O que entra em cada fatura</h3>${meses.map((m) => `<details data-mes="${mesCurto(m)}" ${abertos.has(mesCurto(m)) ? "open" : ""}>
+      <summary>${mesCurto(m)} · ${m.itens.length} ${m.itens.length === 1 ? "lançamento" : "lançamentos"} · ${fmt(m.depois - m.antes)} · fatura: ${fmt(m.antes) || "—"} → ${fmt(m.depois)}</summary>
+      <div class="tabela rolagem curta"><table><thead><tr><th>Descrição</th><th>Parcela</th><th class="num">Valor</th></tr></thead>
+      <tbody>${m.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td>${marcaParcela(i.parcela)}</td><td class="num ${i.valor_cents < 0 ? "neg" : ""}">${fmt(i.valor_cents)}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}`;
+  }
+
+  // modelo: de onde vem o mês de cada compra
+  function opcoesMes(p) {
+    if (!p.pode_calcular) return '<p class="muted">Este cartão não tem dia de fechamento e de vencimento: vale a coluna Fatura do arquivo.</p>';
+    const opcao = (valor, texto) => `<label><input type="radio" name="modoFatura" value="${valor}" ${p.modo_fatura === valor ? "checked" : ""}> ${texto}</label>`;
+    const andamento = p.linhas.some((l) => l.atual > 1);
+    return `<div class="linha-campos"><span class="campo">Mês da fatura
+        <span>${opcao("fechamento", "calcular pela data e fechamento")} ${opcao("coluna", "usar a coluna Fatura")}</span></span>
+      ${andamento && p.fatura_atual ? `<label class="campo">Fatura atual do arquivo (parcelas em andamento)${navMes(p.fatura_atual.ano, p.fatura_atual.mes, { id: "atual", livre: true })}</label>` : ""}</div>
+      ${p.divergentes ? `<p class="muted">${p.divergentes} ${p.divergentes === 1 ? "linha tem" : "linhas têm"} na coluna Fatura um mês diferente do calculado.</p>` : ""}`;
+  }
+  $("#impPrevia", dlg).addEventListener("mudames", (e) => {
+    if (e.detail.id !== "atual") return;
+    st.atual = e.detail.valor;
+    verModelo();
+  });
+
   async function verModelo() {
     try {
       const p = await api("/api/fatura_import/previa", { json: corpo() });
       if (p.erros.length) { // um erro que seja bloqueia a carga inteira
         $("#impOk", dlg).disabled = true;
-        $("#impPrevia", dlg).innerHTML = `<div class="painel alerta" role="alert">
+        $("#impPrevia", dlg).innerHTML = `${opcoesMes(p)}<div class="painel alerta" role="alert">
           <p><b>Nada foi importado. Corrija o arquivo e envie de novo.</b></p>
           <div class="rolagem curta"><ul class="lista">${p.erros.map((e) => `<li>${esc(e)}</li>`).join("")}</ul></div>
           ${p.modelo_antigo ? "<p>Este arquivo é do modelo antigo. Clique em <b>Baixar modelo de Excel</b> e copie as compras para o novo.</p>" : ""}</div>`;
+        $("#impPrevia", dlg).onchange = escolherModo;
         return;
       }
       $("#impPrevia", dlg).innerHTML = !p.linhas.length
         ? '<p class="painel alerta">O modelo está vazio. Preencha a aba <b>Compras</b>, salve no Excel e escolha o arquivo de novo.</p>'
-        : `<h3>Prévia</h3>
+        : `<h3>Prévia</h3>${opcoesMes(p)}
         <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""}${p.fixas_futuras ? ` + <b>${p.fixas_futuras}</b> meses de despesas fixas` : ""} · ${p.duplicadas} já lançadas · ${p.excluidas} deixadas de fora.</p>
-        ${p.faturas.length ? `<p class="muted">${p.faturas.map((f) => `Fatura ${mesCurto(f)}: ${fmt(f.antes)} → <b>${fmt(f.depois)}</b>`).join(" · ")}</p>` : ""}
         <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Fatura</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
         <tbody>${p.linhas.map((l) => `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" aria-label="Importar ${esc(l.descricao)}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" ? "disabled" : ""}></td>
              <td>${mesCurto(l)}</td><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${marcaParcela(l.parcela)}</td><td>${esc(l.categoria || "")}</td>
-             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "duplicada" ? '<span class="etiqueta">já lançada</span>' : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>`;
+             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "duplicada" ? '<span class="etiqueta">já lançada</span>' : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
+        ${blocoMeses(p.meses)}`;
       $("#impPrevia", dlg).onchange = (e) => {
+        if (e.target.name === "modoFatura") return escolherModo(e);
         if (!e.target.matches("[data-idx]")) return;
         const i = +e.target.dataset.idx;
         if (e.target.checked) st.excluir.delete(i); else st.excluir.add(i);
@@ -169,6 +201,12 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       };
       $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras && !p.fixas_futuras;
     } catch (e) { avisar(e.message, true); }
+  }
+
+  function escolherModo(e) {
+    if (e.target.name !== "modoFatura") return;
+    st.modo = e.target.value;
+    verModelo();
   }
 
   // escolher o mesmo arquivo de novo (depois de corrigir no Excel) também precisa recarregar
@@ -189,14 +227,15 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       if (st.primeiraPrevia) { p.linhas.filter((l) => l.status === "excluida").forEach((l) => st.excluir.add(l.idx)); st.primeiraPrevia = false; }
       $("#impPrevia", dlg).innerHTML = `
         <h3>Prévia</h3>
-        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b> · ${p.duplicadas} já importadas · ${p.ignoradas} ignoradas · ${p.excluidas} deixadas de fora.
+        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""} · ${p.duplicadas} já importadas · ${p.ignoradas} ignoradas · ${p.excluidas} deixadas de fora.
           Fatura: ${fmt(p.total_fatura_atual)} → <b>${fmt(p.total_fatura_depois)}</b>.</p>
         <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
         <tbody>${p.linhas.map((l) => l.status === "ignorada"
           ? `<tr class="fechada"><td></td><td colspan="5">${esc((l.bruto || []).join(" · "))} <span class="muted">(${esc(l.erro)})</span></td><td>${ROT.ignorada}</td></tr>`
           : `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" ? "disabled" : ""}></td>
-             <td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${esc(l.parcela || "")}</td><td>${esc(l.categoria || "")}</td>
+             <td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${l.aviso ? `<span class="etiqueta sug" title="${esc(l.aviso)}">não entendida</span>` : esc(l.parcela || "")}</td><td>${esc(l.categoria || "")}</td>
              <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
+        ${blocoMeses(p.meses)}
         <div class="linha-campos"><label class="campo">Salvar este mapeamento como (nome do banco)<input id="impNomePerfil" value="${esc(st.leitura.perfil || "")}" placeholder="ex.: Banco X" class="larg-g"></label></div>`;
       $("#impPrevia", dlg).onchange = (e) => {
         if (!e.target.matches("[data-idx]")) return;
@@ -204,7 +243,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
         if (e.target.checked) st.excluir.delete(i); else st.excluir.add(i);
         verPrevia();
       };
-      $("#impOk", dlg).disabled = p.novas === 0;
+      $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras;
     } catch (e) { avisar(e.message, true); }
   }
   $("#impVer", dlg).onclick = verPrevia;
@@ -213,7 +252,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       const r = await api("/api/fatura_import/confirmar", { json: corpo({ salvar_perfil: $("#impNomePerfil", dlg)?.value || "" }) });
       avisar(st.leitura.modelo
         ? `${r.novas} compras importadas${r.parcelas_futuras ? ` e ${r.parcelas_futuras} parcelas nos meses seguintes` : ""}${r.fixas_futuras ? `. Despesas fixas lançadas em mais ${r.fixas_futuras} meses` : ""}.`
-        : `${r.novas} compras importadas. Fatura: ${fmt(r.total_fatura_depois)}.`);
+        : `${r.novas} compras importadas${r.parcelas_futuras ? ` e ${r.parcelas_futuras} parcelas nos meses seguintes` : ""}. Fatura: ${fmt(r.total_fatura_depois)}.`);
       gravou = true;
       dlg.close();
     } catch (e) { avisar(e.message, true); }
