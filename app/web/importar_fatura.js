@@ -14,7 +14,8 @@ function lerBase64(arquivo) {
 async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   const dlg = $("#dlgGlobal");
   // modo e atual: como o modelo define o mês de cada compra (null = o app calcula a fatura atual)
-  const st = { arquivo: null, leitura: null, excluir: new Set(), primeiraPrevia: true, modo: "fechamento", atual: null };
+  const st = { arquivo: null, leitura: null, excluir: new Set(), primeiraPrevia: true, modo: "fechamento", atual: null,
+    incluir: new Set(), totalBanco: "" }; // incluir: parecidas marcadas; totalBanco: o que foi digitado
   dlg.innerHTML = `<div class="dlg-corpo importacao">
     <h2>Fatura · ${esc(nomeCartao)}</h2>
     <div class="abas" role="tablist">
@@ -113,12 +114,12 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   }
 
   function corpo(extra = {}) {
-    if (st.leitura.modelo) return { cartao_id: cartaoId, arquivo: st.arquivo, excluir: [...st.excluir],
+    if (st.leitura.modelo) return { cartao_id: cartaoId, arquivo: st.arquivo, excluir: [...st.excluir], incluir: [...st.incluir],
       modo_fatura: st.modo, fatura_atual: st.atual, ...extra };
     const f = $("#impMapa", dlg);
     const [fa, fm] = f.querySelector("[name=fatura_mes]").value.split("-");
     return { cartao_id: cartaoId, arquivo: st.arquivo, mapa: mapaAtual(), ano: +fa,
-      mes: +fm, excluir: [...st.excluir], auto_excluir: st.primeiraPrevia,
+      mes: +fm, excluir: [...st.excluir], incluir: [...st.incluir], auto_excluir: st.primeiraPrevia,
       projetar: f.querySelector("[name=projetar]").checked, ...extra };
   }
 
@@ -126,7 +127,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
     $("#impOk", dlg).disabled = true; // arquivo novo: só confirma depois da prévia dele
     try {
       st.leitura = await api("/api/fatura_import/ler", { json: { cartao_id: cartaoId, arquivo: st.arquivo, aba } });
-      st.excluir = new Set(); st.primeiraPrevia = true; st.modo = "fechamento"; st.atual = null;
+      st.excluir = new Set(); st.incluir = new Set(); st.totalBanco = ""; st.primeiraPrevia = true; st.modo = "fechamento"; st.atual = null;
       $("#impPrevia", dlg).innerHTML = "";
       $("#impVer", dlg).hidden = !!st.leitura.modelo;
       if (!st.leitura.modelo) return desenharMapa(st.leitura.mapa);
@@ -154,6 +155,51 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       <div class="tabela rolagem curta"><table><thead><tr><th>Descrição</th><th>Parcela</th><th class="num">Valor</th></tr></thead>
       <tbody>${m.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td>${marcaParcela(i.parcela)}</td><td class="num ${i.valor_cents < 0 ? "neg" : ""}">${fmt(i.valor_cents)}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}`;
   }
+
+  // parecida vem desmarcada: marcar manda importar (incluir), e não mexe no que foi deixado de fora
+  function marcarLinha(caixa) {
+    const i = +caixa.dataset.idx;
+    if (caixa.dataset.parecida !== undefined) {
+      if (caixa.checked) st.incluir.add(i); else st.incluir.delete(i);
+    } else if (caixa.checked) st.excluir.delete(i);
+    else if (!st.incluir.delete(i)) st.excluir.add(i); // parecida que tinha sido marcada volta a ser parecida
+  }
+  const caixaLinha = (l) => `<input type="checkbox" data-idx="${l.idx}" ${l.status === "parecida" ? "data-parecida" : ""} aria-label="Importar ${esc(l.descricao)}" ${l.status === "parecida" || st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" ? "disabled" : ""}>`;
+  const avisoParecida = (l) => (l.status === "parecida"
+    ? `<span class="etiqueta sug">parece repetida</span> <span class="muted">já há ${esc(l.parece.descricao)} ${l.parece.parcela} de ${fmt(l.parece.valor_cents)} em ${mesCurto(l.parece)}</span>` : "");
+
+  // vários parecidos num mesmo outro mês: o mais provável é a fatura atual estar errada
+  function avisoOutroMes(p) {
+    const votos = {};
+    p.linhas.filter((l) => l.status === "parecida" && l.ano && (l.parece.ano !== l.ano || l.parece.mes !== l.mes))
+      .forEach((l) => { const k = mesCurto(l.parece); votos[k] = (votos[k] || 0) + 1; });
+    const [mes, n] = Object.entries(votos).sort((a, b) => b[1] - a[1])[0] || [];
+    return n >= 3 ? `<p class="painel alerta" role="alert">${n} parcelas deste arquivo já estão na fatura de <b>${mes}</b>. Confira a fatura atual do arquivo.</p>` : "";
+  }
+
+  // conferência opcional com o total que o banco mostra: pega qualquer repetição, também à vista
+  function blocoTotal(noApp) {
+    if (noApp === null || noApp === undefined) return "";
+    st.noApp = noApp;
+    return `<div class="linha-campos"><label class="campo">Total da fatura no banco (opcional)<input id="impTotal" inputmode="decimal" placeholder="0,00" value="${esc(st.totalBanco)}"></label>
+      <span id="impConfere" class="muted" role="status"></span></div>`;
+  }
+  function conferirTotal() {
+    const saida = $("#impConfere", dlg);
+    if (!saida) return;
+    let t = st.totalBanco.replace(/R\$|\s/g, "").replace("−", "-");
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    const banco = t ? Math.round(Number(t) * 100) : NaN;
+    const dif = st.noApp - banco;
+    saida.className = Number.isNaN(banco) || !dif ? "muted" : "neg";
+    saida.textContent = `No app a fatura ficará com ${fmt(st.noApp) || "R$ 0,00"}${Number.isNaN(banco) ? "" : dif ? `: diferença de ${fmt(dif)} para o banco.` : ": confere com o banco."}`;
+  }
+  $("#impPrevia", dlg).addEventListener("input", (e) => {
+    if (e.target.id !== "impTotal") return;
+    st.totalBanco = e.target.value;
+    conferirTotal();
+  });
 
   // modelo: de onde vem o mês de cada compra
   function opcoesMes(p) {
@@ -186,19 +232,20 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       $("#impPrevia", dlg).innerHTML = !p.linhas.length
         ? '<p class="painel alerta">O modelo está vazio. Preencha a aba <b>Compras</b>, salve no Excel e escolha o arquivo de novo.</p>'
         : `<h3>Prévia</h3>${opcoesMes(p)}
-        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""}${p.fixas_futuras ? ` + <b>${p.fixas_futuras}</b> meses de despesas fixas` : ""} · ${p.duplicadas} já lançadas · ${p.excluidas} deixadas de fora.</p>
+        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""}${p.fixas_futuras ? ` + <b>${p.fixas_futuras}</b> meses de despesas fixas` : ""} · ${p.duplicadas} já lançadas · ${p.parecidas ? `<b>${p.parecidas}</b> parecem repetidas (marque se forem compras novas) · ` : ""}${p.excluidas} deixadas de fora.</p>
+        ${avisoOutroMes(p)}${blocoTotal(p.total_atual_depois)}
         <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Fatura</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
-        <tbody>${p.linhas.map((l) => `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" aria-label="Importar ${esc(l.descricao)}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" ? "disabled" : ""}></td>
+        <tbody>${p.linhas.map((l) => `<tr class="${l.status === "nova" ? "" : "fechada"}"><td>${caixaLinha(l)}</td>
              <td>${mesCurto(l)}</td><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${marcaParcela(l.parcela)}</td><td>${esc(l.categoria || "")}</td>
-             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "duplicada" ? '<span class="etiqueta">já lançada</span>' : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
+             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "duplicada" ? '<span class="etiqueta">já lançada</span>' : l.status === "parecida" ? avisoParecida(l) : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
         ${blocoMeses(p.meses)}`;
       $("#impPrevia", dlg).onchange = (e) => {
         if (e.target.name === "modoFatura") return escolherModo(e);
         if (!e.target.matches("[data-idx]")) return;
-        const i = +e.target.dataset.idx;
-        if (e.target.checked) st.excluir.delete(i); else st.excluir.add(i);
+        marcarLinha(e.target);
         verModelo();
       };
+      conferirTotal();
       $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras && !p.fixas_futuras;
     } catch (e) { avisar(e.message, true); }
   }
@@ -227,22 +274,23 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       if (st.primeiraPrevia) { p.linhas.filter((l) => l.status === "excluida").forEach((l) => st.excluir.add(l.idx)); st.primeiraPrevia = false; }
       $("#impPrevia", dlg).innerHTML = `
         <h3>Prévia</h3>
-        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""} · ${p.duplicadas} já importadas · ${p.ignoradas} ignoradas · ${p.excluidas} deixadas de fora.
+        <p><b>${p.novas}</b> compras novas somando <b>${fmt(p.total_novas)}</b>${p.parcelas_futuras ? ` + <b>${p.parcelas_futuras}</b> parcelas nos meses seguintes` : ""} · ${p.duplicadas} já importadas · ${p.parecidas ? `<b>${p.parecidas}</b> parecem repetidas (marque se forem compras novas) · ` : ""}${p.ignoradas} ignoradas · ${p.excluidas} deixadas de fora.
           Fatura: ${fmt(p.total_fatura_atual)} → <b>${fmt(p.total_fatura_depois)}</b>.</p>
+        ${blocoTotal(p.total_fatura_depois)}
         <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
         <tbody>${p.linhas.map((l) => l.status === "ignorada"
           ? `<tr class="fechada"><td></td><td colspan="5">${esc((l.bruto || []).join(" · "))} <span class="muted">(${esc(l.erro)})</span></td><td>${ROT.ignorada}</td></tr>`
-          : `<tr class="${l.status === "nova" ? "" : "fechada"}"><td><input type="checkbox" data-idx="${l.idx}" ${st.excluir.has(l.idx) ? "" : "checked"} ${l.status === "duplicada" ? "disabled" : ""}></td>
+          : `<tr class="${l.status === "nova" ? "" : "fechada"}"><td>${caixaLinha(l)}</td>
              <td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${l.aviso ? `<span class="etiqueta sug" title="${esc(l.aviso)}">não entendida</span>` : esc(l.parcela || "")}</td><td>${esc(l.categoria || "")}</td>
-             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
+             <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "parecida" ? avisoParecida(l) : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
         ${blocoMeses(p.meses)}
         <div class="linha-campos"><label class="campo">Salvar este mapeamento como (nome do banco)<input id="impNomePerfil" value="${esc(st.leitura.perfil || "")}" placeholder="ex.: Banco X" class="larg-g"></label></div>`;
       $("#impPrevia", dlg).onchange = (e) => {
         if (!e.target.matches("[data-idx]")) return;
-        const i = +e.target.dataset.idx;
-        if (e.target.checked) st.excluir.delete(i); else st.excluir.add(i);
+        marcarLinha(e.target);
         verPrevia();
       };
+      conferirTotal();
       $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras;
     } catch (e) { avisar(e.message, true); }
   }

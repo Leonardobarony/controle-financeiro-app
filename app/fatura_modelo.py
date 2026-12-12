@@ -207,7 +207,8 @@ def _interpretar(numero: int, valores: tuple) -> tuple[dict | None, list[str]]:
             "parcela": "fixa" if fixa else f"{atual}/{de}" if de > 1 else None}, []
 
 
-def _definir_meses(cartao, linhas: list[dict], modo: str, atual: tuple[int, int] | None) -> tuple[dict, list]:
+def _definir_meses(cartao, linhas: list[dict], modo: str, atual: tuple[int, int] | None,
+                   lancadas: list[dict]) -> tuple[dict, list]:
     """Põe ano e mes em cada linha. Pelo fechamento: a compra vai para a fatura da sua data, e a parcela
     em andamento (2ª em diante) para a fatura atual do arquivo, porque o banco costuma repetir nela a
     data da compra original. modo "coluna" respeita a coluna Fatura. Devolve (resumo da escolha, erros)."""
@@ -219,7 +220,7 @@ def _definir_meses(cartao, linhas: list[dict], modo: str, atual: tuple[int, int]
         return mes_da_fatura(date.fromisoformat(l["data"]), fech, venc)
 
     if pode and linhas and atual is None:
-        atual = pela_data(max(linhas, key=lambda l: l["data"]))
+        atual = imp.fatura_deduzida(lancadas, linhas, pela_data(max(linhas, key=lambda l: l["data"])))
     erros, divergentes = [], 0
     for l in linhas:
         calculado = (pela_data(l) if l["atual"] == 1 else atual) if pode else None
@@ -243,7 +244,7 @@ def _definir_meses(cartao, linhas: list[dict], modo: str, atual: tuple[int, int]
 
 # ---------------------------------------------------------------- prévia e gravação
 def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, modo: str,
-              atual: tuple[int, int] | None) -> tuple[list, list, list, dict]:
+              atual: tuple[int, int] | None, incluir: set[int]) -> tuple[list, list, list, dict]:
     """(linhas com o status, o que será gravado como (ano, mes, linha, nº da parcela, série), erros,
     escolha do mês). Com qualquer erro não há linhas nem nada a gravar."""
     if cartao["fonte"] != "importacao":
@@ -251,7 +252,8 @@ def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, m
     lidas = [_interpretar(n, v) for n, v in modelo["linhas"]]
     erros = [e for _, da_linha in lidas for e in da_linha]
     linhas = [l for l, _ in lidas if l]
-    escolha, sem_mes = _definir_meses(cartao, linhas, modo, atual)
+    lancadas = imp.parcelas_lancadas(con, cartao["id"])
+    escolha, sem_mes = _definir_meses(cartao, linhas, modo, atual, lancadas)
     erros = sorted(erros + sem_mes, key=lambda e: int(e.split()[1].rstrip(":")))
     if erros:
         return [], [], erros, escolha
@@ -269,7 +271,23 @@ def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, m
     fixas_usadas: set[int] = set()
     fixas_novas: Counter = Counter()
     gravar = []
-    for l in sorted(linhas, key=lambda x: (x["ano"], x["mes"], x["idx"])):
+    ordenadas = sorted(linhas, key=lambda x: (x["ano"], x["mes"], x["idx"]))
+    # parceladas: primeiro o que já está lançado exatamente, depois o que só parece
+    parceladas = [l for l in ordenadas if not l["fixa"] and l["de"] > 1]
+    exatas = Counter((r["ano"], r["mes"], imp._chave_digitada(r["data"], r["descricao"], r["valor_cents"], r["parcela"]))
+                     for r in lancadas)
+    reconhecidas, candidatas = [], []
+    for l in parceladas:
+        k = chave(l["ano"], l["mes"], l, l["parcela"])
+        if exatas[k] > 0:
+            exatas[k] -= 1
+            reconhecidas.append(l)
+        elif l["idx"] not in excluir and l["idx"] not in incluir:
+            candidatas.append(l)
+    imp.marcar_parecidas(lancadas, reconhecidas, candidatas)
+    for l in ordenadas:
+        if l["status"] == "parecida":
+            continue  # não grava nem projeta: só se a pessoa marcar
         if l["idx"] in excluir:
             l["status"] = "excluida"
             continue
@@ -299,6 +317,16 @@ def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, m
     return linhas, gravar, [], escolha
 
 
+def _total_depois(con, cartao_id: int, escolha: dict, gravar: list[tuple]) -> int | None:
+    """Como fica a fatura atual do arquivo, para conferir com o total do banco."""
+    if not escolha["fatura_atual"]:
+        return None
+    ano, mes = escolha["fatura_atual"]["ano"], escolha["fatura_atual"]["mes"]
+    r = con.execute("SELECT total_cents FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?",
+                    (cartao_id, ano, mes)).fetchone()
+    return (r[0] if r else 0) + sum(l["valor_cents"] for a, m, l, _, _ in gravar if (a, m) == (ano, mes))
+
+
 def _resumo(con, cartao_id: int, modelo: dict, linhas: list[dict], gravar: list[tuple], erros: list[str],
             escolha: dict) -> dict:
     meses = imp.por_mes(con, cartao_id, [
@@ -308,6 +336,7 @@ def _resumo(con, cartao_id: int, modelo: dict, linhas: list[dict], gravar: list[
     contar = lambda status: sum(1 for l in linhas if l["status"] == status)
     return {"linhas": linhas, "erros": erros, "modelo_antigo": bool(erros) and modelo["antigo"],
             "novas": contar("nova"), "duplicadas": contar("duplicada"), "excluidas": contar("excluida"),
+            "parecidas": contar("parecida"), "total_atual_depois": _total_depois(con, cartao_id, escolha, gravar),
             "parcelas_futuras": sum(1 for l in futuras if not l["fixa"]),
             "fixas_futuras": sum(1 for l in futuras if l["fixa"]),
             "total_novas": sum(l["valor_cents"] for l in linhas if l["status"] == "nova"),
@@ -315,14 +344,14 @@ def _resumo(con, cartao_id: int, modelo: dict, linhas: list[dict], gravar: list[
 
 
 def previa(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None, modo: str = "fechamento",
-           atual: tuple[int, int] | None = None) -> dict:
-    return _resumo(con, cartao["id"], modelo, *_planejar(con, cartao, modelo, excluir, hoje, modo, atual))
+           atual: tuple[int, int] | None = None, incluir: set[int] = frozenset()) -> dict:
+    return _resumo(con, cartao["id"], modelo, *_planejar(con, cartao, modelo, excluir, hoje, modo, atual, incluir))
 
 
 def confirmar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None, modo: str = "fechamento",
-              atual: tuple[int, int] | None = None) -> dict:
+              atual: tuple[int, int] | None = None, incluir: set[int] = frozenset()) -> dict:
     with Transacao(con):
-        linhas, gravar, erros, escolha = _planejar(con, cartao, modelo, excluir, hoje, modo, atual)
+        linhas, gravar, erros, escolha = _planejar(con, cartao, modelo, excluir, hoje, modo, atual, incluir)
         if erros:
             antigo = [MODELO_ANTIGO] if modelo["antigo"] else []
             raise imp.ErroArquivo("\n".join([NADA_IMPORTADO, *erros, *antigo]))

@@ -4,6 +4,15 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-12
 
+### Importar fatura: parcelas sem duplicar nas próximas cargas
+- A parcela que parece já lançada (descrição diferente, até 5 centavos de diferença ou em outro mês)
+  vem desmarcada, mostrando com qual lançamento parece. Para importar, basta marcar.
+- No modelo de Excel, a fatura atual do arquivo é deduzida pelas parcelas já lançadas, e continua
+  podendo ser trocada na prévia.
+- A prévia avisa quando várias parcelas já estão em outra fatura.
+- Campo opcional "Total da fatura no banco", que mostra se confere com o app ou a diferença.
+- Vale para o modelo de Excel e para o arquivo do banco.
+
 ### Importar fatura: mês pelo fechamento, parcelas e próximos meses
 - No modelo de Excel, o mês da fatura é calculado pela data da compra e pelo fechamento do cartão. A
   coluna Fatura virou opcional, e na prévia dá para escolher usá-la.

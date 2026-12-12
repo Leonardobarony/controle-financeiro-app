@@ -66,6 +66,7 @@ def ler(con, params, c):
 def _processar(con, c, gravar: bool):
     cartao = _cartao(con, c)
     modelo = fatura_modelo.abrir_modelo(*_arquivo(c))
+    incluir = {int(i) for i in c.get("incluir") or []}  # parecidas que a pessoa marcou
     if modelo:
         excluir = {int(i) for i in c.get("excluir") or []}
         atual = None
@@ -73,7 +74,7 @@ def _processar(con, c, gravar: bool):
             ano, _, mes = str(c["fatura_atual"]).partition("-")
             atual = _int(ano, "Ano"), _mes(mes)
         return _manual(fatura_modelo.confirmar if gravar else fatura_modelo.previa, con, cartao, modelo, excluir,
-                       None, c.get("modo_fatura") or "fechamento", atual)
+                       None, c.get("modo_fatura") or "fechamento", atual, incluir)
     t = _tabela(c)
     ano, mes = _int(c.get("ano"), "Ano"), _mes(c.get("mes"))
     try:
@@ -85,14 +86,14 @@ def _processar(con, c, gravar: bool):
     if c.get("auto_excluir"):
         excluir |= {l["idx"] for l in linhas if l.get("sugerir_excluir")}
     if gravar:
-        r = imp.confirmar(con, cartao["id"], ano, mes, linhas, excluir, projetar)
+        r = imp.confirmar(con, cartao["id"], ano, mes, linhas, excluir, projetar, incluir)
         nome = (c.get("salvar_perfil") or "").strip()
         if nome:
             imp.salvar_perfil(con, nome, c.get("mapa") or {})
             con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
                         (f"perfil_cartao:{cartao['id']}", nome))
         return r
-    return imp.previa(con, cartao["id"], ano, mes, linhas, excluir, projetar)
+    return imp.previa(con, cartao["id"], ano, mes, linhas, excluir, projetar, incluir)
 
 
 @rota("POST", "/api/fatura_import/previa")

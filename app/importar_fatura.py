@@ -277,8 +277,76 @@ def _chave_digitada(data: str, descricao: str, valor: int, parcela: str | None) 
     return None if parcela else data, _texto(descricao), valor, parcela
 
 
+# ---------------------------------------------------------------- parcela já lançada ou parecida
+# A série de uma parcelada é descrição + valor + total de parcelas + mês da 1ª parcela. A data da compra
+# fica de fora porque o banco pode mudá-la. O que foge um pouco disso é "parecida": não entra sozinha.
+TOLERANCIA_CENTS = 5
+
+
+def parcelas_lancadas(con, cartao_id: int) -> list[dict]:
+    return [dict(r) for r in con.execute(
+        "SELECT f.ano, f.mes, c.data, c.descricao, c.valor_cents, c.parcela FROM compras c "
+        "JOIN faturas f ON f.id = c.fatura_id WHERE c.cartao_id = ? AND c.parcela IS NOT NULL AND c.parcela != 'fixa'",
+        (cartao_id,))]
+
+
+def _nome(descricao: str) -> str:
+    return _texto(RE_PARCELA.sub(" ", descricao))
+
+
+def fatura_deduzida(lancadas: list[dict], linhas: list[dict], minima: tuple[int, int]) -> tuple[int, int]:
+    """A fatura do arquivo pelas parcelas a partir da 2ª que já estão lançadas: o mês mais votado, com a
+    descrição igual valendo antes de só o valor. Nunca antes de `minima` (a da compra mais recente), para
+    uma série antiga de mesmo valor não puxar o arquivo para o passado."""
+    por_nome, por_valor = Counter(), Counter()
+    for l in linhas:
+        if l["atual"] < 2:
+            continue
+        iguais = [r for r in lancadas if r["parcela"] == f"{l['atual']}/{l['de']}"
+                  and abs(r["valor_cents"] - l["valor_cents"]) <= TOLERANCIA_CENTS and (r["ano"], r["mes"]) >= minima]
+        por_valor.update({(r["ano"], r["mes"]) for r in iguais})
+        por_nome.update({(r["ano"], r["mes"]) for r in iguais if _nome(r["descricao"]) == _nome(l["descricao"])})
+    votos = por_nome or por_valor
+    return max(votos, key=lambda m: (votos[m], m)) if votos else minima
+
+
+def marcar_parecidas(lancadas: list[dict], reconhecidas: list[dict], novas: list[dict]) -> None:
+    """Muda para "parecida" (com l["parece"]) as parceladas novas que parecem já lançadas. As linhas
+    levam ano, mes, data, descricao, valor_cents e parcela. Cada lançamento explica uma linha só, e os
+    reconhecimentos exatos são reservados antes."""
+    livres = list(lancadas)
+
+    def tirar(condicao) -> dict | None:
+        achado = next((r for r in livres if condicao(r)), None)
+        if achado:
+            livres.remove(achado)
+        return achado
+
+    for l in reconhecidas:
+        def igual(r, l=l):
+            return (r["parcela"], r["valor_cents"], _nome(r["descricao"])) == \
+                (l["parcela"], l["valor_cents"], _nome(l["descricao"]))
+        tirar(lambda r: igual(r) and (r["ano"], r["mes"]) == (l["ano"], l["mes"])) or tirar(igual)
+
+    for l in novas:
+        def parece(r, l=l):
+            if r["parcela"] != l["parcela"]:
+                return False
+            # 1ª parcela com outra data é uma compra nova, mesmo que igual a uma anterior
+            if l["parcela"].startswith("1/") and r["data"] != l["data"]:
+                return False
+            mesmo_nome = _nome(r["descricao"]) == _nome(l["descricao"])
+            diferenca = abs(r["valor_cents"] - l["valor_cents"])
+            if (r["ano"], r["mes"]) != (l["ano"], l["mes"]):
+                return mesmo_nome and not diferenca
+            return not diferenca or (mesmo_nome and diferenca <= TOLERANCIA_CENTS)
+        if achado := tirar(parece):
+            l["status"] = "parecida"
+            l["parece"] = {k: achado[k] for k in ("ano", "mes", "descricao", "parcela", "valor_cents")}
+
+
 def _classificar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
-                 excluir: set[int]) -> dict:
+                 excluir: set[int], incluir: set[int] = frozenset()) -> dict:
     existentes = {r[0] for r in con.execute("SELECT origem_id FROM compras WHERE cartao_id = ?", (cartao_id,))}
     # compra já digitada nesta fatura: o arquivo não a repete (cada digitada cobre uma linha)
     digitadas = Counter(
@@ -290,8 +358,6 @@ def _classificar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, li
         (_texto(r["descricao"]), r["valor_cents"]) for r in con.execute(
             "SELECT c.* FROM compras c JOIN faturas f ON f.id = c.fatura_id WHERE c.cartao_id = ? AND f.ano = ? "
             "AND f.mes = ? AND c.parcela = 'fixa'", (cartao_id, ano, mes)))
-    novas = 0
-    total_novas = 0
     for l in linhas:
         if l["status"] == "ignorada":
             continue
@@ -306,9 +372,16 @@ def _classificar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, li
         elif fixas[cobranca := (_texto(l["descricao"]), l["valor_cents"])] > 0:
             fixas[cobranca] -= 1
             l["status"] = "duplicada"
-        else:
-            novas += 1
-            total_novas += l["valor_cents"]
+    parceladas = [{**l, "ano": ano, "mes": mes, "linha": l} for l in linhas
+                  if l["status"] != "ignorada" and l["parcela"] not in (None, "fixa")]
+    candidatas = [p for p in parceladas if p["status"] == "nova" and p["idx"] not in incluir]
+    marcar_parecidas(parcelas_lancadas(con, cartao_id),
+                     [p for p in parceladas if p["status"] == "duplicada"], candidatas)
+    for p in candidatas:
+        if p["status"] == "parecida":
+            p["linha"].update(status="parecida", parece=p["parece"])
+    novas = sum(1 for l in linhas if l["status"] == "nova")
+    total_novas = sum(l["valor_cents"] for l in linhas if l["status"] == "nova")
     atual = con.execute("SELECT total_cents FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?",
                         (cartao_id, ano, mes)).fetchone()
     total_atual = atual[0] if atual else 0
@@ -316,6 +389,7 @@ def _classificar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, li
             "duplicadas": sum(1 for l in linhas if l["status"] == "duplicada"),
             "ignoradas": sum(1 for l in linhas if l["status"] == "ignorada"),
             "excluidas": sum(1 for l in linhas if l["status"] == "excluida"),
+            "parecidas": sum(1 for l in linhas if l["status"] == "parecida"),
             "total_fatura_atual": total_atual, "total_fatura_depois": total_atual + total_novas}
 
 
@@ -350,9 +424,9 @@ def por_mes(con, cartao_id: int, lancamentos: list[tuple]) -> list[dict]:
 
 
 def _planejar_banco(con, cartao_id: int, ano: int, mes: int, linhas: list[dict], excluir: set[int],
-                    projetar: bool) -> tuple[dict, list]:
+                    projetar: bool, incluir: set[int] = frozenset()) -> tuple[dict, list]:
     """(prévia, parcelas dos próximos meses como (ano, mes, linha, nº, total))."""
-    p = _classificar(con, cartao_id, ano, mes, linhas, excluir)
+    p = _classificar(con, cartao_id, ano, mes, linhas, excluir, incluir)
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
     futuras = []
     if projetar and cartao["fonte"] == "importacao":  # no Organizze a sincronização refaz as faturas
@@ -380,8 +454,8 @@ def _planejar_banco(con, cartao_id: int, ano: int, mes: int, linhas: list[dict],
 
 
 def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
-           excluir: set[int], projetar: bool = True) -> dict:
-    return _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar)[0]
+           excluir: set[int], projetar: bool = True, incluir: set[int] = frozenset()) -> dict:
+    return _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar, incluir)[0]
 
 
 def _garantir_fatura(con, cartao, ano: int, mes: int) -> sqlite3.Row:
@@ -417,10 +491,10 @@ def _gravar_compra(con, cartao, ano: int, mes: int, l: dict, parcela: str | None
 
 
 def confirmar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
-              excluir: set[int], projetar: bool = True) -> dict:
+              excluir: set[int], projetar: bool = True, incluir: set[int] = frozenset()) -> dict:
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
     with Transacao(con):
-        p, futuras = _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar)
+        p, futuras = _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar, incluir)
         fid = _garantir_fatura(con, cartao, ano, mes)["id"]
         # a parcelada que se projeta usa a origem "man:<série>:<n>", que liga as parcelas
         series = {l["idx"]: _serie(l["chave"]) for _, _, l, _, _ in futuras}

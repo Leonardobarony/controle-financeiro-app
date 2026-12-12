@@ -205,7 +205,7 @@
     <li>Volte ao app, escolha o arquivo, confira a prévia e confirme. Importar de novo não duplica, então dá para ir acrescentando linhas.</li></ol>
   <h4>Em qual fatura cada compra entra</h4>
   <p>Por padrão o app <b>calcula pela data da compra e pelo dia de fechamento do cartão</b>: com fechamento no dia 10 e vencimento no dia 17, uma compra de 11/12 vence em janeiro.</p>
-  <ul><li><b>Parcela já em andamento</b> (ex.: <code>2/6</code>) vai para a <b>fatura atual do arquivo</b>, que é a da compra mais recente, porque o banco costuma repetir a data da compra original. Se precisar, troque o mês na prévia.</li>
+  <ul><li><b>Parcela já em andamento</b> (ex.: <code>2/6</code>) vai para a <b>fatura atual do arquivo</b>, que o app descobre pelas parcelas já lançadas (sem nenhuma, vale a da compra mais recente), porque o banco costuma repetir a data da compra original. Se precisar, troque o mês na prévia.</li>
     <li>Na prévia, <b>usar a coluna Fatura</b> faz valer o mês escrito no arquivo. O app avisa quantas linhas diferem do cálculo.</li>
     <li>Cartão sem dia de fechamento ou de vencimento usa sempre a coluna Fatura.</li></ul>
   <p>Em <b>O que entra em cada fatura</b>, abaixo da prévia, confira o valor de cada mês antes de confirmar.</p>
@@ -222,6 +222,12 @@
     <tr><td>Categoria</td><td>Opcional</td></tr>
     <tr><td>Valor</td><td>Só o número, o de cada parcela. Estorno leva sinal de menos</td></tr></table>
   <p><b>Se uma linha estiver errada, nada é importado.</b> O app lista todos os erros, com o número da linha no Excel e como corrigir. Arquivo preenchido em um modelo antigo precisa ser copiado para o modelo novo.</p>
+
+  <h3>Para não lançar em dobro nas próximas cargas</h3>
+  <p>Vale para o modelo de Excel e para o arquivo do banco. A parcela é reconhecida pela descrição, pelo valor, pelo total de parcelas e pelo mês da fatura, e aparece como <b>já lançada</b> mesmo que o banco mude a data da compra.</p>
+  <ul><li><b>Parece repetida:</b> parcela quase igual a uma já lançada (descrição diferente, poucos centavos de diferença ou em outro mês) vem <b>desmarcada</b>, mostrando com qual se parece. Marque se for uma compra nova.</li>
+    <li>Se várias parcelas já estiverem em outra fatura, o app avisa para conferir a <b>fatura atual do arquivo</b>.</li>
+    <li>Preencha <b>Total da fatura no banco</b> (opcional) na prévia: o app diz se confere ou qual é a diferença. É o jeito de pegar uma compra à vista que o banco mandou com outro nome.</li></ul>
 
   <h3>3. Digitar à mão</h3>
   <ol><li>Abra a aba <i>Digitar à mão</i> e escolha o mês em que a fatura vence.</li>
