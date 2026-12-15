@@ -86,9 +86,11 @@ PAGINAS.config = async (el) => {
       ${sessionStorage.getItem("cf_sync_falhou") ? `<p class="neg">A última tentativa falhou: ${esc(sessionStorage.getItem("cf_sync_falhou"))}</p>` : ""}
       <div id="resTeste"></div>
     </div>
+    <div class="painel" id="painelCategorias"></div>
     <div class="painel" id="painelPessoas"></div>
     <div class="painel" id="painelDados"></div>`;
   painelPessoas(el).catch((er) => avisar(er.message, true));
+  painelCategorias(el).catch((er) => avisar(er.message, true));
   api("/api/dados_info").then((d) => {
     $("#painelDados", el).innerHTML = `<h2>Dados e backup</h2>
       <p>Banco: <code>${esc(d.banco)}</code></p>

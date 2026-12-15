@@ -269,6 +269,17 @@ MIGRACOES: list[str] = [
         encerrada INTEGER NOT NULL DEFAULT 0
     );
     """,
+    # 12: categorias próprias. Cada item do orçamento pode ficar numa categoria. A categoria que vem no
+    # arquivo do banco (categoria_item) passa a ser ligada a uma categoria nossa
+    """
+    CREATE TABLE categorias (
+        id INTEGER PRIMARY KEY,
+        nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        ordem INTEGER NOT NULL DEFAULT 0
+    );
+    ALTER TABLE itens ADD COLUMN categoria_id INTEGER REFERENCES categorias(id) ON DELETE SET NULL;
+    ALTER TABLE categoria_item ADD COLUMN categoria_id INTEGER REFERENCES categorias(id) ON DELETE SET NULL;
+    """,
 ]
 
 

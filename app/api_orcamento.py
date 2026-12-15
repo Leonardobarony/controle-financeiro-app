@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from app import backup
+from app import backup, categorias
 from app import orcamento as orc
 from app.api import ErroUsuario, _dia, rota
 from app.db import FORMAS, FORMAS_RECEBIMENTO, GRUPOS, NOMES_GRUPOS, Transacao
@@ -70,6 +70,7 @@ def ver_orcamento(con, params, corpo):
     grupos = [{"codigo": g, "nome": NOMES_GRUPOS[g], "itens": [i for i in itens if i["grupo"] == g]}
               for g in GRUPOS]
     return {"ano": ano, "anos": sorted(set(anos) | {ano}), "grupos": grupos, "totais": orc.totais(itens),
+            "categorias": categorias.listar(con),
             "cartoes": [dict(c) for c in con.execute(
                 "SELECT id, nome FROM cartoes WHERE ativo = 1 ORDER BY ordem, id")]}
 
@@ -252,6 +253,12 @@ def salvar_item(con, params, c):
             cartao = int(cartao)
 
     aparece = 0 if c.get("aparece_semanal") is False else 1
+    if "categoria_id" in c:
+        categoria = None if c["categoria_id"] in (None, "") else _int(c["categoria_id"], "Categoria")
+        if categoria is not None and not con.execute("SELECT 1 FROM categorias WHERE id = ?", (categoria,)).fetchone():
+            raise ErroUsuario("Categoria não encontrada.")
+    else:
+        categoria = atual["categoria_id"] if atual is not None else None
     vf = None if grupo == "receitas" else c.get("valor_de_fatura_cartao_id") or None
     if vf is not None:
         vf = _int(vf, "Cartão da fatura")
@@ -273,10 +280,10 @@ def salvar_item(con, params, c):
                                 (grupo,)).fetchone()[0]
             item_id = con.execute(
                 "INSERT INTO itens (nome, grupo, ordem, ativo, dia_vencimento, forma_pagamento, cartao_id, "
-                "forma_recebimento, inicio, fim, origem, aparece_semanal, desativado_de) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'app', ?, ?)",
+                "forma_recebimento, inicio, fim, origem, aparece_semanal, desativado_de, categoria_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'app', ?, ?, ?)",
                 (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece,
-                 desativado_de)).lastrowid
+                 desativado_de, categoria)).lastrowid
         else:
             ordem = atual["ordem"]
             if grupo != atual["grupo"]:
@@ -284,9 +291,10 @@ def salvar_item(con, params, c):
                                     (grupo,)).fetchone()[0]
             con.execute(
                 "UPDATE itens SET nome=?, grupo=?, ordem=?, ativo=?, dia_vencimento=?, forma_pagamento=?, "
-                "cartao_id=?, forma_recebimento=?, inicio=?, fim=?, aparece_semanal=?, desativado_de=? WHERE id=?",
+                "cartao_id=?, forma_recebimento=?, inicio=?, fim=?, aparece_semanal=?, desativado_de=?, "
+                "categoria_id=? WHERE id=?",
                 (nome, grupo, ordem, int(ativo), dia_venc, forma, cartao, receb, inicio, fim, aparece,
-                 desativado_de, int(item_id)))
+                 desativado_de, categoria, int(item_id)))
         con.execute("UPDATE itens SET valor_de_fatura_cartao_id = ? WHERE id = ?", (vf, int(item_id)))
         con.execute("DELETE FROM item_parcelas WHERE item_id = ?", (int(item_id),))
         for i, (dia, v, pct) in enumerate(parcelas):

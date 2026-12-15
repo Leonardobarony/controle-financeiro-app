@@ -331,6 +331,7 @@ function abrirEditor(el, it, grupoNovo) {
         <label class="campo">Grupo<select name="grupo">${ORC.grupos.map((x) => `<option value="${x.codigo}" ${x.codigo === g ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
         <label class="campo"><span data-rotulo-venc>${receita(g) ? "Dia do recebimento" : "Dia do vencimento"}</span><input type="number" min="1" max="31" name="dia_vencimento" value="${it && !parcelas.length ? it.dia_vencimento ?? "" : ""}"></label>
       </div>
+      <label class="campo">Categoria<select name="categoria_id"><option value="">Sem categoria</option>${(ORC.categorias || []).map((x) => `<option value="${x.id}" ${it && it.categoria_id === x.id ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
       <div class="dupla">
         <label class="campo" data-so-gasto ${receita(g) ? "hidden" : ""}>Forma de pagamento<select name="forma">
           <option value="">— escolher —</option>
@@ -451,6 +452,7 @@ function abrirEditor(el, it, grupoNovo) {
       forma_pagamento: forma.startsWith("cartao:") ? "cartao" : forma, cartao_id: forma.startsWith("cartao:") ? +forma.slice(7) : null,
       forma_recebimento: f.forma_recebimento.value,
       aparece_semanal: f.aparece_semanal.checked,
+      categoria_id: f.categoria_id.value || null,
       valor_de_fatura_cartao_id: f.valor_fatura.value || null,
       ano_tela: ORC.ano,
       ativo: novo ? true : f.ativo.checked, ...(novo ? {} : { desativar_a_partir: f.desativar_a_partir.value }),

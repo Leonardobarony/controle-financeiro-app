@@ -4,6 +4,14 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Categorias próprias
+- Em Configurações > Categorias, você cria, renomeia e exclui categorias (excluir só solta os itens, o
+  orçamento não muda). O cadastro de cada item do Orçamento anual ganhou o campo Categoria.
+- A planilha modelo tem a coluna Categoria na exportação e na importação (categoria nova é criada).
+  Planilhas sem a coluna continuam importando.
+- Base para as próximas etapas: Análises e Estilo de Vida por categoria, sem depender do Organizze
+  (PRD em `docs/prd/PRD_sem_organizze_e_categorias.md`).
+
 ### Contas: limite de tentativas, código de recuperação e redefinição de senha
 - Depois de 5 erros seguidos de senha, a conta espera 30 s, dobrando a cada erro até 15 min. A conta de
   outra pessoa não trava e a contagem fica no arquivo (fechar o app não zera). Senha errada ao trocar a

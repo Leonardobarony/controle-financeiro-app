@@ -11,6 +11,7 @@ import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
+from app import categorias
 from app import orcamento as orc
 from app.db import GRUPOS, NOMES_GRUPOS
 from app.dinheiro import formatar, para_centavos
@@ -32,6 +33,7 @@ EXTRAS = [
     ("Fim (mês/ano)", "fim"),
     ("Ativo", "ativo"),
     ("Desativado a partir de (mês/ano)", "desativado_de"),
+    ("Categoria", "categoria"),
 ]
 FORMAS_TXT = {"boleto": "boleto", "pix": "pix", "debito": "debito", "cartao": "cartao", "cartao de credito": "cartao"}
 FORMAS_ROT = {"boleto": "Boleto", "pix": "Pix", "debito": "Débito", "cartao": "Cartão"}
@@ -187,6 +189,16 @@ def aplicar_extras(con: sqlite3.Connection, item_id: int, grupo: str, extras: di
                     con.execute("UPDATE itens SET forma_pagamento = 'cartao', cartao_id = ? WHERE id = ?", (c["id"], item_id))
             else:
                 con.execute("UPDATE itens SET forma_pagamento = ?, cartao_id = NULL WHERE id = ?", (codigo, item_id))
+    cat = extras.get("categoria")
+    if cat not in (None, ""):
+        try:
+            nome_cat = " ".join(str(cat).split())
+            achada = next((x for x in con.execute("SELECT id, nome FROM categorias")
+                           if normalizar(x["nome"]) == normalizar(nome_cat)), None)
+            cat_id = achada["id"] if achada else categorias.criar(con, nome_cat)  # categoria nova na planilha
+            con.execute("UPDATE itens SET categoria_id = ? WHERE id = ?", (cat_id, item_id))
+        except ValueError as e:
+            aviso(f"categoria: {e}")
     try:
         ap = ler_sim_nao(extras.get("aparece"))
         if ap is not None:
@@ -323,6 +335,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
         ("      Item pago no cartão entra no ORÇADO do cartão e não vira conta separada no Controle Semanal.", False),
         ("   Forma de recebimento (só receitas): Pix, Transferência, Depósito, Dinheiro ou Outro.", False),
         ("   Aparece no Controle Semanal: Sim (padrão) ou Não.", False),
+        ("   Categoria: o tema do item (ex.: Mercado). Se a categoria ainda não existe no app, ela é criada na importação.", False),
         ("   Início e Fim: mês/ano em que o item começa e termina (ex.: 03/2027). Vazio = sem limite.", False),
         ("   Ativo: Não = item desativado (aparece em cinza e não soma). Desativado a partir de: o primeiro mês que deixa de somar (vazio = não soma em nenhum).", False),
         ("   O ano do orçamento é o das datas do cabeçalho dos meses (jan/AAAA a dez/AAAA). Para fazer o ano seguinte,", False),
@@ -368,6 +381,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
         wo.cell(3, j).number_format = "mmm/yyyy"
     itens = [] if vazio else orc.itens_do_ano(con, ano)
     cartoes = {r["id"]: r["nome"] for r in con.execute("SELECT id, nome FROM cartoes")}
+    nomes_cat = {r["id"]: r["nome"] for r in con.execute("SELECT id, nome FROM categorias")}
     for g in GRUPOS:
         wo.append([SECOES[g]])
         for c in wo[wo.max_row]:
@@ -384,7 +398,8 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
                 _texto_parcelas(it["parcelas"]) if it["parcelas"] else None,
                 forma, cartao, receb, "Sim" if it["aparece_semanal"] else "Não",
                 it["inicio"], it["fim"], "Sim" if it["ativo"] else "Não",
-                None if it["ativo"] else it["desativado_de"]])
+                None if it["ativo"] else it["desativado_de"],
+                nomes_cat.get(it["categoria_id"])])
         for _ in range(3 if do_grupo else 8):  # linhas livres para preencher
             wo.append([])
         wo.append([])
@@ -409,7 +424,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
     for j in range(2, 14):
         wo.column_dimensions[get_column_letter(j)].width = 11
     for k, w in (("dia", 12), ("parcelas", 26), ("forma", 18), ("cartao", 24), ("recebimento", 18),
-                 ("aparece", 16), ("inicio", 14), ("fim", 14), ("ativo", 8), ("desativado_de", 24)):
+                 ("aparece", 16), ("inicio", 14), ("fim", 14), ("ativo", 8), ("desativado_de", 24), ("categoria", 22)):
         wo.column_dimensions[letra[k]].width = w
     wo.row_dimensions[3].height = 32
     wo.freeze_panes = "B4"
