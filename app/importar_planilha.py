@@ -387,6 +387,101 @@ def resumo(con: sqlite3.Connection, ano: int) -> dict:
     return out
 
 
+def _anos_no_texto(texto: object) -> set[int]:
+    return {int(x) for x in re.findall(r"(?<!\d)(20\d\d)(?!\d)", str(texto or ""))}
+
+
+def previa(con: sqlite3.Connection, caminho: Path | str) -> dict:
+    """O que a importação faria, sem gravar nada: ano de destino, conferência do ano com a aba e o
+    título, resumo por grupo (antes × depois), lista de alterações e alertas."""
+    caminho = Path(caminho)
+    rel: dict = {"avisos": [], "formulas": []}
+    try:
+        wb_f = openpyxl.load_workbook(caminho, data_only=False)
+        wb_v = openpyxl.load_workbook(caminho, data_only=True)
+    except Exception as e:
+        raise ErroImportacao(f"Não consegui abrir a planilha: {e}") from e
+    ano, itens = ler_orcamento(wb_f, wb_v, rel)
+    ws = _achar_aba(wb_f, "orcamento")
+    titulo = ws["A1"].value
+    anos_texto = {"aba": sorted(_anos_no_texto(ws.title)), "titulo": sorted(_anos_no_texto(titulo))}
+    divergente = sorted((set(anos_texto["aba"]) | set(anos_texto["titulo"])) - {ano})
+    existe = con.execute("SELECT 1 FROM orcamento WHERE ano = ? LIMIT 1", (ano,)).fetchone() is not None
+
+    cartoes_app = {normalizar(r["nome"]) for r in con.execute("SELECT nome FROM cartoes")}
+    ws_c = next((w for w in wb_v.worksheets if normalizar(w.title).startswith("cartoes")), None)
+    if ws_c is not None:
+        cartoes_app |= {normalizar(r[0].value) for r in ws_c.iter_rows(min_row=2) if r and r[0].value}
+
+    alertas: list[str] = []
+    bloqueios: list[str] = []
+    grupos = {g: {"nome": NOMES_GRUPOS[g], "novos": 0, "alterados": 0, "iguais": 0, "so_no_app": 0,
+                  "antes_cents": 0, "depois_cents": 0} for g in GRUPOS}
+    alteracoes: list[dict] = []
+    vistos: dict[tuple, int] = {}
+    tem_anterior = con.execute("SELECT 1 FROM orcamento WHERE ano < ?", (ano,)).fetchone() is not None
+    casados: set[int] = set()
+    for it in itens:
+        chave = (it.grupo, normalizar(it.nome))
+        vistos[chave] = vistos.get(chave, 0) + 1
+        if vistos[chave] == 2:
+            bloqueios.append(f"“{it.nome}” aparece mais de uma vez em {NOMES_GRUPOS[it.grupo]} na planilha. "
+                             "Junte ou renomeie as linhas e envie de novo.")
+        cands = [e for e in con.execute("SELECT * FROM itens WHERE grupo = ?", (it.grupo,))
+                 if normalizar(e["nome"]) == chave[1]]
+        if len(cands) > 1 and vistos[chave] == 1:
+            bloqueios.append(f"Há {len(cands)} itens chamados “{it.nome}” em {NOMES_GRUPOS[it.grupo]} no app: "
+                             "não dá para saber qual atualizar. Exclua ou renomeie o repetido em Orçamento anual.")
+        novos = [it.valores.get(m, 0) for m in range(1, 13)]
+        g = grupos[it.grupo]
+        nome_cartao = (it.extras or {}).get("cartao")
+        if nome_cartao and normalizar(nome_cartao) not in cartoes_app:
+            alertas.append(f"{it.nome}: o cartão “{nome_cartao}” não existe no app nem na aba Cartões da planilha.")
+        if not cands:
+            g["novos"] += 1
+            g["depois_cents"] += sum(novos)
+            alteracoes.append({"item": it.nome, "grupo": NOMES_GRUPOS[it.grupo], "tipo": "novo",
+                               "detalhe": f"total do ano {formatar(sum(novos))}"})
+            continue
+        atual = cands[0]
+        casados.add(atual["id"])
+        vale = orcamento.item_vale_no_ano(atual, ano) if existe else True
+        if atual["valor_de_fatura_cartao_id"] is not None:  # os valores vêm do Organizze: a planilha não muda
+            g["iguais"] += 1
+            continue
+        antes = orcamento.valores_do_ano(con, atual, ano)
+        g["antes_cents"] += sum(antes) if vale else 0
+        g["depois_cents"] += sum(novos) if vale else 0
+        if any(novos) and not vale:
+            alertas.append(f"{it.nome}: o período do item não inclui {ano}, então os valores não vão aparecer nesse ano.")
+        dif = [m for m in range(12) if antes[m] != novos[m]]
+        if dif:
+            g["alterados"] += 1
+            nomes_m = ", ".join(f"{list(MESES_ABREV)[m]}: {formatar(antes[m])} → {formatar(novos[m])}" for m in dif[:6])
+            alteracoes.append({"item": it.nome, "grupo": NOMES_GRUPOS[it.grupo], "tipo": "alterado",
+                               "detalhe": nomes_m + (f" e mais {len(dif) - 6} {"mês" if len(dif) - 6 == 1 else "meses"}" if len(dif) > 6 else "")})
+        else:
+            g["iguais"] += 1
+    # itens do app que valem no ano e não vieram na planilha: ficam como estão
+    for e in con.execute("SELECT * FROM itens"):
+        if e["id"] in casados or not orcamento.item_vale_no_ano(e, ano):
+            continue
+        g = grupos[e["grupo"]]
+        g["so_no_app"] += 1
+        g["antes_cents"] += sum(orcamento.valores_do_ano(con, e, ano))
+        g["depois_cents"] += sum(orcamento.valores_do_ano(con, e, ano))
+    for g in grupos.values():
+        g["antes"], g["depois"] = formatar(g["antes_cents"]), formatar(g["depois_cents"])
+    def sobra(chave):
+        return grupos["receitas"][chave] - sum(grupos[x][chave] for x in GRUPOS if x != "receitas")
+    return {"arquivo": caminho.name, "ano": ano, "ano_existe": existe, "anos_aba_titulo": anos_texto,
+            "divergente": divergente, "aba": ws.title, "titulo": str(titulo or ""),
+            "grupos": [{"codigo": k, **v} for k, v in grupos.items()],
+            "sobra_antes_cents": sobra("antes_cents"), "sobra_depois_cents": sobra("depois_cents"),
+            "alteracoes": alteracoes, "alertas": alertas + rel["avisos"], "bloqueios": bloqueios,
+            "ano_anterior_existe": tem_anterior}
+
+
 def sugestao_forma(item: sqlite3.Row | dict, cartoes: list) -> tuple[str | None, int | None]:
     """Sugestão para a tela de revisão (só pré-preenche; quem decide é o usuário)."""
     if item["grupo"] == "receitas":

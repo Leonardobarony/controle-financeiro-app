@@ -126,6 +126,7 @@ h2 { font-size: 16px; margin: 28px 0 10px; }
 .painel h3 { margin: 18px 0 6px; font-size: 15px; }
 #painelDados input[type=text] { flex: 1 1 340px; }
 .painel.alerta { background: var(--alerta-claro); border-color: var(--alerta); }
+.painel.perigo { background: var(--negativo-claro); border-color: var(--negativo); }
 .cartoes-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
 /* linha com o cartão marinho (o resultado): ele ganha mais largura que os demais */
 .cartoes-resumo:has(> .kpi.principal) { display: flex; flex-wrap: wrap; }

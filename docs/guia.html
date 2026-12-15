@@ -262,13 +262,15 @@
   <p>Depois de importar, confira a tabela de revisão (por grupo, em ordem alfabética, com <i>Outros</i> por último) e salve a forma de pagamento dos itens que estiverem como <span class="tag">sugestão</span>.</p>
   <p>Item novo vindo da planilha, sem a coluna Início, começa em janeiro do ano dela quando o app já tem orçamento de um ano anterior. A coluna <b>Ativo</b> é respeitada (célula vazia não muda nada).</p>
   <p>O ano do orçamento é o das <b>datas do cabeçalho dos meses</b>. Renomear a aba ou o título não muda o ano.</p>
+  <h3>Prévia antes de gravar</h3>
+  <p>Escolher o arquivo e clicar em <b>Importar</b> não grava nada: abre uma <b>prévia</b> com o ano que será carregado ("Esta planilha vai carregar o orçamento de AAAA") e se ele já existe ou será criado. Se a aba ou o título dizem outro ano, aparece um aviso vermelho e o botão passa a ser <b>Confirmar e gravar em AAAA</b>. A prévia mostra, por grupo, os itens novos, alterados, sem mudança e os que existem só no app, o total do ano antes e depois, a Sobra do ano e a lista de alterações. Nome repetido no mesmo grupo (na planilha ou no app) bloqueia a importação até você corrigir. <b>Cancelar</b> não grava nada, e a importação só altera o ano da prévia.</p>
   <h3>Desfazer uma importação</h3>
   <p>Antes de cada importação o app guarda uma cópia dos dados. Em <b>Importações recentes</b>, clique em <b>Desfazer</b> na mais recente. Orçamento, Controle Semanal, cartões, faturas e compras voltam juntos, e <b>tudo o que você alterou depois da importação também é desfeito</b>. Se desfizer sem querer, use <b>Refazer</b> (disponível até a próxima importação). Ficam guardadas as 5 últimas.</p>
 </section>
 
 <section id="exportar">
   <h2>Exportar planilha</h2>
-  <p><b>Baixar modelo vazio</b> para começar do zero ou <b>Exportar meu orçamento</b> para editar no Excel. A planilha tem as abas <b>Leia-me</b>, <b>Cartões</b> e <b>Orçamento_AAAA</b>. Vão só os itens daquele ano. Depois de Fim vêm as colunas <b>Ativo</b> (Sim ou Não) e <b>Desativado a partir de</b> (mês/ano).</p>
+  <p>Escolha o ano e use <b>Baixar modelo vazio de AAAA</b> para começar do zero ou <b>Exportar meu orçamento de AAAA</b> para editar no Excel. Se o ano ainda não existe no app, o segundo botão fica desabilitado: crie o ano em <i>Orçamento anual</i> (botão <b>Criar AAAA</b>) e exporte de novo. Os meses do cabeçalho mostram o ano (ex.: jan/2027), e é dele que a importação tira o ano. A planilha tem as abas <b>Leia-me</b>, <b>Cartões</b> e <b>Orçamento_AAAA</b>. Vão só os itens daquele ano. Depois de Fim vêm as colunas <b>Ativo</b> (Sim ou Não) e <b>Desativado a partir de</b> (mês/ano).</p>
   <h3>Exemplo de linhas na aba Orçamento</h3>
   <table><tr><th>Item</th><th>Jan…Dez</th><th>Dia</th><th>Parcelas no mês</th><th>Forma</th><th>Cartão</th><th>Recebimento</th><th>No semanal</th><th>Início</th><th>Fim</th></tr>
     <tr><td>Salário</td><td>8000</td><td></td><td><code>5: 50%; 20: restante</code></td><td></td><td></td><td>Transferência</td><td>Sim</td><td></td><td></td></tr>

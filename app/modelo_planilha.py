@@ -325,6 +325,8 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
         ("   Aparece no Controle Semanal: Sim (padrão) ou Não.", False),
         ("   Início e Fim: mês/ano em que o item começa e termina (ex.: 03/2027). Vazio = sem limite.", False),
         ("   Ativo: Não = item desativado (aparece em cinza e não soma). Desativado a partir de: o primeiro mês que deixa de somar (vazio = não soma em nenhum).", False),
+        ("   O ano do orçamento é o das datas do cabeçalho dos meses (jan/AAAA a dez/AAAA). Para fazer o ano seguinte,", False),
+        ("   crie o ano no app (Orçamento anual > Criar ano seguinte) e exporte de novo. Não basta renomear a aba nem o título.", False),
         ("3. Salve e importe no app: menu Importar planilha > escolher o arquivo > Importar.", False),
         ("   Importar de novo não duplica: itens com o mesmo nome no mesmo grupo são atualizados. Célula vazia nas colunas extras não muda nada.", False),
     ]
@@ -363,7 +365,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
         c.font, c.fill = branco, cab_fill
         c.alignment = Alignment(wrap_text=True, vertical="center")
     for j in range(2, 14):
-        wo.cell(3, j).number_format = "mmm"
+        wo.cell(3, j).number_format = "mmm/yyyy"
     itens = [] if vazio else orc.itens_do_ano(con, ano)
     cartoes = {r["id"]: r["nome"] for r in con.execute("SELECT id, nome FROM cartoes")}
     for g in GRUPOS:

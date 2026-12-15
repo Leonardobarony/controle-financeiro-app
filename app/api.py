@@ -164,6 +164,22 @@ def importar_planilha(con, params, corpo):
             raise ErroUsuario(str(e))
 
 
+@rota("POST", "/api/importar/planilha/previa")
+def previa_planilha(con, params, corpo):
+    """Lê a planilha e mostra o que a importação faria. Não grava nada."""
+    dados = (corpo or {}).get("bytes") or b""
+    if not dados:
+        raise ErroUsuario("Escolha o arquivo .xlsx da planilha.")
+    nome = Path((corpo or {}).get("nome") or "planilha.xlsx").name
+    with tempfile.TemporaryDirectory() as tmp:
+        arq = Path(tmp) / nome
+        arq.write_bytes(dados)
+        try:
+            return imp.previa(con, arq)
+        except imp.ErroImportacao as e:
+            raise ErroUsuario(str(e))
+
+
 @rota("GET", "/api/importacoes")
 def importacoes_recentes(con, params, corpo):
     return backup.listar_importacoes()

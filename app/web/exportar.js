@@ -9,23 +9,37 @@ PAGINAS.exportar = async (el) => {
       <div class="cartoes-resumo respiro-topo">
         <div class="kpi"><div class="rot">Para quem vai começar do zero</div>
           <p>Modelo vazio, com as seções, os meses, a aba de cartões e as listas para escolher.</p>
-          <button id="btVazio">Baixar modelo vazio</button></div>
+          <button id="btVazio"></button></div>
         <div class="kpi"><div class="rot">Para editar o seu orçamento no Excel</div>
           <p>O orçamento do ano já preenchido (itens, valores, vencimentos, parcelas, formas de pagamento e cartões).</p>
-          <button class="primario" id="btMeu">Exportar meu orçamento</button></div>
+          <button class="primario" id="btMeu"></button>
+          <p id="dicaMeu" class="muted" hidden></p></div>
       </div>
       <p id="resExp" class="muted"></p>
     </div>
     <div class="painel"><h2>O que tem na planilha</h2><ul class="lista">
       <li><b>Leia-me</b>: como preencher, com exemplos.</li>
       <li><b>Cartões</b>: nome, dia de fechamento, dia de vencimento, fonte (Organizze ou Importação) e limite.</li>
-      <li><b>Orçamento_AAAA</b>: seções RECEITAS, ESSENCIAL, ESTILO DE VIDA e INVESTIMENTOS; Jan a Dez; e depois de Dez:
+      <li><b>Orçamento_AAAA</b>: seções RECEITAS, ESSENCIAL, ESTILO DE VIDA e INVESTIMENTOS; Jan a Dez (com o ano, ex.: jan/2027); e depois de Dez:
         Dia de vencimento, Parcelas no mês (ex.: <code>5: 650; 20: restante</code> ou <code>5: 50%; 20: restante</code>), Forma de pagamento,
         Cartão, Forma de recebimento, Aparece no Controle Semanal (Sim/Não), Início e Fim (ex.: 03/2027).</li>
       <li>Importar de novo não duplica: item com o mesmo nome no mesmo grupo é atualizado. Célula vazia nas colunas extras não muda nada.</li>
     </ul></div>`;
   let ano = p.ano;
-  el.addEventListener("mudames", (e) => { if (e.detail.id === "expAno") ano = e.detail.ano; });
+  let existentes = [];
+  try { existentes = (await api("/api/estado")).anos || []; } catch { /* sem servidor */ }
+  // Os botões dizem o ano; sem orçamento nesse ano, exportar daria uma planilha vazia.
+  const rotular = () => {
+    const existe = existentes.includes(ano);
+    $("#btVazio", el).textContent = `Baixar modelo vazio de ${ano}`;
+    $("#btMeu", el).textContent = `Exportar meu orçamento de ${ano}`;
+    $("#btMeu", el).disabled = !existe;
+    const dica = $("#dicaMeu", el);
+    dica.hidden = existe;
+    dica.innerHTML = existe ? "" : `${ano} ainda não existe. Crie em <a href="#orcamento?ano=${ano - 1}">Orçamento anual</a> (botão “Criar ${ano}”, a partir de ${ano - 1}).`;
+  };
+  rotular();
+  el.addEventListener("mudames", (e) => { if (e.detail.id === "expAno") { ano = e.detail.ano; rotular(); } });
   const gerar = async (vazio) => {
     try {
       const r = await api("/api/exportar_modelo", { json: { ano, vazio } });

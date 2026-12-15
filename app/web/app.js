@@ -219,6 +219,46 @@ async function voltarImportacao(acao, r) {
 }
 
 // importar, desfazer e refazer podem mudar o primeiro ano do orçamento
+// Prévia da importação de planilha: o ano de destino, o que muda e os alertas, antes de gravar.
+function previaHTML(pv) {
+  const ano = pv.ano;
+  const situacao = pv.ano_existe
+    ? `Já existe um orçamento de ${ano}: os itens dele vão ser atualizados.`
+    : `Vai criar o orçamento de ${ano}.`;
+  const diverge = pv.divergente.length
+    ? `<div class="painel perigo"><b>Atenção:</b> a aba (“${esc(pv.aba)}”) e o título dizem ${esc(pv.divergente.join(" e "))}, mas os meses da planilha são de ${ano}.
+        Os dados vão para <b>${ano}</b>${pv.ano_existe ? ` e vão substituir o orçamento de ${ano}` : ""}. Para fazer outro ano, cancele,
+        crie o ano em Orçamento anual (botão de criar o ano seguinte), exporte de novo e importe essa planilha.</div>` : "";
+  const bloqueios = pv.bloqueios.length
+    ? `<div class="painel perigo"><b>Corrija antes de importar:</b><ul class="lista">${pv.bloqueios.map((b) => `<li>${esc(b)}</li>`).join("")}</ul></div>` : "";
+  const alertas = pv.alertas.length
+    ? `<div class="painel alerta"><b>Alertas</b><ul class="lista">${pv.alertas.map((b) => `<li>${esc(b)}</li>`).join("")}</ul></div>` : "";
+  const linhas = pv.grupos.map((g) => `<tr><td>${esc(g.nome)}</td>
+      <td class="num">${g.novos}</td><td class="num">${g.alterados}</td><td class="num">${g.iguais}</td><td class="num">${g.so_no_app}</td>
+      <td class="num">${fmt(g.antes_cents)}</td><td class="num">${fmt(g.depois_cents)}</td></tr>`).join("");
+  const lista = pv.alteracoes.length
+    ? `<details><summary>Lista de alterações (${pv.alteracoes.length})</summary><ul class="lista">${pv.alteracoes.map((a) =>
+        `<li><b>${esc(a.item)}</b> (${esc(a.grupo)}), ${a.tipo === "novo" ? "novo" : "alterado"}: ${esc(a.detalhe)}</li>`).join("")}</ul></details>`
+    : "<p class=\"muted\">Nenhum item muda.</p>";
+  return `<div class="painel">
+    <h2>Esta planilha vai carregar o orçamento de ${ano}</h2>
+    <p>${situacao}</p>
+    ${diverge}${bloqueios}${alertas}
+    <div class="tabela"><table>
+      <thead><tr><th>Grupo</th><th class="num">Novos</th><th class="num">Alterados</th><th class="num">Sem mudança</th><th class="num">Só no app</th>
+        <th class="num">Total de ${ano} antes</th><th class="num">Total de ${ano} depois</th></tr></thead>
+      <tbody>${linhas}</tbody>
+      <tfoot><tr><td colspan="5"><b>Sobra do ano</b></td><td class="num"><b>${fmt(pv.sobra_antes_cents)}</b></td><td class="num"><b>${fmt(pv.sobra_depois_cents)}</b></td></tr></tfoot>
+    </table></div>
+    ${lista}
+    <p class="muted">Só o ano ${ano} é alterado. Depois de importar, dá para desfazer em “Importações recentes”.</p>
+    <div class="acoes fim">
+      <button id="btCancelarPrevia">Cancelar</button>
+      ${pv.bloqueios.length ? "" : `<button class="primario" id="btConfirmarPrevia">${pv.divergente.length ? `Confirmar e gravar em ${ano}` : "Confirmar importação"}</button>`}
+    </div>
+  </div>`;
+}
+
 async function atualizarAnoMin() {
   const { anos } = await api("/api/estado");
   ANO_MIN = anos.length ? Math.min(...anos) : null;
@@ -274,6 +314,7 @@ PAGINAS.importar = async (el) => {
       <input type="file" id="arq" accept=".xlsx,.xlsm">
       <button class="${aRevisar ? "" : "primario"}" id="btImportar">Importar</button>
     </div>
+    <div id="previaImp" hidden></div>
     ${recentesHTML(recentes)}
     ${relatorioHTML(rv.relatorio, rv.importado_em)}
     ${rv.itens.length ? `
@@ -289,14 +330,27 @@ PAGINAS.importar = async (el) => {
   el.querySelectorAll("[data-voltar]").forEach((b) => {
     b.onclick = () => voltarImportacao(b.dataset.voltar, recentes.find((r) => r.id === b.dataset.id));
   });
+  const gravar = async (f) => {
+    try {
+      const r = await api("/api/importar/planilha", { arquivo: f });
+      await atualizarAnoMin();
+      avisar(r.sem_desfazer || `Planilha importada em ${r.ano}.`, !!r.sem_desfazer);
+      abrir();
+    } catch (e) { avisar(e.message, true); }
+  };
+  // Importar só lê a planilha e mostra a prévia; quem grava é o botão Confirmar.
   $("#btImportar", el).onclick = async () => {
     const f = $("#arq", el).files[0];
     if (!f) return avisar("Escolha o arquivo .xlsx.", true);
     try {
-      const r = await api("/api/importar/planilha", { arquivo: f });
-      await atualizarAnoMin();
-      avisar(r.sem_desfazer || "Planilha importada.", !!r.sem_desfazer);
-      abrir();
+      const pv = await api("/api/importar/planilha/previa", { arquivo: f });
+      const caixa = $("#previaImp", el);
+      caixa.innerHTML = previaHTML(pv);
+      caixa.hidden = false;
+      caixa.scrollIntoView({ block: "nearest" });
+      $("#btCancelarPrevia", caixa).onclick = () => { caixa.hidden = true; caixa.innerHTML = ""; };
+      const ok = $("#btConfirmarPrevia", caixa);
+      if (ok) ok.onclick = () => { ok.disabled = true; gravar(f); };
     } catch (e) { avisar(e.message, true); }
   };
   const bt = $("#btSalvar", el);

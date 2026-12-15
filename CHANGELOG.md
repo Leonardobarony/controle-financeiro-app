@@ -4,6 +4,19 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Importar planilha: prévia com o ano antes de gravar
+- Importar passa a mostrar uma prévia sem gravar nada: o ano que será carregado (das datas do cabeçalho
+  dos meses), se ele já existe ou será criado, e aviso vermelho quando a aba ou o título dizem outro ano.
+- A prévia traz o resumo por grupo (novos, alterados, sem mudança, só no app), o total do ano antes e
+  depois, a Sobra do ano, a lista de alterações e alertas (período fora do ano, cartão inexistente).
+- Nome repetido no mesmo grupo, na planilha ou no app, bloqueia a importação até ser corrigido.
+- Cancelar não grava nada. Confirmar grava só o ano da prévia, e o Desfazer continua valendo.
+
+### Exportar planilha: ano claro
+- Os botões dizem o ano ("Baixar modelo vazio de AAAA", "Exportar meu orçamento de AAAA").
+- Sem orçamento no ano escolhido, exportar o orçamento fica desabilitado, com dica e link.
+- O cabeçalho dos meses mostra o ano (jan/AAAA) e o Leia-me explica como preparar o ano seguinte.
+
 ### Polimento visual
 - Rótulos (menu lateral, cabeçalho de tabelas, cartões de resumo, sobretítulo das telas) em texto
   normal de 12px, sem caixa alta nem espaçamento largo.

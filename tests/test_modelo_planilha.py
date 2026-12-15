@@ -99,3 +99,14 @@ def test_campos_invalidos_viram_aviso(con, tmp_path):
 ])
 def test_ler_parcelas(txt, esperado):
     assert mp.ler_parcelas(txt) == esperado
+
+
+def test_modelo_traz_o_ano_no_cabecalho_dos_meses_e_no_leia_me(con, tmp_path):
+    arq = mp.exportar(con, 2031, True, tmp_path / "vazio.xlsx")
+    wb = openpyxl.load_workbook(arq)
+    wo = wb["Orçamento_2031"]
+    assert wo["A1"].value.endswith("2031")
+    assert [wo.cell(3, j).value.year for j in range(2, 14)] == [2031] * 12
+    assert wo.cell(3, 2).number_format == "mmm/yyyy"
+    texto = " ".join(str(c.value) for row in wb["Leia-me"].iter_rows() for c in row if c.value)
+    assert "O ano do orçamento é o das datas do cabeçalho" in texto
