@@ -4,6 +4,16 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Organizze removido
+- O app não depende mais do Organizze: saíram o botão "Atualizar do Organizze", o painel de e-mail e token
+  em Configurações, a sincronização ao abrir e a dependência do Gerenciador de Credenciais.
+- Todos os cartões aceitam lançar fatura (arquivo do banco, modelo de Excel ou digitação), editar e excluir
+  compras. Em Cartões saíram as colunas Fonte e Cartão Organizze; o limite é digitado.
+- Ao abrir a versão nova, cartões e faturas antigos passam a ser de importação (nada se perde). O token
+  antigo continua no Gerenciador de Credenciais do Windows e pode ser apagado à mão
+  (`ControleFinanceiro.Organizze`).
+- A coluna Fonte saiu do modelo de planilha (planilhas antigas com a coluna continuam sendo aceitas).
+
 ### Análises sem Organizze e Estilo de Vida por categoria
 - O Realizado das Análises agora vem do próprio app: receitas recebidas, contas pagas no Controle Semanal,
   gasto lançado no Estilo de Vida (item fora do Controle Semanal e fora do cartão) e faturas dos cartões.

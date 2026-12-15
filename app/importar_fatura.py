@@ -1,4 +1,4 @@
-"""Importação da fatura do cartão a partir de CSV ou XLSX (para quem não usa o Organizze).
+"""Importação da fatura do cartão a partir de CSV ou XLSX e fatura digitada à mão.
 
 Fluxo: ler o arquivo -> mapear colunas -> prévia -> confirmar. O mapeamento pode ser salvo por
 banco (perfil). Compras já importadas não se repetem: a chave é data + descrição + valor +
@@ -429,7 +429,7 @@ def _planejar_banco(con, cartao_id: int, ano: int, mes: int, linhas: list[dict],
     p = _classificar(con, cartao_id, ano, mes, linhas, excluir, incluir)
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
     futuras = []
-    if projetar and cartao["fonte"] == "importacao":  # no Organizze a sincronização refaz as faturas
+    if projetar:
         def chave(a, m, l, parcela):
             return a, m, _chave_digitada(l["data"], l["descricao"], l["valor_cents"], parcela)
 
@@ -469,7 +469,7 @@ def _garantir_fatura(con, cartao, ano: int, mes: int) -> sqlite3.Row:
 
 
 def _assumir(con, fatura_id: int) -> None:
-    """Fatura sincronizada antes de o cartão deixar o Organizze: ao ser alterada à mão, passa a ser digitada."""
+    """Fatura que veio de uma sincronização antiga: ao ser alterada à mão, passa a ser digitada."""
     con.execute("UPDATE faturas SET fonte = 'importacao' WHERE id = ?", (fatura_id,))
 
 
@@ -647,11 +647,11 @@ def criar_fixa(con, cartao, ano: int, mes: int, c: dict, hoje: date | None = Non
 
 def completar_fixas(con, hoje: date | None = None) -> None:
     """Cria os meses que faltam para cada fixa ativa chegar a MESES_A_FRENTE. Só vai além do último
-    mês já criado: o que foi excluído não volta. Cartão que passou para o Organizze fica como está."""
+    mês já criado: o que foi excluído não volta."""
     hoje = hoje or date.today()
     alvo = _chave_mes(*_mais_meses(hoje.year, hoje.month, MESES_A_FRENTE))
     atrasadas = ("SELECT x.* FROM despesas_fixas x JOIN cartoes k ON k.id = x.cartao_id "
-                 "WHERE x.encerrada = 0 AND k.fonte = 'importacao' AND x.ultimo < ? ORDER BY x.id")
+                 "WHERE x.encerrada = 0 AND x.ultimo < ? ORDER BY x.id")
     if con.execute(atrasadas, (alvo,)).fetchone() is None:  # o caso comum: não abre transação
         return
     with Transacao(con):
@@ -669,8 +669,6 @@ def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict], hoje: dat
     """Grava as compras digitadas na fatura do mês. Parcelada: também as parcelas que faltam, uma em
     cada fatura seguinte. "fixa" em parcelas cria uma despesa fixa. Tudo ou nada: valida todas as
     linhas antes de gravar."""
-    if cartao["fonte"] != "importacao":
-        raise ErroArquivo("Este cartão vem do Organizze. Para digitar, mude a fonte dele em Cartões.")
     if not linhas:
         raise ErroArquivo("Preencha pelo menos uma compra.")
     prontas = []
@@ -708,12 +706,10 @@ def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict], hoje: dat
 
 
 def _compra_editavel(con, compra_id: int) -> sqlite3.Row:
-    c = con.execute("SELECT c.*, f.ano, f.mes, k.fonte FROM compras c JOIN faturas f ON f.id = c.fatura_id "
-                    "JOIN cartoes k ON k.id = c.cartao_id WHERE c.id = ?", (compra_id,)).fetchone()
+    c = con.execute("SELECT c.*, f.ano, f.mes FROM compras c JOIN faturas f ON f.id = c.fatura_id "
+                    "WHERE c.id = ?", (compra_id,)).fetchone()
     if c is None:
         raise ErroArquivo("Compra não encontrada.")
-    if c["fonte"] != "importacao":
-        raise ErroArquivo("Compras do Organizze são alteradas no Organizze.")
     return c
 
 

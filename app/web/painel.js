@@ -131,8 +131,7 @@ PAGINAS.inicio = async (el) => {
         <li><b>Cadastre seus cartões</b> de crédito (nome, dia de fechamento e de vencimento). <a href="#cartoes">Ir para Cartões</a></li>
         <li><b>Monte o orçamento:</b> importe a sua planilha "Controle Financeiro" (abas Orçamento_AAAA e Controle Semanal)
           <a href="#importar">Importar planilha</a>, ou crie os itens do zero com "Novo item". <a href="#orcamento">Abrir Orçamento</a></li>
-        <li><b>Faturas dos cartões:</b> se você usa o Organizze, informe o e-mail e o token em <a href="#config">Configurações</a>;
-          se não usa, importe o arquivo da fatura (CSV ou XLSX) em cada cartão.</li>
+        <li><b>Faturas dos cartões:</b> importe o arquivo da fatura (CSV ou XLSX) ou digite as compras, em cada cartão.</li>
       </ol></div>`;
     ligarChip(el);
     return;

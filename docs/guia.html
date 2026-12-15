@@ -70,7 +70,7 @@
     <li><b>Cadastre os cartões</b> em <i>Cartões</i>: nome, dia de fechamento e dia de vencimento.</li>
     <li><b>Monte o orçamento</b>: baixe o modelo em <i>Exportar planilha</i>, preencha no Excel e importe em <i>Importar planilha</i>. Ou crie os itens direto na tela <i>Orçamento anual</i> com o botão <code>+ item</code>.</li>
     <li><b>Diga como cada item é pago</b> (Boleto, Pix, Débito ou um cartão). Item pago no cartão entra só na fatura.</li>
-    <li><b>Faturas dos cartões</b>: com Organizze, informe e-mail e token em <i>Configurações</i> e clique em <i>Atualizar do Organizze</i>. Sem Organizze, clique em <i>Lançar fatura</i> em cada cartão: importe o arquivo do banco, preencha o modelo de Excel ou digite as compras.</li>
+    <li><b>Faturas dos cartões</b>: clique em <i>Lançar fatura</i> em cada cartão: importe o arquivo do banco, preencha o modelo de Excel ou digite as compras.</li>
     <li><b>No dia a dia</b>: marque o que pagou e recebeu no <i>Controle Semanal</i>, lance os gastos variáveis em <i>Estilo de Vida</i> e acompanhe em <i>Início</i> e <i>Análises</i>.</li>
   </ol>
   <div class="dica"><b>Filtro de mês único:</b> o mês e o ano escolhidos em Início, Orçamento, Controle Semanal ou Estilo de Vida valem para essas telas. O filtro ativo aparece embaixo do menu, com o botão <i>limpar</i>, e vale enquanto o app estiver aberto. Ao abrir o app, as telas mostram o <b>mês e o ano atuais</b>; se hoje for antes do primeiro orçamento, janeiro do primeiro ano; se for depois do último, dezembro do último. A tela <i>Análises</i> tem filtros próprios (Ano, Mês e Categoria).</div>
@@ -127,7 +127,7 @@
     <tr><td>Forma de pagamento</td><td>Boleto, Pix, Débito ou um cartão. No cartão, o item entra no ORÇADO da fatura.</td><td>Mercado → Cartão X</td></tr>
     <tr><td>Forma de recebimento</td><td>Só para receitas.</td><td>Transferência</td></tr>
     <tr><td>Aparece no Controle Semanal</td><td>Sim ou não. Item no cartão nunca aparece como conta.</td><td>Investimento debitado no cartão: Não</td></tr>
-    <tr><td>Valor vem da fatura do cartão</td><td>O item passa a mostrar <b>só as faturas</b> do cartão (Organizze ou importadas), pelo mês de vencimento, inclusive as abertas e as futuras. Mês sem fatura (ou com crédito) mostra <b>—</b> e conta zero. Na grade essas células ficam azuladas, o item leva a etiqueta <span class="tag">fatura</span>, e não são editáveis; passe o mouse para ver de qual fatura vieram. O que você tinha digitado fica guardado e volta se você tirar o vínculo. A importação de planilha ignora os valores desse item. Se o cartão está ativo (já entra no orçamento), a forma de pagamento do item precisa ser esse mesmo cartão, para a fatura não contar duas vezes. Esse item passa a representar a fatura inteira: no mesmo período, nenhum outro item pode ser pago nesse cartão (o app avisa e não salva).</td><td>Item "Fatura cartão B" (pago no Cartão B) ← fatura do Cartão B</td></tr>
+    <tr><td>Valor vem da fatura do cartão</td><td>O item passa a mostrar <b>só as faturas</b> do cartão (de arquivo ou digitadas), pelo mês de vencimento, inclusive as abertas e as futuras. Mês sem fatura (ou com crédito) mostra <b>—</b> e conta zero. Na grade essas células ficam azuladas, o item leva a etiqueta <span class="tag">fatura</span>, e não são editáveis; passe o mouse para ver de qual fatura vieram. O que você tinha digitado fica guardado e volta se você tirar o vínculo. A importação de planilha ignora os valores desse item. Se o cartão está ativo (já entra no orçamento), a forma de pagamento do item precisa ser esse mesmo cartão, para a fatura não contar duas vezes. Esse item passa a representar a fatura inteira: no mesmo período, nenhum outro item pode ser pago nesse cartão (o app avisa e não salva).</td><td>Item "Fatura cartão B" (pago no Cartão B) ← fatura do Cartão B</td></tr>
     <tr><td>Período</td><td>Início e fim (◀ mês ano ▶), ou nº de meses. Vazio = sem limite. Item novo já vem com o Início em janeiro do ano que está na tela. Se, ao salvar, o item deixar de fazer parte desse ano, o app avisa.</td><td>Curso: mar/2027 a ago/2027</td></tr>
     <tr><td>Valores do ano</td><td>Os 12 meses do ano para digitar (meses fora do período ficam travados). Clique num mês preenchido e use <b>Repetir nos meses seguintes</b>. Reajustar a partir de um mês (em % ou valor novo) vale sobre o que está salvo.</td><td>Reajustar 5% a partir de julho</td></tr>
     <tr><td>Situação</td><td>Desmarque <b>ativo</b> e escolha <b>a partir de</b> qual mês. Desse mês em diante o item não soma (nem nos totais, nem no Controle Semanal, nem nas Análises) e não gera conta; os meses anteriores continuam somando. Sem data, não soma em nenhum mês. Ele continua visível em cinza até o ano da desativação. A data não pode ser antes do Início. <b>Reativar</b> apaga a data.</td><td>Desativar a partir de out/2027: soma até setembro</td></tr>
@@ -189,10 +189,9 @@
     <tr><td>Ativo</td><td>Chave antes do nome. Desligada, esconde o cartão sem perder o histórico (vale depois de Salvar)</td></tr>
     <tr><td>Nome</td><td>Cartão X</td></tr>
     <tr><td>Fech. / Venc. (dia de fechamento e de vencimento)</td><td>3 / 10 (compras até o dia 3 entram na fatura que vence no dia 10)</td></tr>
-    <tr><td>Fonte</td><td>Organizze ou Importação de fatura</td></tr>
-    <tr><td>Cartão Organizze</td><td>Escolha de qual cartão do Organizze vêm as faturas (renomear não muda isso). A lista aparece depois da primeira atualização do Organizze.</td></tr>
-    <tr><td>Limite</td><td>Vem do Organizze; se você digitar, vale o seu</td></tr></table>
-  <p>Para um cartão que não vem do Organizze, escolha a fonte <b>Importação de fatura</b> e clique em <b>Lançar fatura</b>. Há três jeitos, e eles podem ser misturados.</p>
+
+    <tr><td>Limite</td><td>Em reais, digitado por você (opcional)</td></tr></table>
+  <p>Clique em <b>Lançar fatura</b> no cartão. Há três jeitos, e eles podem ser misturados.</p>
 
   <h3>1. Importar o arquivo do banco (CSV ou XLSX)</h3>
   <ol><li>Na aba <i>Importar arquivo</i>, escolha o arquivo do banco.</li>
@@ -286,8 +285,6 @@
 <section id="config">
   <h2>Configurações</h2>
   <ul>
-    <li><b>Organizze</b>: e-mail e token (gerado em app.organizze.com.br, Configurações &gt; API keys). Ficam no Gerenciador de Credenciais do Windows. Clique em <b>Testar conexão</b>.</li>
-    <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta (até dezembro de daqui a dois anos) e orçamentos por categoria. A bolinha abaixo do botão mostra a situação: verde (sincronizado hoje), laranja (desatualizado) ou vermelha (a última tentativa falhou; o motivo aparece em Configurações). Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
     <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. Abaixo da lista, <b>Categorias do arquivo do banco</b>: escolha a categoria sua de cada categoria que vem nas compras dos cartões (ou marque Ignorar) para as Análises somarem as compras por categoria. Excluir só solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
     <li><b>Pessoas</b>: quem usa o app neste computador (veja <a href="#contas">Contas e entrada</a>).</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel, abrir a pasta de backups, escolher uma <b>pasta de backup extra</b> (por exemplo no OneDrive) e <b>restaurar de um backup</b>. Veja &quot;Dados, backup e instalação&quot;.</li>
@@ -306,7 +303,7 @@
     <li><b>Senha errada</b>: depois de 5 erros seguidos, a conta espera 30 segundos, e cada erro a mais dobra a espera (até 15 minutos). As outras contas não são afetadas, e fechar o app não zera a contagem.</li>
     <li><b>Esqueceu a senha (dono)</b>: o dono tem um <b>código de recuperação</b> de 16 caracteres, mostrado uma única vez ao criar a conta. Guarde-o fora do computador. Se ainda não gerou, vá em Configurações &gt; Pessoas &gt; <i>Gerar o código</i> (pede a sua senha; gerar outro invalida o anterior). Na tela de senha, clique em <i>Esqueci a minha senha</i>, digite o código e escolha a nova senha. O código usado deixa de valer e um novo aparece para você guardar.</li>
     <li><b>Esqueceu a senha (outra pessoa)</b>: o dono usa <i>Redefinir senha</i> na lista de Pessoas, define uma senha provisória (pede a senha do dono) e passa para a pessoa. No próximo acesso ela é obrigada a escolher a dela, e o dono não a vê.</li>
-    <li><b>Limites</b>: as contas separam as pessoas dentro do app, mas não criptografam os arquivos; quem sabe onde ficam os dados no Windows consegue abri-los por fora. O token do Organizze ainda é um só para o computador. Se o dono perder a senha e o código de recuperação, só é possível recuperar pelo backup.</li>
+    <li><b>Limites</b>: as contas separam as pessoas dentro do app, mas não criptografam os arquivos; quem sabe onde ficam os dados no Windows consegue abri-los por fora. Se o dono perder a senha e o código de recuperação, só é possível recuperar pelo backup.</li>
   </ul>
 </section>
 
@@ -335,7 +332,7 @@
   <ul>
     <li>O banco fica em <code>%LOCALAPPDATA%\ControleFinanceiro</code>. Backup automático todo dia (mantém os 30 últimos) na pasta <code>backups</code>.</li>
     <li><b>Backup extra (OneDrive ou outra pasta)</b>: em Configurações &gt; Dados e backup, escolha a pasta (botão <i>Escolher pasta…</i> ou digite o caminho) e clique em <i>Salvar</i>. O app copia o banco para lá uma vez por dia, mantendo os 7 últimos dias, e também quando você clica em <i>Fazer backup agora</i>. O banco em si continua no computador: só a cópia pronta vai para a pasta, então o OneDrive não corrompe os dados. Se a pasta ficar indisponível, aparece um aviso e o backup local segue normal.</li>
-    <li><b>Depois de formatar o computador</b>: instale o app, abra Configurações &gt; Dados e backup &gt; <i>Restaurar de um backup</i>, escolha a pasta do OneDrive (já sincronizada), clique em <i>Listar backups</i> e em <i>Restaurar</i> no dia desejado. Antes de trocar os dados, o app guarda uma cópia dos atuais na pasta de backups. O token do Organizze não vai no backup: informe-o de novo em Configurações.</li>
+    <li><b>Depois de formatar o computador</b>: instale o app, abra Configurações &gt; Dados e backup &gt; <i>Restaurar de um backup</i>, escolha a pasta do OneDrive (já sincronizada), clique em <i>Listar backups</i> e em <i>Restaurar</i> no dia desejado. Antes de trocar os dados, o app guarda uma cópia dos atuais na pasta de backups.</li>
     <li>Para instalar em outro computador, use o arquivo <b>ControleFinanceiro-Setup.exe</b>. Ele não leva nenhum dado seu. Se o Windows avisar "O Windows protegeu o computador", clique em <i>Mais informações &gt; Executar assim mesmo</i>.</li>
     <li>A primeira abertura leva uns 15 segundos.</li>
   </ul>

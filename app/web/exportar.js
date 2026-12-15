@@ -19,7 +19,7 @@ PAGINAS.exportar = async (el) => {
     </div>
     <div class="painel"><h2>O que tem na planilha</h2><ul class="lista">
       <li><b>Leia-me</b>: como preencher, com exemplos.</li>
-      <li><b>Cartões</b>: nome, dia de fechamento, dia de vencimento, fonte (Organizze ou Importação) e limite.</li>
+      <li><b>Cartões</b>: nome, dia de fechamento, dia de vencimento, e limite.</li>
       <li><b>Orçamento_AAAA</b>: seções RECEITAS, ESSENCIAL, ESTILO DE VIDA e INVESTIMENTOS; Jan a Dez (com o ano, ex.: jan/2027); e depois de Dez:
         Dia de vencimento, Parcelas no mês (ex.: <code>5: 650; 20: restante</code> ou <code>5: 50%; 20: restante</code>), Forma de pagamento,
         Cartão, Forma de recebimento, Aparece no Controle Semanal (Sim/Não), Início e Fim (ex.: 03/2027).</li>

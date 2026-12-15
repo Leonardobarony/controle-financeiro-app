@@ -12,8 +12,6 @@ com pywebview. Fale em português.
   altere, mova ou apague nada lá, nem rode comandos que escrevam lá (python gera `__pycache__`,
   git, pip, sincronização). Para reaproveitar código, copie para este projeto e adapte a cópia.
   Este app não pode depender de arquivos daquela pasta.
-- **Token do Organizze** só no Gerenciador de Credenciais do Windows (`keyring`): nunca em código,
-  banco, `.env` versionado ou Git. O app só lê o Organizze.
 - **Nenhum nome ou valor real** em código, testes, docs ou Git. A planilha `.xlsx`, o banco e
   backups ficam fora do Git (`.gitignore`). Testes usam a planilha fictícia de `tests/conftest.py`.
 - PRDs novos em `docs/` podem citar nomes e valores reais, e o `.gitignore` não os cobre: adicione
@@ -66,9 +64,7 @@ Onde a skill divergir deste arquivo, vale este arquivo:
   `$env:CF_DADOS = "<pasta temporária>"`, depois
   `.venv\Scripts\python -c "import sys; from tests.conftest import criar_planilha; criar_planilha(sys.argv[1])" "$env:CF_DADOS\demo.xlsx"` e
   `.venv\Scripts\python -m app.importar_planilha "$env:CF_DADOS\demo.xlsx"`.
-- `CF_DADOS` não isola as credenciais: com token salvo e cartão ativo de fonte Organizze, abrir a
-  interface sincroniza sozinho se ainda não sincronizou no dia.
-- `CF_DADOS` também não isola as exportações: os arquivos Excel (inclusive o modelo de fatura) vão
+- `CF_DADOS` não isola as exportações: os arquivos Excel (inclusive o modelo de fatura) vão
   para a pasta Downloads real.
 - `instalador\instalar.ps1` fecha o app se estiver aberto e substitui a instalação.
 - Não há linter configurado. `construir.ps1` roda os testes antes do build.
@@ -86,7 +82,7 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - `orcamento(item_id, ano, mes, valor_cents)`: valores mensais.
 - `app/api*.py`: rotas JSON (`@rota`, definido em `api.py`), registradas no import em `servidor.py` (módulo `api_*` novo precisa entrar nesse import). POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
   `api_painel.py` tem as rotas do Início e também as de Estilo de vida, Análises, exportação, backup e restauração.
-- Contas (`app/usuarios.py`, `app/api_usuarios.py`, `app/web/entrada.js`): `usuarios.json` na raiz da pasta de dados e um banco por conta em `usuarios\<id>`. `caminhos.pasta_dados()/arquivo_banco()/pasta_backups()` resolvem pela conta que entrou (`caminhos.definir_conta`); `pasta_raiz()` é a raiz (log, `usuarios.json`). Sem `usuarios.json`, vale a raiz, como antes (testes). Todas as rotas `/api/` exigem sessão, exceto as marcadas `publica=True` em `@rota` (`/api/sessao`, `/api/entrar`, `/api/dono`); `servidor.iniciar(login=False)` só para testes. O banco da conta é criado ao entrar (`api_usuarios._entrar_como`). Excluir conta fecha as conexões abertas (`usuarios.AO_EXCLUIR`) e move a pasta para `usuarios_excluidos`. Token do Organizze ainda é global (PRD_varios_perfis, fase 3).
+- Contas (`app/usuarios.py`, `app/api_usuarios.py`, `app/web/entrada.js`): `usuarios.json` na raiz da pasta de dados e um banco por conta em `usuarios\<id>`. `caminhos.pasta_dados()/arquivo_banco()/pasta_backups()` resolvem pela conta que entrou (`caminhos.definir_conta`); `pasta_raiz()` é a raiz (log, `usuarios.json`). Sem `usuarios.json`, vale a raiz, como antes (testes). Todas as rotas `/api/` exigem sessão, exceto as marcadas `publica=True` em `@rota` (`/api/sessao`, `/api/entrar`, `/api/dono`); `servidor.iniciar(login=False)` só para testes. O banco da conta é criado ao entrar (`api_usuarios._entrar_como`). Excluir conta fecha as conexões abertas (`usuarios.AO_EXCLUIR`) e move a pasta para `usuarios_excluidos`. 
 - Frontend `app/web/`: JS puro sem build, scripts globais carregados em ordem no `index.html` (`app.js` e `componentes.js` primeiro, um arquivo por tela). O guia do usuário é `app/web/guia.html` (editar ali; `criar_setup.ps1` copia para `docs/guia.html` e `dist/`).
 - Rota: `f(con, params, corpo)` devolve algo serializável. `api.ErroUsuario` vira HTTP 400 com a
   mensagem (qualquer outra exceção vira 500). POST que não é JSON chega como `{"bytes", "nome"}`.
@@ -96,11 +92,9 @@ Onde a skill divergir deste arquivo, vale este arquivo:
   Para validar entrada, reaproveite `_int`, `_mes` e `_centavos` (`api_orcamento.py`).
 - Upload de arquivo tem dois formatos: a planilha vai como bytes crus (`api(..., {arquivo})`,
   cabeçalho `X-Arquivo`); a fatura vai em JSON com `arquivo: {nome, b64}`.
-- `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
-- `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: fatura por CSV/XLSX e digitada à mão; `app/fatura_modelo.py`: modelo de Excel por cartão. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), pasta extra opcional (7), restauração, cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
-- Organizze: `app/organizze_api.py` (cliente só leitura, cópia adaptada), `app/credenciais.py`
-  (keyring, serviço `ControleFinanceiro.Organizze`) e `app/api_organizze.py` (Configurações e
-  atualização das faturas). `app/caminhos.py` resolve a pasta de dados (`CF_DADOS`) e `app/texto.py`
+- `app/analises.py`: tela Análises (base previsto/realizado; exportação Excel).
+- `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: mês da fatura e compras de uma fatura. `app/importar_fatura.py`: fatura por CSV/XLSX e digitada à mão; `app/fatura_modelo.py`: modelo de Excel por cartão. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), pasta extra opcional (7), restauração, cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
+- `app/caminhos.py` resolve a pasta de dados (`CF_DADOS`) e `app/texto.py`
   normaliza nomes (sem acento/maiúsculas) para comparação.
 - Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
   (linhas inteiras de comentário são removidas antes).
@@ -138,13 +132,13 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - Dinheiro sempre em centavos inteiros; converter só na entrada (`dinheiro.para_centavos`) e exibição.
   `para_centavos` trata `int` como **reais** (`10` vira 1000): não passe a ela o que já está em centavos.
 - `faturas` é uma por cartão e mês de **vencimento**. Em `faturas` e `compras`, positivo é gasto.
-  `lancamentos_conta` mantém o sinal do Organizze (negativo é despesa).
+  `lancamentos_conta` (tabela antiga do Organizze, sem uso) tem despesa negativa.
 - O gasto da tela Estilo de vida é lançado à mão por semana (`gastos_semana`), não vem das compras do cartão.
 - Ordem nas telas: itens por nome sem acento/maiúsculas, com "Outros" por último (`orcamento.chave_item`).
   No Controle Semanal, por vencimento e depois nome, sem exceção para "Outros".
 - Sem dupla contagem: item com forma de pagamento = cartão entra no ORÇADO do cartão e nunca vira conta.
 - Todo cartão ativo entra no Controle Semanal e na sobra, mesmo o que paga gastos de outra pessoa.
-- Digitar, editar ou excluir compra (e o modelo de Excel) só em cartão com `fonte = 'importacao'`.
+- Todo cartão aceita digitar, editar e excluir compra e o modelo de Excel (o Organizze foi removido; `fonte` é sempre `importacao`).
 - Mês da fatura no modelo de Excel (`fatura_modelo._definir_meses`): por padrão calculado com
   `faturas.mes_da_fatura` (data + fechamento). Parcela em andamento (2ª em diante) vai para a "fatura
   atual do arquivo" (a da compra mais recente). A coluna Fatura só vale se escolhida na prévia ou se o
@@ -154,17 +148,14 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - `compras.origem_id` = `man:<série>` (à vista) ou `man:<série>:<n>` (parcela). É o que liga as
   parcelas e evita que um arquivo do banco repita o que foi digitado. A série de uma parcelada vinda
   do arquivo do banco é derivada da chave `imp:` da linha, para reconhecer o reenvio em outro mês.
-- Despesa fixa (`despesas_fixas`, só em cartão com `fonte = 'importacao'`): uma compra por mês com
+- Despesa fixa (`despesas_fixas`, em qualquer cartão): uma compra por mês com
   `parcela = 'fixa'`, até `MESES_A_FRENTE` (12) do mês atual, pulando o mês em que a cobrança já veio
   no arquivo do banco. A geração só avança além de `ultimo`, então o que foi excluído não volta.
   `chave` guarda o primeiro lançamento e não muda: impede que reimportar o arquivo duplique ou
   reative. Excluir esta e as seguintes marca `encerrada`.
 - `faturas.total_cents` é gravado, não calculado: ao mexer em `compras`, use `_assumir` e
   `_recalcular` (`importar_fatura.py`). Fatura que fica sem compras ao excluir é apagada.
-- Fatura de fonte importação ainda aberta conta o maior entre orçado e lançado
+- Fatura digitada ou importada ainda aberta conta o maior entre orçado e lançado
   (`mes.importada_aberta`), tanto na sobra quanto no valor ao marcar como paga.
 - Excluir cartão é definitivo (faturas, compras e pagamentos saem em cascata): é bloqueado se algum
   item usa o cartão e faz `backup.copiar_antes_de_excluir` antes.
-- API Organizze (ver CLAUDE.md do organizze-app, só leitura): Basic auth + User-Agent obrigatório,
-  `/transactions` corta em 500 itens (buscar mês a mês), valores pelos campos `*_cents`,
-  compras agrupadas pelo mês da fatura.

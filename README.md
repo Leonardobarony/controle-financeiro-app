@@ -2,8 +2,7 @@
 
 App para Windows, em português, que substitui a planilha "Controle Financeiro"
 (abas Orçamento_AAAA e Controle Semanal). Roda no seu PC, em janela própria; os
-dados ficam num banco SQLite local. A única conexão externa é a API do Organizze
-(opcional, só leitura).
+dados ficam num banco SQLite local. Funciona sem internet e não envia nada para fora.
 
 ## Situação
 
@@ -12,7 +11,7 @@ dados ficam num banco SQLite local. A única conexão externa é a API do Organi
 | 1 | Banco e importação da planilha (com tela de revisão da forma de pagamento) | pronta |
 | 2 | Orçamento anual com itens livres (grade, edição na célula, parcelas por valor/percentual, período, ações) | pronta |
 | 3 | Controle Semanal (contas, receitas, cartões, quinzenas, resumo; exceção de data por mês) | pronta |
-| 4 | Cartões via Organizze (Configurações, token no Gerenciador de Credenciais, faturas e compras) | pronta (falta seu token) |
+| 4 | Cartões e faturas (Organizze removido: faturas por arquivo do banco, modelo de Excel ou digitação) | pronta |
 | 5 | Importação de fatura CSV/XLSX (mapeamento salvo por banco, prévia, sem duplicar) | pronta |
 | 6 | Estilo de Vida (ligação de categorias, limites, alertas, semanas) e Início | pronta |
 | 7 | Instalador Windows (atalhos na área de trabalho e no menu Iniciar), backup diário e exportar para Excel | pronta |
@@ -64,13 +63,11 @@ powershell -ExecutionPolicy Bypass -File instalador\instalar.ps1    # copia e cr
 
 ## Uso
 
-1. **Cartões**: cadastre os cartões (nome, fechamento, vencimento, fonte dos dados).
+1. **Cartões**: cadastre os cartões (nome, fechamento, vencimento, limite).
 2. **Importar planilha**: escolha o .xlsx e indique a forma de pagamento de cada item.
    Pode importar de novo: itens existentes são atualizados, não duplicados.
-3. **Configurações**: e-mail e token do Organizze (ficam no Gerenciador de
-   Credenciais do Windows) e **Testar conexão**. Depois, **Atualizar do Organizze**
-   (no menu). Ao abrir, o app atualiza sozinho se os dados não forem de hoje.
-4. Sem Organizze: **Lançar fatura** em cada cartão (arquivo CSV/XLSX do banco, modelo de Excel do
+3. **Configurações**: categorias, pessoas, backup e exportação.
+4. **Lançar fatura** em cada cartão (arquivo CSV/XLSX do banco, modelo de Excel do
    app ou digitação à mão).
 5. **Orçamento anual**, **Controle Semanal**, **Estilo de Vida** e **Início** no dia a dia.
 
@@ -79,8 +76,7 @@ powershell -ExecutionPolicy Bypass -File instalador\instalar.ps1    # copia e cr
 - Banco: `%LOCALAPPDATA%\ControleFinanceiro\controle_financeiro.db` (fora do código e do Git).
 - Backup automático diário em `...\ControleFinanceiro\backups` (mantém os 30 últimos).
   Backup extra opcional (ex.: pasta do OneDrive) em Configurações, com os 7 últimos dias, e
-  restauração pelo próprio app (Configurações > Restaurar de um backup). O token do Organizze não
-  vai no backup.
+  restauração pelo próprio app (Configurações > Restaurar de um backup).
 - **Configurações > Exportar para Excel** salva um .xlsx em Downloads.
 - Erros do app instalado ficam em `...\ControleFinanceiro\app.log`.
 

@@ -21,9 +21,8 @@ Observação do usuário (pode estar vazia): $ARGUMENTS
 3. Inicie em segundo plano: `.venv\Scripts\python -m app.principal --navegador` (porta 8502; se
    estiver ocupada, outra livre: leia a porta na saída). Guarde o PID do processo que **você**
    iniciou.
-4. Diga a URL e avise: o orçamento fictício é de 2030 (Análises, que cobre Dez/2026 a Dez/2028,
-   fica vazia); `CF_DADOS` não isola as credenciais (com token salvo, a interface pode sincronizar
-   com o Organizze) nem as exportações (vão para Downloads).
+4. Diga a URL e avise: o orçamento fictício é de 2030 (Análises,
+   fica vazia); `CF_DADOS` não isola as exportações (vão para Downloads).
 5. Se o usuário pedir para ver as telas, use o navegador de automação e salve screenshots só dentro
    de `C:\dev\Controle_Financeiro\.playwright-mcp\`. Evite ações com `confirm()` nativo.
 6. Ao terminar, encerre **só** o processo que você iniciou, pelo PID, e apague a pasta temporária

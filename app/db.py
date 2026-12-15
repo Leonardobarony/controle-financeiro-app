@@ -280,6 +280,13 @@ MIGRACOES: list[str] = [
     ALTER TABLE itens ADD COLUMN categoria_id INTEGER REFERENCES categorias(id) ON DELETE SET NULL;
     ALTER TABLE categoria_item ADD COLUMN categoria_id INTEGER REFERENCES categorias(id) ON DELETE SET NULL;
     """,
+    # 13: o app não usa mais o Organizze. Cartões e faturas antigos passam a ser de importação e a data da
+    # última sincronização sai. As tabelas lancamentos_conta e orcamentos_org ficam, sem uso
+    """
+    UPDATE cartoes SET fonte = 'importacao', organizze_id = NULL;
+    UPDATE faturas SET fonte = 'importacao';
+    DELETE FROM config WHERE chave = 'organizze_ultima';
+    """,
 ]
 
 

@@ -252,8 +252,6 @@ def importar_cartoes(con: sqlite3.Connection, wb, rel: dict) -> None:
             cab["fech"] = c.column
         elif "vencimento" in n:
             cab["venc"] = c.column
-        elif n.startswith("fonte"):
-            cab["fonte"] = c.column
         elif n.startswith("limite"):
             cab["limite"] = c.column
     if "nome" not in cab:
@@ -271,7 +269,6 @@ def importar_cartoes(con: sqlite3.Connection, wb, rel: dict) -> None:
         except ErroCampo as e:
             rel["avisos"].append(f"Cartão {nome}: {e}")
             fech = venc = None
-        fonte = "importacao" if normalizar(val("fonte")).startswith("import") else "organizze"
         limite = None
         if val("limite") not in (None, ""):
             try:
@@ -282,13 +279,13 @@ def importar_cartoes(con: sqlite3.Connection, wb, rel: dict) -> None:
         if atual is None:
             ordem = con.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM cartoes").fetchone()[0]
             con.execute("INSERT INTO cartoes (nome, dia_fechamento, dia_vencimento, fonte, ordem, limite_cents, limite_manual) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)", (nome, fech, venc, fonte, ordem, limite, 1 if limite else 0))
+                        "VALUES (?, ?, ?, 'importacao', ?, ?, ?)", (nome, fech, venc, ordem, limite, 1 if limite else 0))
             rel["cartoes_criados"].append(nome)
         else:
             con.execute("UPDATE cartoes SET dia_fechamento = COALESCE(?, dia_fechamento), "
-                        "dia_vencimento = COALESCE(?, dia_vencimento), fonte = ?, "
+                        "dia_vencimento = COALESCE(?, dia_vencimento), "
                         "limite_cents = COALESCE(?, limite_cents), limite_manual = CASE WHEN ? IS NULL THEN limite_manual ELSE 1 END "
-                        "WHERE id = ?", (fech, venc, fonte, limite, limite, atual["id"]))
+                        "WHERE id = ?", (fech, venc, limite, limite, atual["id"]))
             rel.setdefault("cartoes_atualizados", []).append(nome)
 
 
@@ -324,8 +321,7 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
     linhas = [
         ("COMO PREENCHER ESTA PLANILHA", True),
         ("", False),
-        ("1. Aba Cartões: uma linha por cartão de crédito (nome, dia de fechamento, dia de vencimento, fonte e limite).", False),
-        ("   Fonte: Organizze (as faturas vêm do Organizze) ou Importação (você importa o arquivo da fatura).", False),
+        ("1. Aba Cartões: uma linha por cartão de crédito (nome, dia de fechamento, dia de vencimento e limite).", False),
         (f"2. Aba Orçamento_{ano}: um item por linha, dentro da seção certa (RECEITAS, ESSENCIAL, ESTILO DE VIDA, INVESTIMENTOS).", False),
         ("   Não apague as linhas das seções nem a linha de cabeçalho com os meses. Pode inserir linhas novas dentro de cada seção.", False),
         ("   Jan a Dez: o valor do item em cada mês (ex.: 1500 ou 1.500,00). Pode usar conta, ex.: =1200+300.", False),
@@ -351,18 +347,14 @@ def exportar(con: sqlite3.Connection, ano: int, vazio: bool, destino: Path) -> P
 
     # ---- Cartões
     wc = wb.create_sheet("Cartões")
-    wc.append(["Nome", "Dia de fechamento", "Dia de vencimento", "Fonte (Organizze ou Importação)", "Limite (R$)"])
+    wc.append(["Nome", "Dia de fechamento", "Dia de vencimento", "Limite (R$)"])
     for c in wc[1]:
         c.font, c.fill = branco, cab_fill
     if not vazio:
         for r in con.execute("SELECT * FROM cartoes WHERE ativo = 1 ORDER BY ordem, id"):
             wc.append([r["nome"], r["dia_fechamento"], r["dia_vencimento"],
-                       "Importação" if r["fonte"] == "importacao" else "Organizze",
                        (r["limite_cents"] / 100) if r["limite_cents"] else None])
-    dv_fonte = DataValidation(type="list", formula1='"Organizze,Importação"', allow_blank=True)
-    wc.add_data_validation(dv_fonte)
-    dv_fonte.add("D2:D60")
-    for col, w in zip("ABCDE", (32, 18, 18, 30, 16)):
+    for col, w in zip("ABCD", (32, 18, 18, 16)):
         wc.column_dimensions[col].width = w
     for (cel,) in wc.iter_rows(min_row=2, max_row=60, min_col=5, max_col=5):
         cel.number_format = "#,##0.00"

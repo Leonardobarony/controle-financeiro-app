@@ -36,7 +36,6 @@ async function api(caminho, { json, arquivo } = {}) {
 }
 
 let tempoAviso;
-let SYNC_PENDENTE = false; // o Organizze atualizou enquanto a gaveta estava aberta
 
 // Um diálogo modal deixa inerte tudo o que está fora dele: o aviso vai para dentro enquanto ele estiver aberto.
 // A referência fica guardada: se um diálogo se redesenhar com o aviso dentro, ele é recolocado no próximo uso.
@@ -82,12 +81,7 @@ const emBreve = (titulo, etapa) => async (el) => {
 
 // ---------- Cartões
 PAGINAS.cartoes = async (el) => {
-  const [cartoes, remotos] = await Promise.all([api("/api/cartoes"), api("/api/cartoes/organizze")]);
-  const selOrg = (c) => `<select name="organizze_id" ${c.fonte === "importacao" ? "disabled" : ""}>
-      <option value="">${remotos.length ? "— automático pelo nome —" : "— atualize do Organizze —"}</option>
-      ${remotos.map((r) => `<option value="${r.id}" ${r.id === c.organizze_id ? "selected" : ""}>${esc(r.nome)} (vence dia ${r.vencimento ?? "?"})</option>`).join("")}
-      ${c.organizze_id && !remotos.some((r) => r.id === c.organizze_id) ? `<option value="${c.organizze_id}" selected>vinculado (id ${c.organizze_id})</option>` : ""}
-    </select>`;
+  const cartoes = await api("/api/cartoes");
   // cada cartão é um <tbody> de uma linha só; as ações ficam numa coluna presa à direita
   const linha = (c) => `
     <tbody data-id="${c.id ?? ""}"><tr${c.id ? "" : ' class="cartao-novo"'}>
@@ -95,12 +89,7 @@ PAGINAS.cartoes = async (el) => {
       <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão"></td>
       <td><input name="dia_fechamento" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
       <td><input name="dia_vencimento" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
-      <td><select name="fonte">
-        <option value="organizze" ${c.fonte !== "importacao" ? "selected" : ""}>Organizze</option>
-        <option value="importacao" ${c.fonte === "importacao" ? "selected" : ""}>Importação de fatura</option>
-      </select></td>
-      <td>${selOrg(c)}</td>
-      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="${c.fonte === "importacao" ? "digite" : "do Organizze"}" title="${c.limite_manual ? "Digitado por você" : "Vem do Organizze (deixe vazio para manter)"}"></td>
+      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="digite" title="Limite do cartão, em reais"></td>
       <td class="col-acoes"><div class="botoes-cartao"><button class="primario" data-salvar>${c.id ? "Salvar" : "Cadastrar cartão"}</button>${c.id ? `
         <button data-importar="${c.id}" data-nome="${esc(c.nome)}" title="Importar o arquivo da fatura ou digitar as compras">Lançar fatura</button>
         <button type="button" class="mais" popovertarget="menuCartao${c.id}" style="anchor-name: --cartao${c.id}" aria-label="Mais ações do cartão ${esc(c.nome)}" title="Mais ações">⋯</button>
@@ -111,12 +100,11 @@ PAGINAS.cartoes = async (el) => {
   el.innerHTML = `<h1>Cartões</h1>
     <p class="sub">Os cartões entram no orçamento e na sobra do mês. Dia de fechamento e vencimento definem o mês da fatura.</p>
     <div class="tabela cartoes"><table>
-      <thead><tr><th>Ativo</th><th>Nome</th><th title="Dia de fechamento">Fech.</th><th title="Dia de vencimento">Venc.</th><th title="Fonte dos dados">Fonte</th><th>Cartão Organizze</th><th title="Limite em reais">Limite</th><th class="col-acoes">Ações</th></tr></thead>
-      ${cartoes.map(linha).join("")}${linha({ nome: "", fonte: "organizze", ativo: 1 })}
+      <thead><tr><th>Ativo</th><th>Nome</th><th title="Dia de fechamento">Fech.</th><th title="Dia de vencimento">Venc.</th><th title="Limite em reais">Limite</th><th class="col-acoes">Ações</th></tr></thead>
+      ${cartoes.map(linha).join("")}${linha({ nome: "", ativo: 1 })}
     </table></div>
-    <p class="muted">A última linha em branco serve para cadastrar um cartão novo. "Cartão Organizze" diz de qual cartão vêm as faturas:
-      mudar o nome aqui não muda esse vínculo. Depois de trocar o vínculo, clique em Atualizar do Organizze.
-      Para só esconder um cartão sem perder o histórico, desligue "Ativo" e salve, em vez de excluir.</p>`;
+    <p class="muted">A última linha em branco serve para cadastrar um cartão novo. As faturas vêm do arquivo do banco
+      (ou das compras digitadas) em Lançar fatura. Para só esconder um cartão sem perder o histórico, desligue "Ativo" e salve, em vez de excluir.</p>`;
   el.addEventListener("click", async (ev) => {
     if (ev.target.matches("[data-importar]")) return abrirImportacao(+ev.target.dataset.importar, ev.target.dataset.nome);
     if (ev.target.matches("[data-excluir]")) return confirmarExclusaoCartao(+ev.target.dataset.excluir);
@@ -126,8 +114,7 @@ PAGINAS.cartoes = async (el) => {
     try {
       await api("/api/cartoes/salvar", { json: {
         id: cartao.dataset.id || null, nome: v("nome").value, dia_fechamento: v("dia_fechamento").value,
-        dia_vencimento: v("dia_vencimento").value, fonte: v("fonte").value, ativo: v("ativo").checked,
-        organizze_id: v("organizze_id").value || null, limite: v("limite").value } });
+        dia_vencimento: v("dia_vencimento").value, ativo: v("ativo").checked, limite: v("limite").value } });
       avisar("Cartão salvo.");
       abrir();
     } catch (e) { avisar(e.message, true); }
@@ -213,8 +200,7 @@ async function voltarImportacao(acao, r) {
   try {
     await api(`/api/importacoes/${acao}`, { json: { id: r.id } });
     await atualizarAnoMin();
-    infoSync(); // a data dos dados do Organizze também volta
-    avisar(`${acao === "desfazer" ? "Importação desfeita" : "Importação refeita"}. As faturas voltaram junto: se precisar, use Atualizar do Organizze.`);
+    avisar(`${acao === "desfazer" ? "Importação desfeita" : "Importação refeita"}. As faturas voltaram junto.`);
     abrir();
   } catch (e) { avisar(e.message, true); }
 }

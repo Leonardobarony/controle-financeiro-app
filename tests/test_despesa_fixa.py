@@ -116,13 +116,6 @@ def test_salvar_so_esta_nao_afeta_os_outros(con, cartao):
     assert (t[(2030, 4)], t[(2030, 5)], t[(2030, 6)], t[(2031, 4)]) == (4000, 5500, 4000, 4000)
 
 
-def test_cartao_que_passa_para_o_organizze_para_de_criar(con, cartao):
-    fixa(con, cartao)
-    con.execute("UPDATE cartoes SET fonte = 'organizze'")
-    imp.completar_fixas(con, hoje=date(2031, 1, 1))
-    assert meses(con, cartao)[-1] == (2031, 3)
-
-
 def test_excluir_o_cartao_apaga_as_fixas(con, cartao):
     fixa(con, cartao)
     con.execute("DELETE FROM itens")

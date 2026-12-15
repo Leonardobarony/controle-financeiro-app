@@ -87,14 +87,6 @@ def test_avisa_quando_o_modelo_e_de_outro_cartao(con, cartao, tmp_path):
     assert aif.ler(con, {}, corpo)["outro_cartao"] == "Cartao Digitado"
 
 
-def test_cartao_do_organizze_e_recusado(con, cartao, tmp_path):
-    corpo = preencher(con, cartao, tmp_path, MERCADO)
-    con.execute("UPDATE cartoes SET fonte = 'organizze'")
-    for rota in (aif.ler, aif.previa, aif.confirmar):
-        with pytest.raises(ErroUsuario):
-            rota(con, {}, corpo)
-
-
 def test_planilha_comum_continua_no_fluxo_de_colunas(con, cartao):
     wb = openpyxl.Workbook()
     wb.active.append(["Data", "Descrição", "Valor"])

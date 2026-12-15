@@ -1,5 +1,5 @@
 ﻿# Remove o programa e os atalhos. Os DADOS (banco e backups em %LOCALAPPDATA%\ControleFinanceiro)
-# e o token no Gerenciador de Credenciais NÃO são apagados.
+# NÃO são apagados.
 # Uso:  powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\ControleFinanceiro\desinstalar.ps1"
 $ErrorActionPreference = "Continue"
 Get-Process ControleFinanceiro -ErrorAction SilentlyContinue | Stop-Process -Force

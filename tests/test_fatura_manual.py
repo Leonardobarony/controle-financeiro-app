@@ -142,22 +142,9 @@ def test_tem_seguintes(con, cartao):
     assert ver(con, cartao, 2030, 4)["compras"][0]["tem_seguintes"] is False
 
 
-def test_cartao_organizze_e_recusado(con, cartao):
-    lancar(con, cartao, compra())
-    con.execute("UPDATE cartoes SET fonte = 'organizze'")
-    with pytest.raises(ErroUsuario):
-        lancar(con, cartao, compra())
-    with pytest.raises(ErroUsuario):
-        aif.excluir(con, {}, {"id": ids(con)[0]})
-    with pytest.raises(ErroUsuario):
-        editar(con, ids(con)[0], valor="1,00")
-    v = ver(con, cartao)
-    assert (v["fonte"], v["editavel"]) == ("organizze", False)
-
-
-def test_cartao_que_saiu_do_organizze_aceita_digitar_nos_meses_sincronizados(con, cartao):
+def test_fatura_de_sincronizacao_antiga_aceita_digitar(con, cartao):
     lancar(con, cartao, compra(parcela="1/2"))
-    con.execute("UPDATE faturas SET fonte = 'organizze'")   # sincronizadas antes de trocar a fonte
+    con.execute("UPDATE faturas SET fonte = 'organizze'")   # faturas de uma sincronização antiga
     assert ver(con, cartao)["editavel"] is True
     lancar(con, cartao, compra("Nova"))
     assert totais(con, cartao) == {(2030, 3): 8000, (2030, 4): 4000}
@@ -230,13 +217,6 @@ def test_sem_dia_de_fechamento_vale_o_vencimento(con, cartao):
     lancar(con, cartao, compra())
     assert sobra_do_cartao(con, date(2030, 3, 10))[1] == 50000
     assert sobra_do_cartao(con, date(2030, 3, 11))[1] == 4000
-
-
-def test_fatura_do_organizze_nao_muda(con, cartao):
-    lancar(con, cartao, compra())
-    con.execute("UPDATE faturas SET fonte = 'organizze'")
-    con.execute("UPDATE cartoes SET fonte = 'organizze'")
-    assert sobra_do_cartao(con, date(2030, 3, 1)) == (4000, 4000, False)
 
 
 def test_marcar_como_paga_a_fatura_aberta_usa_o_valor_mostrado(con, cartao):

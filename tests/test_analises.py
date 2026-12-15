@@ -40,7 +40,7 @@ def base(con):
     }
     # fatura de março/2030 com compras que somam R$ 470,00, mas total registrado R$ 480,00 (divergência)
     fid = con.execute("INSERT INTO faturas (cartao_id, ano, mes, vencimento, fechamento, total_cents, fonte) "
-                      "VALUES (?, 2030, 3, '2030-03-10', '2030-03-03', 48000, 'organizze')", (c,)).lastrowid
+                      "VALUES (?, 2030, 3, '2030-03-10', '2030-03-03', 48000, 'importacao')", (c,)).lastrowid
     for i, (d, desc, v, par, cat) in enumerate([("2030-02-05", "Super", 30000, None, "Mercado"),
                                                  ("2030-02-09", "Loja", 12000, "2/10", "Casa"),
                                                  ("2030-02-12", "Streaming", 5000, "5/200", "Assinaturas")]):
@@ -129,22 +129,14 @@ def test_resultado_negativo_vira_alerta(con, base):
     assert any("Resultado negativo" in a["texto"] for a in r["alertas"])
 
 
-def test_limite_do_cartao_manual_e_organizze(con):
-    from tests.test_faturas import APIFalsa
-    from app import faturas
+def test_limite_do_cartao(con):
     cid = con.execute("INSERT INTO cartoes (nome) VALUES ('Cartao Alfa')").lastrowid
-    api_f = APIFalsa()
-    api_f.cartoes = lambda: [{"id": 101, "name": "Banco Alfa Platinum", "closing_day": 3, "due_day": 10, "limit_cents": 700000}]
-    faturas.sincronizar(con, api_f, hoje=date(2030, 3, 2))
-    assert con.execute("SELECT limite_cents FROM cartoes WHERE id = ?", (cid,)).fetchone()[0] == 700000
-    api.salvar_cartao(con, {}, {"id": cid, "nome": "Cartao Alfa", "fonte": "organizze", "limite": "5.000,00"})
-    faturas.sincronizar(con, api_f, hoje=date(2030, 3, 2))
+    api.salvar_cartao(con, {}, {"id": cid, "nome": "Cartao Alfa", "limite": "5.000,00"})
     assert con.execute("SELECT limite_cents, limite_manual FROM cartoes WHERE id = ?", (cid,)).fetchone()[:] == (500000, 1)
-    api.salvar_cartao(con, {}, {"id": cid, "nome": "Cartao Alfa", "fonte": "organizze", "limite": ""})
-    faturas.sincronizar(con, api_f, hoje=date(2030, 3, 2))
-    assert con.execute("SELECT limite_cents FROM cartoes WHERE id = ?", (cid,)).fetchone()[0] == 700000
+    api.salvar_cartao(con, {}, {"id": cid, "nome": "Cartao Alfa", "limite": ""})
+    assert con.execute("SELECT limite_cents, limite_manual FROM cartoes WHERE id = ?", (cid,)).fetchone()[:] == (None, 0)
     with pytest.raises(ErroUsuario):
-        api.salvar_cartao(con, {}, {"id": cid, "nome": "Cartao Alfa", "fonte": "organizze", "limite": "abc"})
+        api.salvar_cartao(con, {}, {"id": cid, "nome": "Cartao Alfa", "limite": "abc"})
 
 
 def test_exportar_excel_das_analises(con, base, tmp_path):

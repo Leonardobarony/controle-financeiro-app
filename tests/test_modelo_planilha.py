@@ -55,7 +55,7 @@ def test_modelo_vazio_preenchido_a_mao(con, tmp_path):
     arq = mp.exportar(con, 2031, True, tmp_path / "vazio.xlsx")
     wb = openpyxl.load_workbook(arq)
     wc, wo = wb["Cartões"], wb["Orçamento_2031"]
-    wc.append(["Cartao Novo", 6, 12, "Organizze", "2.500,00"])
+    wc.append(["Cartao Novo", 6, 12, "2.500,00"])
     linha = {r[0].value: r[0].row for r in wo.iter_rows(min_col=1, max_col=1) if r[0].value}
     def escrever(sec, valores):
         r = linha[sec] + 1

@@ -10,7 +10,7 @@ const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleStri
 
 let ORC = null; // último estado carregado
 // Filtro e grupos recolhidos valem só enquanto se está na tela (nada é guardado): trocar de ano ou
-// atualizar do Organizze mantém; sair para outra tela volta para Todos e grupos abertos.
+// recarregar mantém; sair para outra tela volta para Todos e grupos abertos.
 const VISTA = { filtro: "todos", recolhidos: new Set() };
 window.addEventListener("hashchange", () => {
   if (location.hash.startsWith("#orcamento")) return;
@@ -55,9 +55,8 @@ function formaTexto(it) {
 function celulaFatura(it, valor, i) {
   const quando = `${String(i + 1).padStart(2, "0")}/${ORC.ano}`;
   const f = it.faturas[i];
-  if (!f) return `<td class="num do-org sem-fatura" title="Sem fatura do Organizze para ${quando} ainda.">—</td>`;
-  const origem = f.fonte === "importacao" ? "importação de fatura" : "Organizze";
-  const titulo = `Fatura de ${quando} – ${it.fatura_cartao_nome || ""} – ${origem}, atualizada em ${quandoBR(f.atualizado_em.replace(" ", "T"))}`;
+  if (!f) return `<td class="num do-org sem-fatura" title="Sem fatura para ${quando} ainda.">—</td>`;
+  const titulo = `Fatura de ${quando} – ${it.fatura_cartao_nome || ""} – atualizada em ${quandoBR(f.atualizado_em.replace(" ", "T"))}`;
   return `<td class="num do-org" title="${esc(titulo)}">${celBR(valor)}</td>`;
 }
 
@@ -85,12 +84,11 @@ function linhaItem(it) {
       ${forma ? `<span class="etiqueta">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
       ${it.ativo ? "" : '<span class="etiqueta">desativado</span>'}
       ${!it.aparece_semanal && it.forma_pagamento !== "cartao" ? '<span class="etiqueta" title="Não aparece no Controle Semanal">fora do semanal</span>' : ""}
-      ${it.valor_de_fatura_cartao_id ? `<span class="etiqueta org" title="Valor vem da fatura deste cartão no Organizze">fatura ${esc(it.fatura_cartao_nome || "")}</span>` : ""}
+      ${it.valor_de_fatura_cartao_id ? `<span class="etiqueta org" title="Valor vem da fatura deste cartão">fatura ${esc(it.fatura_cartao_nome || "")}</span>` : ""}
     </div></th>${celulas}<td class="num tot ${clsNum(it.total)}" data-total="${it.id}">${celBR(it.total)}</td></tr>`;
 }
 
 function desenharOrcamento(el) {
-  SYNC_PENDENTE = false;
   const { ano, anos, grupos } = ORC;
   const cab = `<tr><th class="rot">Item</th>${MESES.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Total</th></tr>`;
   const celGrupo = (g) => ORC.totais.grupos[g].map((v) => `<td class="num ${clsNum(v)}" data-gtot="${g}">${celBR(v)}</td>`).join("")
@@ -489,7 +487,7 @@ function abrirEditor(el, it, grupoNovo) {
     q("[data-valores]").hidden = !pode;
     const aviso = q("[data-valores-fatura]");
     aviso.hidden = pode;
-    aviso.textContent = !receita(f.grupo.value) && f.valor_fatura.value ? "Os valores vêm das faturas do cartão no Organizze."
+    aviso.textContent = !receita(f.grupo.value) && f.valor_fatura.value ? "Os valores vêm das faturas do cartão."
       : it?.valor_de_fatura_cartao_id ? "Salve o item para voltar a usar os valores digitados."
       : "Item desativado: reative e salve para mudar os valores.";
   };
@@ -550,11 +548,8 @@ function abrirEditor(el, it, grupoNovo) {
     if (!novo) q("[data-confirmar]").hidden = modo !== "excluir";
     q(".g-rod").hidden = modo === "excluir";
   };
-  // quem salva ou exclui já recarrega; quem só fecha precisa trazer o que o Organizze atualizou enquanto isso
-  const sair = () => {
-    dlg.close();
-    if (SYNC_PENDENTE) abrir();
-  };
+  // quem salva ou exclui já recarrega
+  const sair = () => dlg.close();
   const fechar = () => {
     // com uma pergunta aberta, Esc volta para a edição
     if (!q("[data-descartar]").hidden || (!novo && !q("[data-confirmar]").hidden)) return rodape("normal");

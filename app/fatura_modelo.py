@@ -247,8 +247,6 @@ def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, m
               atual: tuple[int, int] | None, incluir: set[int]) -> tuple[list, list, list, dict]:
     """(linhas com o status, o que será gravado como (ano, mes, linha, nº da parcela, série), erros,
     escolha do mês). Com qualquer erro não há linhas nem nada a gravar."""
-    if cartao["fonte"] != "importacao":
-        raise imp.ErroArquivo("Este cartão vem do Organizze. Para usar o modelo, mude a fonte dele em Cartões.")
     lidas = [_interpretar(n, v) for n, v in modelo["linhas"]]
     erros = [e for _, da_linha in lidas for e in da_linha]
     linhas = [l for l, _ in lidas if l]

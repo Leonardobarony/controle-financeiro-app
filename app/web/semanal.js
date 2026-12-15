@@ -129,7 +129,7 @@ function desenharMes(el, d) {
       <thead><tr><th>Vencimento</th><th>Cartão</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th><th class="num">%</th><th>Status</th><th>Pago em</th><th>Valor pago</th></tr></thead>
       <tbody>${d.cartoes.map(linhaCartao).join("") || '<tr><td colspan="9" class="vazio-linha">Nenhum cartão ativo. <a href="#cartoes">Cadastrar cartão</a></td></tr>'}</tbody>
     </table></div>
-    <p class="muted">Orçado = soma dos itens do orçamento pagos nesse cartão, de qualquer grupo. Realizado = fatura que vence neste mês (vem do Organizze, de arquivo ou digitada). Fatura digitada ou importada ainda aberta conta o maior entre orçado e realizado.</p>
+    <p class="muted">Orçado = soma dos itens do orçamento pagos nesse cartão, de qualquer grupo. Realizado = fatura que vence neste mês (vem de arquivo do banco ou digitada). Fatura digitada ou importada ainda aberta conta o maior entre orçado e realizado.</p>
 
     <h2>Resumo</h2>
     <div class="cartoes-resumo">

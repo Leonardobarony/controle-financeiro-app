@@ -83,12 +83,9 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
 
   function desenhar() {
     const d = st.d;
-    const organizze = d.fonte !== "importacao";
-    const podeLancar = !organizze && d.editavel;
+    const podeLancar = d.editavel;
     box.innerHTML = `
       <div class="linha-campos"><label class="campo">Fatura que vence em${navMes(d.ano, d.mes, { id: "manual" })}</label></div>
-      ${organizze ? `<p class="painel alerta">As faturas deste cartão vêm do Organizze, e a próxima atualização apagaria o que fosse digitado.
-          Para digitar, mude a <b>Fonte dos dados</b> dele para "Importação de fatura" em Cartões.</p>` : ""}
       <datalist id="manCategorias">${d.categorias.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
       <div class="tabela rolagem curta"><table class="manual">
         <thead><tr><th>Data</th><th>Descrição</th><th>Parcelas</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>

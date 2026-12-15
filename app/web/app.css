@@ -90,8 +90,6 @@ a { color: var(--marinho-700); }
 .selo { background: var(--alerta); color: var(--superficie); border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: auto; }
 
 .sync { flex-shrink: 0; border-top: 1px solid var(--sm-linha); padding-top: 12px; }
-.sync > button { width: 100%; background: transparent; color: var(--superficie); border-color: var(--sm-linha); font-size: 13px; }
-.sync > button:hover { background: var(--sm-hover); border-color: var(--sm-suave); }
 .sync .estado { display: flex; gap: 7px; align-items: baseline; color: var(--sm-suave); font-size: 12px; margin-top: 8px; padding: 0 2px; }
 .ponto { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--sm-suave); }
 .ponto.ok { background: var(--sm-positivo); }

@@ -393,9 +393,8 @@ def exportar_excel(con: sqlite3.Connection, destino: Path | None = None) -> Path
              None if r["valor_pago_cents"] is None else r["valor_pago_cents"] / 100)
             for r in con.execute("SELECT c.*, COALESCE(i.nome, c.nome_item) nome, COALESCE(i.grupo, c.grupo_item) grupo "
                                  "FROM contas_mes c LEFT JOIN itens i ON i.id = c.item_id ORDER BY c.ano, c.mes, c.vencimento")), moedas=(8, 11))
-    tabela("Faturas", ["Cartão", "Ano", "Mês", "Vencimento", "Fechamento", "Total", "Fonte"],
-           ((r["nome"], r["ano"], r["mes"], r["vencimento"], r["fechamento"], r["total_cents"] / 100,
-             "Organizze" if r["fonte"] == "organizze" else "Importação")
+    tabela("Faturas", ["Cartão", "Ano", "Mês", "Vencimento", "Fechamento", "Total"],
+           ((r["nome"], r["ano"], r["mes"], r["vencimento"], r["fechamento"], r["total_cents"] / 100)
             for r in con.execute("SELECT f.*, c.nome FROM faturas f JOIN cartoes c ON c.id = f.cartao_id ORDER BY f.ano, f.mes, c.nome")),
            moedas=(6,))
     tabela("Compras", ["Cartão", "Fatura (ano-mês)", "Data", "Descrição", "Parcela", "Categoria", "Valor"],

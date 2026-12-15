@@ -48,7 +48,7 @@ def ler(con, params, c):
     cartao = _cartao(con, c)
     modelo = fatura_modelo.abrir_modelo(*_arquivo(c))
     if modelo:  # o modelo do app não precisa mapear colunas nem escolher o mês
-        _manual(fatura_modelo.previa, con, cartao, modelo, set())  # recusa cartão do Organizze já aqui
+        _manual(fatura_modelo.previa, con, cartao, modelo, set())
         outro = modelo["cartao"] if modelo["cartao"] != cartao["nome"] else None
         return {"modelo": True, "outro_cartao": outro}
     t = _tabela(c)
@@ -140,7 +140,7 @@ def manual(con, params, c):
         x["tem_seguintes"] = x["parcela"] == "fixa" or bool(imp.parcelas_seguintes(con, x))
     categorias = [r[0] for r in con.execute(
         "SELECT DISTINCT categoria FROM compras WHERE categoria IS NOT NULL AND categoria != '' ORDER BY categoria")]
-    return {"ano": ano, "mes": mes, "fonte": cartao["fonte"], "editavel": cartao["fonte"] == "importacao", "compras": compras,
+    return {"ano": ano, "mes": mes, "editavel": True, "compras": compras,
             "total": f["fatura"]["total_cents"] if f["fatura"] else 0, "categorias": categorias}
 
 

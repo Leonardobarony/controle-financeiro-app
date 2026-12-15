@@ -74,7 +74,7 @@ def valor_efetivo(status: str, previsto: int, pago: int | None) -> int:
 
 def fatura_realizada(con, cartao_id: int, ano: int, mes: int, hoje: date | None = None) -> tuple[int | None, bool]:
     """(total da fatura que vence neste mês, é prévia?). Sem dados -> (None, False).
-    A fonte (Organizze ou importação) entra nas etapas 4 e 5."""
+    """
     tem = con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'faturas'").fetchone()
     if not tem:
         return None, False
@@ -95,9 +95,9 @@ def fatura_fechada(fechamento: str | None, hoje: date | None = None) -> bool:
 def importada_aberta(con, cartao_id: int, ano: int, mes: int, hoje: date | None = None) -> bool:
     """Fatura digitada ou importada de arquivo que ainda vai receber compras: até o fechamento ou,
     sem dia de fechamento, até o vencimento (sem os dois, até o fim do mês)."""
-    r = con.execute("SELECT k.fonte, f.fechamento, f.vencimento FROM faturas f JOIN cartoes k ON k.id = f.cartao_id "
-                    "WHERE f.cartao_id = ? AND f.ano = ? AND f.mes = ?", (cartao_id, ano, mes)).fetchone()
-    if r is None or r["fonte"] != "importacao":
+    r = con.execute("SELECT fechamento, vencimento FROM faturas "
+                    "WHERE cartao_id = ? AND ano = ? AND mes = ?", (cartao_id, ano, mes)).fetchone()
+    if r is None:
         return False
     return not fatura_fechada(r["fechamento"] or r["vencimento"] or data_no_mes(ano, mes, 31), hoje)
 
@@ -154,7 +154,7 @@ def ver_mes(con: sqlite3.Connection, ano: int, mes: int, hoje: date | None = Non
         dif = None if realizado is None else realizado - orcado
         venc = data_no_mes(ano, mes, c["dia_vencimento"])
         cartoes.append({
-            "cartao_id": c["id"], "nome": c["nome"], "fonte": c["fonte"], "vencimento": venc,
+            "cartao_id": c["id"], "nome": c["nome"], "vencimento": venc,
             "orcado": orcado, "realizado": realizado, "previa": previa, "diferenca": dif,
             "conta_orcado": conta_orcado and status == "a_pagar",
             "diferenca_pct": None if dif is None or not orcado else round(dif * 100 / orcado, 1),

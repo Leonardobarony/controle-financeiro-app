@@ -1,6 +1,6 @@
 # PRD: Sem Organizze, com categorias próprias e Estilo de Vida com análise
 
-**Versão:** 0.1 · **Data:** 15/12/2026 · **Status:** rascunho
+**Versão:** 0.1 · **Data:** 15/12/2026 · **Status:** implementado (conferido em 15/12/2026)
 **App:** Controle Financeiro (`C:\dev\Controle_Financeiro`) · Python + servidor local + SQLite + pywebview
 
 ## 1. Problema

@@ -1,6 +1,6 @@
 # PRD: Vários usuários no mesmo PC (entrada com e-mail e senha, offline)
 
-**Versão:** 0.4 · **Data:** 15/12/2026 · **Status:** fases 1 e 2 implementadas (15/12/2026); fases 3 e 4 pendentes
+**Versão:** 0.4 · **Data:** 15/12/2026 · **Status:** fases 1 e 2 implementadas (15/12/2026); fases 3 e 4 não planejadas (Organizze removido e Google dispensado)
 **App:** Controle Financeiro (`C:\dev\Controle_Financeiro`) · Python + servidor local + SQLite + pywebview
 
 ## 1. Problema

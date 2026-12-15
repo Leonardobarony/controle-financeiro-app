@@ -271,7 +271,7 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
         for i, nome in enumerate(cartoes_iniciais or []):
             nome = nome.strip()
             if nome and not con.execute("SELECT 1 FROM cartoes WHERE nome = ?", (nome,)).fetchone():
-                con.execute("INSERT INTO cartoes (nome, ordem) VALUES (?, ?)", (nome, i))
+                con.execute("INSERT INTO cartoes (nome, ordem, fonte) VALUES (?, ?, 'importacao')", (nome, i))
                 rel["cartoes_criados"].append(nome)
 
         importar_cartoes(con, wb_v, rel)  # aba "Cartões" do modelo padrão (se existir)
@@ -296,7 +296,7 @@ def importar(con: sqlite3.Connection, caminho: Path | str, cartoes_iniciais: lis
                 rel["atualizados"].append(it.nome)
             ligado = atual is not None and atual["valor_de_fatura_cartao_id"] is not None
             if ligado:
-                rel["avisos"].append(f"{it.nome}: valores ignorados, vêm do Organizze.")
+                rel["avisos"].append(f"{it.nome}: valores ignorados, vêm da fatura do cartão.")
             for mes in range(1, 13):  # no item ligado, só garante o mês no ano (o digitado não muda)
                 con.execute(
                     "INSERT INTO orcamento (item_id, ano, mes, valor_cents) VALUES (?, ?, ?, ?) ON CONFLICT "
@@ -446,7 +446,7 @@ def previa(con: sqlite3.Connection, caminho: Path | str) -> dict:
         atual = cands[0]
         casados.add(atual["id"])
         vale = orcamento.item_vale_no_ano(atual, ano) if existe else True
-        if atual["valor_de_fatura_cartao_id"] is not None:  # os valores vêm do Organizze: a planilha não muda
+        if atual["valor_de_fatura_cartao_id"] is not None:  # os valores vêm da fatura: a planilha não muda
             g["iguais"] += 1
             continue
         antes = orcamento.valores_do_ano(con, atual, ano)

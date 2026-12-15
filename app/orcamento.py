@@ -196,7 +196,7 @@ def exigir_digitavel(con, item_id: int) -> None:
         raise ValueError("Item desativado: reative o item para mudar os valores.")
     if con.execute("SELECT 1 FROM itens WHERE id = ? AND valor_de_fatura_cartao_id IS NOT NULL",
                    (item_id,)).fetchone():
-        raise ValueError("Os valores deste item vêm das faturas do cartão no Organizze: não dá para digitar.")
+        raise ValueError("Os valores deste item vêm das faturas do cartão: não dá para digitar.")
 
 
 # ---------------------------------------------------------------- item "fatura do cartão" (sem dupla contagem)

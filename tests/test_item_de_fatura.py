@@ -115,7 +115,7 @@ def test_importar_ignora_os_valores_e_avisa(con, planilha):
     con.execute("UPDATE orcamento SET valor_cents = 77 WHERE item_id = ?", (iid,))
     rel = imp.importar(con, planilha)
     assert orc.valor_digitado(con, iid, 2030, 3) == 77 and orc.valor(con, iid, 2030, 3) == 30000
-    assert "Cartao Banco X: valores ignorados, vêm do Organizze." in rel["avisos"]
+    assert "Cartao Banco X: valores ignorados, vêm da fatura do cartão." in rel["avisos"]
     total = next(i for i in api.revisao(con, {}, None)["itens"] if i["id"] == iid)["total_ano_cents"]
     assert total == 30000
 
