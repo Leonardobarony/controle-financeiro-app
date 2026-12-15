@@ -331,6 +331,8 @@ function regua(el, D) {
     const altos = l ? on.filter((c) => (l.cartoes[c]?.uso_pct || 0) >= 90) : [];
     return { m, v, alerta: altos.length > 0, txt: altos.length ? `≥ 90% do limite: ${altos.join(", ")}` : "" };
   });
+  // sem nenhum valor no período a faixa só repete "R$ 0": fica escondida
+  $("#anRegua", el).closest(".regua-box").hidden = pontos.every((p) => !p.v);
   $("#reguaTit", el).textContent = geral ? "Sobra mês a mês" : "Faturas mês a mês";
   $("#reguaSub", el).textContent = geral ? "vermelho = mês negativo. Clique num mês para filtrar; de novo para ver todos."
     : "vermelho = cartão a partir de 90% do limite. Clique num mês para filtrar.";

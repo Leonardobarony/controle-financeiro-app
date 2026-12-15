@@ -12,6 +12,8 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 - Removido o emoji de alerta do resultado negativo em Análises (a cor vermelha já indica).
 - Pesos de fonte 700/800 reduzidos para 600 (títulos e monograma) e 500 (rótulos pequenos).
 - Cores dos grupos Estilo de vida, faturas e oliva aproximadas da paleta marinho e ouro.
+- Análises: a faixa de meses ("Faturas mês a mês" e "Sobra mês a mês") fica escondida quando todos os
+  meses do período estão zerados.
 
 ## 2026-12-12
 
