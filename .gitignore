@@ -25,3 +25,6 @@ instalador/icone.png
 
 # Exemplos com dados reais (faturas e prints)
 docs/exemplos/
+
+# Ponto de pausa local (/pausar)
+.claude/pausa.md
