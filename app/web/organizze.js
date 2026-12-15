@@ -89,7 +89,7 @@ PAGINAS.config = async (el) => {
   api("/api/dados_info").then((d) => {
     $("#painelDados", el).innerHTML = `<h2>Dados e backup</h2>
       <p>Banco: <code>${esc(d.banco)}</code></p>
-      <p>Backup automático diário (os 30 últimos): ${d.qtd_backups} arquivo(s)${d.ultimo_backup ? `, o último de ${dataBR(d.ultimo_backup)}` : ""}.</p>
+      <p>Backup automático diário (os 30 últimos): ${plural(d.qtd_backups, "arquivo", "arquivos")}${d.ultimo_backup ? `, o último de ${dataBR(d.ultimo_backup)}` : ""}.</p>
       <div class="acoes"><button id="btExportar">Exportar para Excel</button>
         <button id="btPastaBk">Abrir pasta de backups</button><span id="resExport" class="muted"></span></div>
       <h3>Backup extra (ex.: pasta do OneDrive)</h3>
@@ -99,7 +99,7 @@ PAGINAS.config = async (el) => {
         <button class="primario" id="btSalvarExtra">Salvar</button>
         <button id="btAgoraExtra" ${d.extra.pasta ? "" : "disabled"}>Fazer backup agora</button></div>
       ${d.extra.pasta ? (d.extra.existe
-        ? `<p>${d.extra.qtd} arquivo(s) na pasta${d.extra.ultimo ? `, último backup ${quandoBR(d.extra.ultimo)}` : ""}.</p>`
+        ? `<p>${plural(d.extra.qtd, "arquivo", "arquivos")} na pasta${d.extra.ultimo ? `, último backup ${quandoBR(d.extra.ultimo)}` : ""}.</p>`
         : `<p class="neg">A pasta não está acessível agora. O backup local continua normal.</p>`) : ""}
       <h3>Restaurar de um backup</h3>
       <p class="muted">Use depois de formatar o computador: instale o app, escolha a pasta do backup (já sincronizada) e o dia. Antes de restaurar, o app guarda uma cópia dos dados atuais na pasta de backups.</p>

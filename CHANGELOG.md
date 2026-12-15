@@ -2,6 +2,17 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-15
+
+### Polimento visual
+- Rótulos (menu lateral, cabeçalho de tabelas, cartões de resumo, sobretítulo das telas) em texto
+  normal de 12px, sem caixa alta nem espaçamento largo.
+- Percentuais sempre com uma casa decimal no formato brasileiro (Orçamento, Início e parcelas).
+- Plural correto nos textos ("1 item", "2 itens", "1 mês", "25 meses", "1 mês negativo").
+- Removido o emoji de alerta do resultado negativo em Análises (a cor vermelha já indica).
+- Pesos de fonte 700/800 reduzidos para 600 (títulos e monograma) e 500 (rótulos pequenos).
+- Cores dos grupos Estilo de vida, faturas e oliva aproximadas da paleta marinho e ouro.
+
 ## 2026-12-12
 
 ### Importar fatura: parcelas sem duplicar nas próximas cargas

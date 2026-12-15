@@ -167,7 +167,7 @@ function abaCartoes(D) {
   const alertas = D.alertas.filter((a) => a.tipo === "cartao" && noMes(a.mes) && !AN.off.has(a.cartao));
   const maior = linhas.length ? linhas.reduce((a, b) => (totalMes(b) > totalMes(a) ? b : a)) : null;
   const kpis = `<div class="cartoes-resumo">
-    <div class="kpi"><div class="rot">Faturas no filtro</div><div class="val">${fmtKpi(total)}</div><div class="det">${linhas.length} mês(es) · média ${fmt(linhas.length ? Math.round(total / linhas.length) : 0)}</div></div>
+    <div class="kpi"><div class="rot">Faturas no filtro</div><div class="val">${fmtKpi(total)}</div><div class="det">${plural(linhas.length, "mês", "meses")} · média ${fmt(linhas.length ? Math.round(total / linhas.length) : 0)}</div></div>
     <div class="kpi"><div class="rot">Maior mês</div><div class="val">${maior ? fmtKpi(totalMes(maior)) : "—"}</div><div class="det">${maior ? rotML(maior.mes) : ""}</div></div>
     <div class="kpi"><div class="rot">Já comprometido (recorrente + parcelado)</div><div class="val">${pctBR(totCompras ? (tipos.recorrente + tipos.parcelada) * 100 / totCompras : null)}</div><div class="det">${fmt(tipos.recorrente + tipos.parcelada)} das compras</div></div>
     <div class="kpi"><div class="rot">Alertas de cartão</div><div class="val ${alertas.length ? "neg" : ""}">${alertas.length}</div></div>
@@ -216,7 +216,7 @@ function tabelaCompras(D) {
   const lim = 500;
   return `<table><thead><tr><th>Fatura</th><th>Data</th><th>Descrição</th><th>Cartão</th><th>Categoria</th><th>Parcela</th><th>Tipo</th><th class="num">Valor</th></tr></thead>
     <tbody>${l.slice(0, lim).map((c) => `<tr><td>${rotM(c.mes)}</td><td>${dataBR(c.data)}</td><td>${esc(c.descricao)}</td><td>${esc(c.cartao)}</td><td>${esc(c.categoria)}</td><td>${esc(c.parcela || "")}</td><td class="muted">${c.tipo}</td><td class="num ${c.valor < 0 ? "neg" : ""}">${fmt(c.valor)}</td></tr>`).join("")}</tbody>
-    <tfoot><tr><td colspan="7">${l.length} compra(s)${l.length > lim ? ` (mostrando ${lim})` : ""}</td><td class="num"><b>${fmt(somaA(l, (c) => c.valor))}</b></td></tr></tfoot></table>`;
+    <tfoot><tr><td colspan="7">${plural(l.length, "compra", "compras")}${l.length > lim ? ` (mostrando ${lim})` : ""}</td><td class="num"><b>${fmt(somaA(l, (c) => c.valor))}</b></td></tr></tfoot></table>`;
 }
 
 // ---------------------------------------------------------------- aba Análise geral
@@ -249,7 +249,7 @@ function abaGeral(D) {
   const kpis = `<div class="cartoes-resumo">
     <div class="kpi"><div class="rot">Receita</div><div class="val">${fmtKpi(rec)}</div><div class="det">média ${fmt(n ? Math.round(rec / n) : 0)}/mês</div></div>
     <div class="kpi"><div class="rot">Despesa</div><div class="val">${fmtKpi(desp)}</div><div class="det">consumo e faturas ${fmt(cons)}; investimentos ${fmt(inv)}</div></div>
-    <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res).replace(/R\$\s?/, "<small>R$</small>")}</div><div class="det">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${nNeg} mês(es) negativo(s)` : "nenhum mês negativo"}</div></div>
+    <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res).replace(/R\$\s?/, "<small>R$</small>")}</div><div class="det">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${plural(nNeg, "mês negativo", "meses negativos")}` : "nenhum mês negativo"}</div></div>
     <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="det">(receita − consumo − faturas) ÷ receita</div></div>
   </div>
   <p class="muted">${real ? "Realizado = Organizze: lançamentos da conta corrente (inclusive os futuros já lançados) e faturas dos cartões."
@@ -257,7 +257,7 @@ function abaGeral(D) {
 
   const tabMensal = rows.length ? `<table><thead><tr><th>Mês</th><th class="num">Receita</th><th class="num">Consumo (conta)</th><th class="num">Faturas</th><th class="num">Investimentos</th><th class="num">Despesa total</th><th class="num">Resultado</th><th class="num">Acumulado*</th><th class="num">Poupança</th></tr></thead>
     <tbody>${rows.map((r) => `<tr><td>${rotML(r.mes)}</td><td class="num">${fmt(r.receita)}</td><td class="num">${fmt(r.consumo)}</td><td class="num">${fmt(r.faturas)}</td><td class="num">${fmt(r.investimentos)}</td>
-      <td class="num">${fmt(r.despesa)}</td><td class="num ${r.resultado < 0 ? "neg" : ""}">${r.resultado < 0 ? "⚠️ " : ""}${fmtSinal(r.resultado)}</td><td class="num ${r.acumulado < 0 ? "neg" : ""}">${fmtSinal(r.acumulado)}</td><td class="num">${pctBR(r.poupanca_pct)}</td></tr>`).join("")}</tbody>
+      <td class="num">${fmt(r.despesa)}</td><td class="num ${r.resultado < 0 ? "neg" : ""}">${fmtSinal(r.resultado)}</td><td class="num ${r.acumulado < 0 ? "neg" : ""}">${fmtSinal(r.acumulado)}</td><td class="num">${pctBR(r.poupanca_pct)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td><b>Total (${n} meses)</b></td><td class="num"><b>${fmt(rec)}</b></td><td class="num"><b>${fmt(T("consumo"))}</b></td><td class="num"><b>${fmt(T("faturas"))}</b></td><td class="num"><b>${fmt(inv)}</b></td>
       <td class="num"><b>${fmt(desp)}</b></td><td class="num"><b>${fmtSinal(res)}</b></td><td class="num"><b>${n ? fmtSinal(rows[n - 1].acumulado) : ""}</b></td><td class="num"><b>${pctBR(rec ? (rec - cons) * 100 / rec : null)}</b></td></tr></tfoot></table>` : VAZIO_AN;
 

@@ -97,7 +97,7 @@ function desenharMes(el, d) {
         ${navMes(d.ano, d.mes, { id: "semanal" })}
       </div>
     </div>
-    ${r.sem_forma ? `<div class="painel alerta">${r.sem_forma} conta(s) sem forma de pagamento. Defina em <a href="#importar">Importar planilha</a> ou no <a href="#orcamento">Orçamento</a>: itens de cartão não devem aparecer aqui.</div>` : ""}
+    ${r.sem_forma ? `<div class="painel alerta">${plural(r.sem_forma, "conta", "contas")} sem forma de pagamento. Defina em <a href="#importar">Importar planilha</a> ou no <a href="#orcamento">Orçamento</a>: itens de cartão não devem aparecer aqui.</div>` : ""}
     <div class="cartoes-resumo">
       <div class="kpi"><div class="rot">Receitas previstas</div><div class="val">${fmtKpi(r.receitas_previstas)}</div><div class="det">recebido ${fmt(r.receitas_recebidas)}</div></div>
       <div class="kpi"><div class="rot">Total a pagar</div><div class="val">${fmtKpi(r.total_a_pagar)}</div><div class="det">pago ${fmt(r.total_pago)}</div></div>

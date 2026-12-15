@@ -6,7 +6,7 @@ const numBR = (c) => (c === null || c === undefined ? "" : (c / 100).toLocaleStr
 // célula só de leitura: zero vira "—" e negativo leva "−" (campos de digitação continuam com numBR)
 const celBR = (c) => (c === null || c === undefined ? "" : !c ? "—" : (c < 0 ? "−" : "") + numBR(Math.abs(c)));
 const clsNum = (c) => (c === 0 ? "zero" : c < 0 ? "neg" : "");
-const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
+const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 
 let ORC = null; // último estado carregado
 // Filtro e grupos recolhidos valem só enquanto se está na tela (nada é guardado): trocar de ano ou
@@ -215,7 +215,7 @@ function ligarGrade(el) {
     if (!confirm(`Criar o orçamento de ${ORC.ano + 1} copiando os valores de ${ORC.ano}?`)) return;
     try {
       const r = await api("/api/orcamento/novo_ano", { json: { ano: ORC.ano } });
-      avisar(`${r.copiados} itens copiados para ${ORC.ano + 1}.`);
+      avisar(`${plural(r.copiados, "item copiado", "itens copiados")} para ${ORC.ano + 1}.`);
       location.hash = `#orcamento?ano=${ORC.ano + 1}`;
     } catch (e) { avisar(e.message, true); }
   };

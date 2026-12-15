@@ -12,6 +12,8 @@ const fmt = (c) => {
 // nos cartões de resumo o "R$" fica menor
 const fmtKpi = (c) => fmt(c).replace(/R\$\s?/, "<small>R$</small>");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// "1 item" / "2 itens"
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const FORMAS = { boleto: "Boleto", pix: "Pix", debito: "Débito" };
 
 async function api(caminho, { json, arquivo } = {}) {
@@ -66,7 +68,7 @@ async function atualizarSelo() {
     const s = $("#pendentes");
     s.hidden = !e.formas_pendentes;
     s.textContent = e.formas_pendentes;
-    s.title = `${e.formas_pendentes} itens sem forma de pagamento`;
+    s.title = `${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento`;
   } catch { /* sem servidor */ }
 }
 
@@ -169,11 +171,11 @@ function relatorioHTML(r, quando) {
   const lista = (titulo, xs, aberto = false) => xs && xs.length
     ? `<details ${aberto ? "open" : ""}><summary>${titulo} (${xs.length})</summary><ul class="lista">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
   const grupos = Object.entries(r.resumo || {}).map(([g, v]) =>
-    `<div class="kpi"><div class="rot">${esc({ receitas: "Receitas", essencial: "Essencial", estilo_vida: "Estilo de Vida", investimentos: "Investimentos" }[g])} · ${v.itens} itens</div><div class="val">${fmtKpi(v.total_ano_cents)}</div><div class="det">total em ${r.ano}</div></div>`).join("");
+    `<div class="kpi"><div class="rot">${esc({ receitas: "Receitas", essencial: "Essencial", estilo_vida: "Estilo de Vida", investimentos: "Investimentos" }[g])} · ${plural(v.itens, "item", "itens")}</div><div class="val">${fmtKpi(v.total_ano_cents)}</div><div class="det">total em ${r.ano}</div></div>`).join("");
   return `<div class="painel">
     <b>Última importação:</b> ${esc(r.arquivo)} · orçamento ${r.ano} <span class="muted">(${esc(quando || "")})</span>
     <div class="cartoes-resumo respiro-topo">${grupos}</div>
-    <p>${r.criados.length} itens novos, ${r.atualizados.length} atualizados.</p>
+    <p>${plural(r.criados.length, "item novo", "itens novos")}, ${plural(r.atualizados.length, "atualizado", "atualizados")}.</p>
     ${lista("Fórmulas convertidas", r.formulas, true)}
     ${lista("Vencimentos e parcelas lidos da aba semanal", r.vencimentos)}
     ${lista("Itens sem dia de vencimento", r.sem_vencimento)}
@@ -230,7 +232,7 @@ function opcoesForma(cartoes, forma, cartaoId) {
 
 function parcelaTexto(p) {
   if (p.valor_cents !== null && p.valor_cents !== undefined) return fmt(p.valor_cents);
-  if (p.percentual_bp !== null && p.percentual_bp !== undefined) return `${(p.percentual_bp / 100).toLocaleString("pt-BR")}%`;
+  if (p.percentual_bp !== null && p.percentual_bp !== undefined) return `${(p.percentual_bp / 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
   return "restante";
 }
 
@@ -306,7 +308,7 @@ PAGINAS.importar = async (el) => {
     });
     try {
       const r = await api("/api/revisao/salvar", { json: { itens } });
-      avisar(`${r.salvos} itens salvos.`);
+      avisar(`${plural(r.salvos, "item salvo", "itens salvos")}.`);
       abrir();
     } catch (e) { avisar(e.message, true); }
   };

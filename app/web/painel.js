@@ -8,7 +8,7 @@ function barra(pct, alerta) {
 
 // ---------- Estilo de Vida (lançamento manual por semana; não usa os dados do cartão)
 function pctTexto(l) {
-  return l.pct === null ? (l.gasto > 0 ? "sem limite" : "—") : `${l.pct.toLocaleString("pt-BR")}%`;
+  return l.pct === null ? (l.gasto > 0 ? "sem limite" : "—") : `${l.pct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
 function alertaTxt(l) {
   return l.alerta === "100" ? '<span class="etiqueta erro">estourou</span>' : l.alerta === "80" ? '<span class="etiqueta sug">80%</span>' : "";
@@ -120,12 +120,12 @@ PAGINAS.inicio = async (el) => {
   const lista = (xs, vazio) => xs.length ? `<table><tbody>${xs.map((x) => `<tr><td>${dataBR(x.vencimento)}</td><td>${esc(x.nome)}${x.grupo === "cartao" ? ' <span class="etiqueta">fatura</span>' : ""}</td><td class="num">${fmt(x.valor_previsto_cents)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">${vazio}</p>`;
   const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
   el.innerHTML = `
-    <h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${e.formas_pendentes} itens sem forma de pagamento</a>` : ""}</p>
+    <h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p>
     <div class="cartoes-resumo">
       <div class="kpi principal"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmtKpi(d.sobra_prevista)}</div></div>
       <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${d.sobra_realizada < 0 ? "neg" : ""}">${fmtKpi(d.sobra_realizada)}</div><div class="det">recebido ${fmt(d.receitas_recebidas)} de ${fmt(d.receitas_previstas)}</div></div>
       <div class="kpi"><div class="rot">Em aberto no mês</div><div class="val">${fmtKpi(d.total_em_aberto)}</div></div>
-      <div class="kpi" data-grupo="investimentos"><div class="rot">Investido em ${d.ano}</div><div class="val">${fmtKpi(d.investido_ano)}</div><div class="det">${pctInv === null ? "" : `${pctInv.toLocaleString("pt-BR")}% de ${fmt(d.investimentos_orcados_ano)} orçados`}</div></div>
+      <div class="kpi" data-grupo="investimentos"><div class="rot">Investido em ${d.ano}</div><div class="val">${fmtKpi(d.investido_ano)}</div><div class="det">${pctInv === null ? "" : `${pctInv.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% de ${fmt(d.investimentos_orcados_ano)} orçados`}</div></div>
     </div>
     <div class="grade-inicio">
       <div class="painel ${d.atrasadas.length ? "alerta" : ""}"><h2>Atrasadas</h2>${lista(d.atrasadas, "Nenhuma conta atrasada.")}</div>
@@ -136,7 +136,7 @@ PAGINAS.inicio = async (el) => {
           <td class="num">${c.realizado === null ? '<span class="muted">sem dados</span>' : fmt(c.realizado)}</td>
           <td class="num ${c.diferenca > 0 ? "neg" : ""}">${c.diferenca === null ? "" : fmt(c.diferenca)}</td></tr>`).join("")}</tbody></table></div>
       <div class="painel"><h2>Estilo de Vida acima de 80%</h2>
-        ${d.estilo_acima.length ? `<table><tbody>${d.estilo_acima.map((l) => `<tr><td>${esc(l.nome)}</td><td class="col-barra">${barra(l.pct === null ? 100 : l.pct, l.alerta)}</td><td class="num ${l.alerta === "100" ? "neg" : ""}">${l.pct === null ? "sem limite" : `${l.pct.toLocaleString("pt-BR")}%`}</td><td class="num">${fmt(l.gasto)} de ${fmt(l.limite)}</td></tr>`).join("")}</tbody></table>`
+        ${d.estilo_acima.length ? `<table><tbody>${d.estilo_acima.map((l) => `<tr><td>${esc(l.nome)}</td><td class="col-barra">${barra(l.pct === null ? 100 : l.pct, l.alerta)}</td><td class="num ${l.alerta === "100" ? "neg" : ""}">${l.pct === null ? "sem limite" : `${l.pct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}</td><td class="num">${fmt(l.gasto)} de ${fmt(l.limite)}</td></tr>`).join("")}</tbody></table>`
           : '<p class="muted">Todos os itens abaixo de 80% do limite.</p>'}</div>
     </div>`;
 };
