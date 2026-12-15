@@ -15,6 +15,7 @@ import secrets
 import shutil
 import sqlite3
 import threading
+import time
 from datetime import datetime
 from hashlib import scrypt
 from pathlib import Path
@@ -54,7 +55,57 @@ def _hash(senha: str, sal: bytes) -> bytes:
 
 
 def _publica(c: dict) -> dict:
-    return {"id": c["id"], "nome": c["nome"], "email": c["email"], "dono": bool(c["dono"])}
+    return {"id": c["id"], "nome": c["nome"], "email": c["email"], "dono": bool(c["dono"]),
+            "trocar_senha": bool(c.get("provisoria")),
+            "tem_codigo": bool(c.get("recuperacao")) if c["dono"] else None}
+
+
+# ---------------------------------------------------------------- limite de tentativas
+FALHAS_ATE_BLOQUEAR = 5   # erros seguidos de senha numa conta
+ESPERA_BASE, ESPERA_MAX = 30, 900  # segundos: 30, 60, 120... até 15 minutos
+
+
+def _agora() -> float:
+    return time.time()
+
+
+def _restante(conta: dict) -> int:
+    return max(0, int(conta.get("bloqueado_ate", 0) - _agora() + 0.999))
+
+
+def _texto_espera(seg: int) -> str:
+    return f"{seg} s" if seg < 90 else f"{(seg + 59) // 60} min"
+
+
+def _checar_bloqueio(conta: dict) -> None:
+    seg = _restante(conta)
+    if seg:
+        raise ValueError(f"Muitas tentativas erradas. Tente de novo em {_texto_espera(seg)}.")
+
+
+def _falhou(contas: list[dict], conta: dict, msg: str) -> None:
+    """Conta o erro (guardado no arquivo: fechar o app não zera) e levanta a mensagem, ou o bloqueio."""
+    conta["falhas"] = conta.get("falhas", 0) + 1
+    if conta["falhas"] >= FALHAS_ATE_BLOQUEAR:
+        espera = min(ESPERA_BASE * 2 ** (conta["falhas"] - FALHAS_ATE_BLOQUEAR), ESPERA_MAX)
+        conta["bloqueado_ate"] = _agora() + espera
+    _gravar(contas)
+    _checar_bloqueio(conta)
+    raise ValueError(msg)
+
+
+def _zerar_falhas(contas: list[dict], conta: dict) -> None:
+    if conta.get("falhas") or conta.get("bloqueado_ate"):
+        conta["falhas"], conta["bloqueado_ate"] = 0, 0
+        _gravar(contas)
+
+
+def _conferir(contas: list[dict], conta: dict, senha: str, msg: str) -> None:
+    """Senha de uma conta existente, respeitando e contando as tentativas."""
+    _checar_bloqueio(conta)
+    if not hmac.compare_digest(_hash(senha or "", bytes.fromhex(conta["sal"])), bytes.fromhex(conta["hash"])):
+        _falhou(contas, conta, msg)
+    _zerar_falhas(contas, conta)
 
 
 # ---------------------------------------------------------------- consultas
@@ -94,6 +145,11 @@ def _validar_senha(senha: str) -> None:
         raise ValueError(f"A senha precisa ter pelo menos {SENHA_MIN} caracteres.")
 
 
+def _definir_senha(conta: dict, senha: str) -> None:
+    sal = secrets.token_bytes(16)
+    conta["sal"], conta["hash"], conta["scrypt"] = sal.hex(), _hash(senha, sal).hex(), [_N, _R, _P]
+
+
 def _nova(nome: str, email: str, senha: str, dono: bool) -> dict:
     sal = secrets.token_bytes(16)
     return {"id": secrets.token_hex(4), "nome": nome, "email": email, "dono": dono,
@@ -108,6 +164,7 @@ def cadastrar_dono(nome: str, email: str, senha: str) -> dict:
             raise ValueError("O app já tem contas: entre com a sua.")
         nome, email = _validar(nome, email, senha, [])
         conta = _nova(nome, email, senha, True)
+        codigo = _sortear_codigo(conta)
         destino = caminhos.pasta_raiz() / "usuarios" / conta["id"]
         try:
             migrou = _migrar_banco_antigo(destino)
@@ -117,7 +174,7 @@ def cadastrar_dono(nome: str, email: str, senha: str) -> dict:
             raise
         if migrou:
             _guardar_original(migrou)
-        return _publica(conta)
+        return {**_publica(conta), "codigo_recuperacao": codigo}
 
 
 def cadastrar(nome: str, email: str, senha: str) -> dict:
@@ -133,13 +190,15 @@ def cadastrar(nome: str, email: str, senha: str) -> dict:
 
 def verificar(email: str, senha: str) -> dict:
     """Conta que bate com e-mail e senha. A mensagem é a mesma para e-mail inexistente e senha errada."""
-    email = normalizar_email(email)
-    conta = next((c for c in _ler() if c["email"] == email), None)
-    sal = bytes.fromhex(conta["sal"]) if conta else b"\0" * 16
-    calculado = _hash(senha or "", sal)  # gasta o mesmo tempo mesmo sem conta
-    if not conta or not hmac.compare_digest(calculado, bytes.fromhex(conta["hash"])):
-        raise ValueError("E-mail ou senha incorretos.")
-    return _publica(conta)
+    with _trava:
+        contas = _ler()
+        email = normalizar_email(email)
+        conta = next((c for c in contas if c["email"] == email), None)
+        if not conta:
+            _hash(senha or "", b"\0" * 16)  # gasta o mesmo tempo mesmo sem conta
+            raise ValueError("E-mail ou senha incorretos.")
+        _conferir(contas, conta, senha, "E-mail ou senha incorretos.")
+        return _publica(conta)
 
 
 def trocar_senha(conta_id: str, atual: str, nova: str) -> None:
@@ -148,11 +207,10 @@ def trocar_senha(conta_id: str, atual: str, nova: str) -> None:
         conta = next((c for c in contas if c["id"] == conta_id), None)
         if not conta:
             raise ValueError("Conta não encontrada.")
-        if not hmac.compare_digest(_hash(atual or "", bytes.fromhex(conta["sal"])), bytes.fromhex(conta["hash"])):
-            raise ValueError("A senha atual não confere.")
+        _conferir(contas, conta, atual, "A senha atual não confere.")
         _validar_senha(nova)
-        sal = secrets.token_bytes(16)
-        conta["sal"], conta["hash"], conta["scrypt"] = sal.hex(), _hash(nova, sal).hex(), [_N, _R, _P]
+        _definir_senha(conta, nova)
+        conta["provisoria"] = False
         _gravar(contas)
 
 
@@ -170,8 +228,7 @@ def excluir(alvo_id: str, quem_id: str, senha: str, email_digitado: str) -> None
             raise ValueError("A conta do dono não pode ser excluída.")
         if alvo["id"] != quem["id"] and not quem["dono"]:
             raise ValueError("Só o dono do app pode excluir a conta de outra pessoa.")
-        if not hmac.compare_digest(_hash(senha or "", bytes.fromhex(quem["sal"])), bytes.fromhex(quem["hash"])):
-            raise ValueError("A sua senha não confere.")
+        _conferir(contas, quem, senha, "A sua senha não confere.")
         if normalizar_email(email_digitado) != alvo["email"]:
             raise ValueError("Digite o e-mail da conta para confirmar a exclusão.")
         for f in AO_EXCLUIR:
@@ -192,6 +249,91 @@ def excluir(alvo_id: str, quem_id: str, senha: str, email_digitado: str) -> None
             if guardada.exists():
                 shutil.move(str(guardada), str(pasta))
             raise
+
+
+# ---------------------------------------------------------------- redefinir senha e código de recuperação
+_ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sem 0/O, 1/I: o código é copiado à mão
+
+
+def _normalizar_codigo(codigo: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (codigo or "").upper())
+
+
+def _sortear_codigo(conta: dict) -> str:
+    """Código novo para o dono (16 caracteres). Fica só o hash; o texto aparece uma única vez."""
+    puro = "".join(secrets.choice(_ALFABETO) for _ in range(16))
+    sal = secrets.token_bytes(16)
+    conta["recuperacao"] = {"sal": sal.hex(), "hash": _hash(puro, sal).hex(),
+                            "em": datetime.now().isoformat(timespec="minutes")}
+    return "-".join(puro[i:i + 4] for i in range(0, 16, 4))
+
+
+def gerar_codigo(conta_id: str, senha: str) -> str:
+    """Novo código de recuperação do dono (o anterior deixa de valer)."""
+    with _trava:
+        contas = _ler()
+        conta = next((c for c in contas if c["id"] == conta_id), None)
+        if not conta or not conta["dono"]:
+            raise ValueError("Só o dono do app tem código de recuperação.")
+        _conferir(contas, conta, senha, "A sua senha não confere.")
+        codigo = _sortear_codigo(conta)
+        _gravar(contas)
+        return codigo
+
+
+def recuperar_dono(email: str, codigo: str, nova: str) -> str:
+    """Dono que esqueceu a senha: define uma nova com o código de recuperação. O código usado deixa de
+    valer e um novo é devolvido (mostrado uma vez). Os erros contam para o limite de tentativas."""
+    with _trava:
+        contas = _ler()
+        conta = next((c for c in contas if c["email"] == normalizar_email(email) and c["dono"]), None)
+        if not conta or not conta.get("recuperacao"):
+            raise ValueError("Este código de recuperação não confere.")
+        _checar_bloqueio(conta)
+        rec = conta["recuperacao"]
+        if not hmac.compare_digest(_hash(_normalizar_codigo(codigo), bytes.fromhex(rec["sal"])), bytes.fromhex(rec["hash"])):
+            _falhou(contas, conta, "Este código de recuperação não confere.")
+        _validar_senha(nova)
+        _definir_senha(conta, nova)
+        conta["provisoria"] = False
+        conta["falhas"], conta["bloqueado_ate"] = 0, 0
+        novo = _sortear_codigo(conta)
+        _gravar(contas)
+        return novo
+
+
+def redefinir(alvo_id: str, quem_id: str, senha_do_dono: str, provisoria: str) -> None:
+    """O dono define uma senha provisória para outra pessoa (esqueceu a dela). No próximo acesso a pessoa
+    escolhe a sua; o dono nunca vê a senha antiga. Também libera a conta se estiver bloqueada."""
+    with _trava:
+        contas = _ler()
+        quem = next((c for c in contas if c["id"] == quem_id), None)
+        alvo = next((c for c in contas if c["id"] == alvo_id), None)
+        if not quem or not alvo:
+            raise ValueError("Conta não encontrada.")
+        if not quem["dono"]:
+            raise ValueError("Só o dono do app pode redefinir a senha de outra pessoa.")
+        if alvo["dono"]:
+            raise ValueError("A senha do dono se troca em Trocar a minha senha ou pelo código de recuperação.")
+        _conferir(contas, quem, senha_do_dono, "A sua senha não confere.")
+        _validar_senha(provisoria)
+        _definir_senha(alvo, provisoria)
+        alvo["provisoria"] = True
+        alvo["falhas"], alvo["bloqueado_ate"] = 0, 0
+        _gravar(contas)
+
+
+def definir_nova_senha(conta_id: str, nova: str) -> None:
+    """Depois de uma redefinição pelo dono: a pessoa, já dentro, escolhe a senha dela."""
+    with _trava:
+        contas = _ler()
+        conta = next((c for c in contas if c["id"] == conta_id), None)
+        if not conta or not conta.get("provisoria"):
+            raise ValueError("Não há senha provisória para trocar.")
+        _validar_senha(nova)
+        _definir_senha(conta, nova)
+        conta["provisoria"] = False
+        _gravar(contas)
 
 
 # ---------------------------------------------------------------- migração do banco de antes das contas

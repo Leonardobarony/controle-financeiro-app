@@ -1,6 +1,6 @@
 # PRD: Vários usuários no mesmo PC (entrada com e-mail e senha, offline)
 
-**Versão:** 0.3 · **Data:** 15/12/2026 · **Status:** fase 1 implementada (15/12/2026); fases 2 a 4 pendentes
+**Versão:** 0.4 · **Data:** 15/12/2026 · **Status:** fases 1 e 2 implementadas (15/12/2026); fases 3 e 4 pendentes
 **App:** Controle Financeiro (`C:\dev\Controle_Financeiro`) · Python + servidor local + SQLite + pywebview
 
 ## 1. Problema
@@ -220,3 +220,13 @@ Diferenças em relação ao texto acima, decididas durante a implementação e a
 - Trocar a própria senha entrou na fase 1 (a redefinição pelo dono, o limite de tentativas e o código de
   recuperação continuam na fase 2; token do Organizze por conta, na fase 3).
 - O banco da conta é criado e migrado uma vez ao entrar (várias chamadas simultâneas disputavam a criação).
+
+## 12. Como a fase 2 ficou (15/12/2026)
+
+- Limite de tentativas **gravado em `usuarios.json`** (decisão 8.3: não zera ao fechar o app): 5 erros, espera de 30 s
+  dobrando até 15 min, por conta. Vale para entrar, trocar a senha, excluir conta, redefinir, gerar código e recuperar.
+- Código de recuperação: 16 caracteres sem 0/O/1/I, só o hash (`scrypt`) fica guardado, mostrado uma vez; é gerado
+  ao criar o dono ou em Configurações (pede a senha). Usá-lo gera outro. Erros de código contam para o bloqueio.
+- O dono redefine a senha de outra pessoa com uma senha provisória; a pessoa escolhe a dela no próximo acesso
+  (diálogo que não fecha). A senha do dono não é redefinida por essa rota.
+- Continua em aberto: logout por inatividade, limite de contas, token do Organizze por conta (fase 3).

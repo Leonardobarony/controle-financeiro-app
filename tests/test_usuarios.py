@@ -157,7 +157,7 @@ def test_sem_banco_antigo_o_dono_comeca_com_banco_novo(pasta):
 
 def test_rotas_exigem_entrar_exceto_as_publicas(pasta):
     publicas = {r for (m, r) in api.PUBLICAS}
-    assert publicas == {"/api/sessao", "/api/dono", "/api/entrar"}
+    assert publicas == {"/api/sessao", "/api/dono", "/api/entrar", "/api/recuperar"}
     from app import servidor
     srv = servidor.iniciar(porta=0, backup=False)
     try:
@@ -313,3 +313,169 @@ def test_conectar_que_falha_nao_deixa_o_arquivo_preso(pasta, monkeypatch):
         db.conectar(alvo)
     alvo.unlink()  # no Windows, falha se a conexão ficou aberta
     assert not alvo.exists()
+
+
+# ---------------------------------------------------------------- fase 2: tentativas, código e redefinição
+@pytest.fixture
+def relogio(monkeypatch):
+    t = {"agora": 1_000_000.0}
+    monkeypatch.setattr(usuarios, "_agora", lambda: t["agora"])
+    return t
+
+
+def errar(email="a@exemplo.test", vezes=1):
+    for _ in range(vezes):
+        with pytest.raises(ErroUsuario):
+            post("/api/entrar", {"email": email, "senha": "errada-errada"})
+
+
+def test_cinco_erros_bloqueiam_a_conta_com_espera_crescente(pasta, relogio):
+    dono()
+    post("/api/sair")
+    errar(vezes=5)
+    with pytest.raises(ErroUsuario, match="Tente de novo em 30 s"):
+        post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-forte-1"})  # nem a senha certa entra
+    relogio["agora"] += 31
+    errar()  # 6º erro: espera dobra
+    with pytest.raises(ErroUsuario, match="60 s"):
+        post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-forte-1"})
+    relogio["agora"] += 61
+    assert post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-forte-1"})["nome"] == "Pessoa A"
+    post("/api/sair")
+    errar(vezes=4)  # o acerto zerou a contagem
+    assert post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-forte-1"})
+
+
+def test_bloqueio_de_uma_conta_nao_trava_as_outras_e_sobrevive_ao_reinicio(pasta, relogio):
+    dono()
+    post("/api/usuarios/cadastrar", {"nome": "Pessoa B", "email": "b@exemplo.test", "senha": "outra-senha-1"})
+    post("/api/sair")
+    errar("b@exemplo.test", 5)
+    assert post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-forte-1"})  # outra conta segue livre
+    post("/api/sair")
+    caminhos.definir_conta(None)  # "fechar e abrir o app": o estado está no arquivo, não na memória
+    with pytest.raises(ErroUsuario, match="Muitas tentativas"):
+        post("/api/entrar", {"email": "b@exemplo.test", "senha": "outra-senha-1"})
+
+
+def test_a_espera_tem_teto(pasta, relogio):
+    dono()
+    post("/api/sair")
+    for _ in range(12):
+        relogio["agora"] += 10_000
+        errar()
+    conta = json.loads((pasta / "usuarios.json").read_text(encoding="utf-8"))["contas"][0]
+    assert conta["bloqueado_ate"] - relogio["agora"] == usuarios.ESPERA_MAX
+
+
+def test_senha_errada_ao_trocar_ou_excluir_tambem_conta(pasta, relogio):
+    dono()
+    for _ in range(5):
+        with pytest.raises(ErroUsuario):
+            post("/api/usuarios/senha", {"atual": "errada-errada", "nova": "nova-senha-1"})
+    with pytest.raises(ErroUsuario, match="Muitas tentativas"):
+        post("/api/usuarios/senha", {"atual": "senha-forte-1", "nova": "nova-senha-1"})
+
+
+def test_dono_recebe_codigo_de_recuperacao_so_o_hash_fica_guardado(pasta):
+    r = dono()
+    codigo = r["codigo_recuperacao"]
+    assert len(codigo.replace("-", "")) == 16 and codigo.count("-") == 3
+    texto = (pasta / "usuarios.json").read_text(encoding="utf-8")
+    assert codigo not in texto and codigo.replace("-", "") not in texto
+    assert api.ROTAS[("GET", "/api/sessao")](None, {}, None)["usuario"]["tem_codigo"] is True
+
+
+def test_dono_esqueceu_a_senha_recupera_com_o_codigo_e_ganha_outro(pasta):
+    codigo = dono()["codigo_recuperacao"]
+    post("/api/sair")
+    r = post("/api/recuperar", {"email": "a@exemplo.test", "codigo": codigo.lower().replace("-", " "), "nova": "senha-nova-99"})
+    novo = r["codigo_recuperacao"]
+    assert novo != codigo
+    with pytest.raises(ErroUsuario):
+        post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-forte-1"})
+    assert post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-nova-99"})["dono"]
+    post("/api/sair")
+    with pytest.raises(ErroUsuario, match="código"):  # o código usado não vale mais
+        post("/api/recuperar", {"email": "a@exemplo.test", "codigo": codigo, "nova": "outra-qualquer-1"})
+    post("/api/recuperar", {"email": "a@exemplo.test", "codigo": novo, "nova": "mais-uma-senha-1"})
+
+
+def test_codigo_errado_conta_tentativa_e_senha_nova_precisa_ser_valida(pasta, relogio):
+    codigo = dono()["codigo_recuperacao"]
+    post("/api/sair")
+    with pytest.raises(ErroUsuario, match="8"):
+        post("/api/recuperar", {"email": "a@exemplo.test", "codigo": codigo, "nova": "curta"})
+    for _ in range(5):
+        with pytest.raises(ErroUsuario):
+            post("/api/recuperar", {"email": "a@exemplo.test", "codigo": "AAAA-AAAA-AAAA-AAAA", "nova": "senha-nova-99"})
+    with pytest.raises(ErroUsuario, match="Muitas tentativas"):
+        post("/api/recuperar", {"email": "a@exemplo.test", "codigo": codigo, "nova": "senha-nova-99"})
+
+
+def test_recuperar_so_vale_para_o_dono(pasta):
+    dono()
+    post("/api/usuarios/cadastrar", {"nome": "Pessoa B", "email": "b@exemplo.test", "senha": "outra-senha-1"})
+    post("/api/sair")
+    with pytest.raises(ErroUsuario, match="código"):
+        post("/api/recuperar", {"email": "b@exemplo.test", "codigo": "AAAA-AAAA-AAAA-AAAA", "nova": "senha-nova-99"})
+
+
+def test_gerar_novo_codigo_exige_a_senha_e_invalida_o_anterior(pasta):
+    antigo = dono()["codigo_recuperacao"]
+    with pytest.raises(ErroUsuario, match="senha"):
+        post("/api/usuarios/codigo", {"senha": "errada-errada"})
+    novo = post("/api/usuarios/codigo", {"senha": "senha-forte-1"})["codigo_recuperacao"]
+    post("/api/sair")
+    with pytest.raises(ErroUsuario, match="código"):
+        post("/api/recuperar", {"email": "a@exemplo.test", "codigo": antigo, "nova": "senha-nova-99"})
+    post("/api/recuperar", {"email": "a@exemplo.test", "codigo": novo, "nova": "senha-nova-99"})
+
+
+def test_gerar_codigo_so_para_o_dono(pasta):
+    dono()
+    post("/api/usuarios/cadastrar", {"nome": "Pessoa B", "email": "b@exemplo.test", "senha": "outra-senha-1"})
+    post("/api/sair")
+    post("/api/entrar", {"email": "b@exemplo.test", "senha": "outra-senha-1"})
+    with pytest.raises(ErroUsuario, match="dono"):
+        post("/api/usuarios/codigo", {"senha": "outra-senha-1"})
+
+
+def test_dono_redefine_a_senha_de_outra_pessoa_e_ela_escolhe_a_sua(pasta, relogio):
+    dono()
+    b = post("/api/usuarios/cadastrar", {"nome": "Pessoa B", "email": "b@exemplo.test", "senha": "outra-senha-1"})
+    post("/api/sair")
+    errar("b@exemplo.test", 5)  # bloqueada: a redefinição também libera
+    post("/api/entrar", {"email": "a@exemplo.test", "senha": "senha-forte-1"})
+    with pytest.raises(ErroUsuario, match="senha"):
+        post("/api/usuarios/redefinir", {"id": b["id"], "senha": "errada-errada", "nova": "provisoria-1"})
+    post("/api/usuarios/redefinir", {"id": b["id"], "senha": "senha-forte-1", "nova": "provisoria-1"})
+    post("/api/sair")
+    with pytest.raises(ErroUsuario):
+        post("/api/entrar", {"email": "b@exemplo.test", "senha": "outra-senha-1"})  # a antiga não vale
+    u = post("/api/entrar", {"email": "b@exemplo.test", "senha": "provisoria-1"})
+    assert u["trocar_senha"] is True
+    post("/api/usuarios/nova_senha", {"nova": "a-minha-senha-1"})
+    post("/api/sair")
+    assert post("/api/entrar", {"email": "b@exemplo.test", "senha": "a-minha-senha-1"})["trocar_senha"] is False
+    with pytest.raises(ErroUsuario):  # sem senha provisória, a rota não vale
+        post("/api/usuarios/nova_senha", {"nova": "qualquer-coisa-1"})
+
+
+def test_so_o_dono_redefine_e_a_senha_do_dono_nao_e_redefinida_por_aqui(pasta):
+    a = dono()
+    b = post("/api/usuarios/cadastrar", {"nome": "Pessoa B", "email": "b@exemplo.test", "senha": "outra-senha-1"})
+    with pytest.raises(ErroUsuario, match="dono"):
+        post("/api/usuarios/redefinir", {"id": a["id"], "senha": "senha-forte-1", "nova": "provisoria-1"})
+    post("/api/sair")
+    post("/api/entrar", {"email": "b@exemplo.test", "senha": "outra-senha-1"})
+    with pytest.raises(ErroUsuario, match="dono"):
+        post("/api/usuarios/redefinir", {"id": b["id"], "senha": "outra-senha-1", "nova": "provisoria-1"})
+
+
+def test_arquivo_de_contas_nao_guarda_senha_nem_codigo_em_texto(pasta, relogio):
+    codigo = dono()["codigo_recuperacao"]
+    errar(vezes=0)
+    texto = (pasta / "usuarios.json").read_text(encoding="utf-8")
+    for segredo in ("senha-forte-1", codigo, codigo.replace("-", "")):
+        assert segredo not in texto

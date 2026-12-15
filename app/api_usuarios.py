@@ -33,7 +33,7 @@ def _entrar_como(u: dict) -> dict:
 def sessao(con, params, corpo):
     u = _quem()
     # a tela de entrada mostra quem pode entrar (nome e e-mail, nunca a senha): uso doméstico, no mesmo PC
-    return {"usuario": u, "contas": [] if u else usuarios.listar(),
+    return {"usuario": u, "contas": [] if u else [{k: c[k] for k in ("id", "nome", "email", "dono")} for c in usuarios.listar()],
             "primeira_abertura": not usuarios.existe_alguma(),
             "banco_antigo": usuarios.tem_banco_antigo(), "senha_min": usuarios.SENHA_MIN}
 
@@ -44,7 +44,17 @@ def cadastrar_dono(con, params, c):
         u = usuarios.cadastrar_dono(c.get("nome"), c.get("email"), c.get("senha"))
     except ValueError as e:
         raise ErroUsuario(str(e))
-    return _entrar_como(u)
+    codigo = u.pop("codigo_recuperacao")
+    return {**_entrar_como(u), "codigo_recuperacao": codigo}
+
+
+@rota("POST", "/api/recuperar", publica=True)
+def recuperar(con, params, c):
+    try:
+        codigo = usuarios.recuperar_dono(c.get("email"), c.get("codigo"), c.get("nova"))
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+    return {"ok": True, "codigo_recuperacao": codigo}
 
 
 @rota("POST", "/api/entrar", publica=True)
@@ -103,3 +113,38 @@ def excluir(con, params, c):
     if saiu:
         caminhos.definir_conta(None)
     return {"ok": True, "saiu": saiu}
+
+
+@rota("POST", "/api/usuarios/codigo")
+def gerar_codigo(con, params, c):
+    u = _quem()
+    if not u:
+        raise ErroUsuario("Entre com a sua conta.")
+    try:
+        return {"codigo_recuperacao": usuarios.gerar_codigo(u["id"], c.get("senha"))}
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+
+
+@rota("POST", "/api/usuarios/redefinir")
+def redefinir(con, params, c):
+    u = _quem()
+    if not u:
+        raise ErroUsuario("Entre com a sua conta.")
+    try:
+        usuarios.redefinir(c.get("id"), u["id"], c.get("senha"), c.get("nova"))
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+    return {"ok": True}
+
+
+@rota("POST", "/api/usuarios/nova_senha")
+def nova_senha(con, params, c):
+    u = _quem()
+    if not u:
+        raise ErroUsuario("Entre com a sua conta.")
+    try:
+        usuarios.definir_nova_senha(u["id"], c.get("nova"))
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+    return {"ok": True}

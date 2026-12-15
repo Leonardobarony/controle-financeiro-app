@@ -4,6 +4,16 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Contas: limite de tentativas, código de recuperação e redefinição de senha
+- Depois de 5 erros seguidos de senha, a conta espera 30 s, dobrando a cada erro até 15 min. A conta de
+  outra pessoa não trava e a contagem fica no arquivo (fechar o app não zera). Senha errada ao trocar a
+  senha, excluir conta ou redefinir também conta.
+- O dono tem um código de recuperação (16 caracteres, mostrado uma única vez; só uma marca dele fica
+  guardada). É gerado ao criar a conta e, para quem já tem conta, em Configurações > Pessoas. Na tela de
+  senha do dono, "Esqueci a minha senha" troca a senha com o código, que deixa de valer e é substituído.
+- O dono redefine a senha de outra pessoa (senha provisória, pede a senha do dono): a pessoa é obrigada a
+  escolher a dela ao entrar e a conta é desbloqueada.
+
 ### Várias pessoas no mesmo computador (contas com e-mail e senha)
 - O app abre bloqueado: cada pessoa entra com a própria conta (nome, e-mail e senha, offline) e vê só os
   próprios dados. Cada conta tem o próprio banco e os próprios backups, em `usuarios\<id>`.

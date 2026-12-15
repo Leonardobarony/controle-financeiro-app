@@ -32,15 +32,56 @@ async function entrarCom(corpo, caminho, erro, ok) {
   try {
     const u = await api(caminho, { json: corpo });
     if (u.id) localStorage.setItem("cf_ultimo_acesso", u.id);
-    sessionStorage.clear(); // filtro, avisos do dia: nada da pessoa anterior
-    location.hash = "#inicio";
-    location.reload();
+    const abrirApp = () => {
+      sessionStorage.clear(); // filtro, avisos do dia: nada da pessoa anterior
+      location.hash = "#inicio";
+      location.reload();
+    };
+    if (u.codigo_recuperacao) telaCodigo(u.codigo_recuperacao, abrirApp, "Conta criada"); // o dono guarda o código antes de seguir
+    else abrirApp();
     return u;
   } catch (e) {
     erro.textContent = e.message;
     erro.hidden = false;
     ok.disabled = false;
   }
+}
+
+/** Código de recuperação do dono: aparece uma única vez, então só segue depois de "Guardei". */
+function htmlCodigo(codigo, titulo) {
+  return `<h1>${esc(titulo)}</h1>
+      <p class="sub">Este é o seu <b>código de recuperação</b>. Se você esquecer a senha, é ele que deixa você escolher outra. O app não guarda o código, só uma marca dele: <b>ele não aparece de novo</b>.</p>
+      <div class="codigo-rec" id="codigoRec" aria-label="Código de recuperação">${esc(codigo)}</div>
+      <div class="acoes"><button type="button" id="btCopiarCodigo">Copiar</button><span class="muted" id="copiado" role="status"></span></div>
+      <p class="muted">Anote ou imprima e guarde fora do computador (cofre, gaveta). Quem tiver o código e o seu e-mail consegue trocar a sua senha.</p>
+      <label class="marca-ok"><input type="checkbox" id="guardei"> Guardei o código num lugar seguro</label>`;
+}
+function ligarCodigo(raiz, codigo) {
+  $("#btCopiarCodigo", raiz).onclick = async () => {
+    try { await navigator.clipboard.writeText(codigo); $("#copiado", raiz).textContent = "Copiado."; }
+    catch { $("#copiado", raiz).textContent = "Não consegui copiar: anote o código."; }
+  };
+}
+function telaCodigo(codigo, continuar, titulo = "Guarde o código de recuperação") {
+  const box = $("#entrada");
+  box.hidden = false;
+  document.body.classList.add("sem-entrada");
+  box.innerHTML = `<div class="cartao-entrada">${MARCA_ENTRADA}${htmlCodigo(codigo, titulo)}
+      <button class="primario" id="btContinuar" disabled>Continuar</button></div>`;
+  ligarCodigo(box, codigo);
+  $("#guardei", box).onchange = (e) => { $("#btContinuar", box).disabled = !e.target.checked; };
+  $("#btContinuar", box).onclick = continuar;
+}
+function dialogoCodigo(codigo, titulo) {
+  const dlg = $("#dlgGlobal");
+  dlg.innerHTML = `<div class="dlg-conta">${htmlCodigo(codigo, titulo)}
+      <div class="acoes fim"><button class="primario" id="btFecharCodigo" disabled>Fechar</button></div></div>`;
+  ligarCodigo(dlg, codigo);
+  $("#guardei", dlg).onchange = (e) => { $("#btFecharCodigo", dlg).disabled = !e.target.checked; };
+  $("#btFecharCodigo", dlg).onclick = () => dlg.close();
+  dlg.oncancel = (e) => e.preventDefault(); // só fecha depois de "Guardei"
+  dlg.addEventListener("close", () => { dlg.oncancel = null; }, { once: true }); // os outros diálogos voltam a fechar com Esc
+  dlg.showModal();
 }
 
 const MARCA_ENTRADA = '<div class="marca"><span class="monograma" aria-hidden="true">CF</span><b>Controle Financeiro</b></div>';
@@ -83,15 +124,46 @@ function telaEscolha(s) {
         ${campoSenha("enSenha", "Senha")}
         <p class="neg" id="enErro" role="alert" hidden></p>
         <button class="primario" id="enOk" type="submit">Entrar</button>
+        ${c.dono ? '<button type="button" class="link" id="enEsqueci">Esqueci a minha senha</button>'
+          : '<p class="muted centro">Esqueceu a senha? Peça ao dono do app para redefinir.</p>'}
         ${contas.length > 1 ? '<button type="button" class="link" id="enOutra">Entrar como outra pessoa</button>' : ""}
       </form>`;
     ligarVerSenha(box);
     $("#enSenha", box).focus();
     const outra = $("#enOutra", box);
     if (outra) outra.onclick = escolher;
+    const esqueci = $("#enEsqueci", box);
+    if (esqueci) esqueci.onclick = () => recuperar(c);
     $("#formEntrada", box).onsubmit = (ev) => {
       ev.preventDefault();
       entrarCom({ email: c.email, senha: $("#enSenha", box).value }, "/api/entrar", $("#enErro", box), $("#enOk", box));
+    };
+  };
+  // dono que esqueceu a senha: o código de recuperação deixa escolher outra (e vem um código novo)
+  const recuperar = (c) => {
+    box.innerHTML = `<form class="cartao-entrada" id="formRec" novalidate>
+        ${MARCA_ENTRADA}
+        <h1>Recuperar a senha</h1>
+        ${cartaoPessoa(c, "div")}
+        <label class="campo">Código de recuperação<input id="rcCodigo" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" spellcheck="false"></label>
+        ${campoSenha("rcNova", "Nova senha", "new-password")}
+        <p class="muted">Sem o código, só é possível recuperar os dados por um backup (veja a Ajuda).</p>
+        <p class="neg" id="rcErro" role="alert" hidden></p>
+        <button class="primario" id="rcOk" type="submit">Trocar a senha</button>
+        <button type="button" class="link" id="rcVoltar">Voltar</button>
+      </form>`;
+    ligarVerSenha(box);
+    $("#rcCodigo", box).focus();
+    $("#rcVoltar", box).onclick = () => senhaDe(c);
+    $("#formRec", box).onsubmit = async (ev) => {
+      ev.preventDefault();
+      const erro = $("#rcErro", box), ok = $("#rcOk", box);
+      erro.hidden = true;
+      ok.disabled = true;
+      try {
+        const r = await api("/api/recuperar", { json: { email: c.email, codigo: $("#rcCodigo", box).value, nova: $("#rcNova", box).value } });
+        telaCodigo(r.codigo_recuperacao, () => senhaDe(c), "Senha trocada: guarde o novo código");
+      } catch (e) { erro.textContent = e.message; erro.hidden = false; ok.disabled = false; }
     };
   };
   const escolher = () => {
@@ -120,6 +192,7 @@ window.CF_SESSAO = (async () => {
   if (s.usuario) {
     USUARIO = s.usuario;
     mostrarContaLateral();
+    if (USUARIO.trocar_senha) dialogoNovaSenha();
     return s.usuario;
   }
   telaEntrada(s);
@@ -134,6 +207,34 @@ function mostrarContaLateral() {
     <span class="quem"><b>${esc(USUARIO.nome)}</b></span>
     <button type="button" class="mini" id="btSairLateral">Sair</button>`;
   $("#btSairLateral").onclick = sair;
+}
+
+/** Depois de o dono redefinir a senha: a pessoa escolhe a dela antes de usar o app (não dá para fechar). */
+function dialogoNovaSenha() {
+  const dlg = $("#dlgGlobal");
+  dlg.innerHTML = `<form method="dialog" class="dlg-conta" id="formNova" novalidate>
+      <h2>Escolha a sua senha</h2>
+      <p>O dono do app definiu uma senha provisória para você. Escolha agora a sua, que só você conhece.</p>
+      ${campoSenha("nvSenha", "Nova senha", "new-password")}
+      <p class="muted">Pelo menos 8 caracteres.</p>
+      <p class="neg" id="nvErro" role="alert" hidden></p>
+      <div class="acoes fim"><button type="button" id="nvSair">Sair</button><button class="primario" type="submit">Salvar a senha</button></div>
+    </form>`;
+  ligarVerSenha(dlg);
+  dlg.oncancel = (e) => e.preventDefault();
+  $("#nvSair", dlg).onclick = sair;
+  $("#formNova", dlg).onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      await api("/api/usuarios/nova_senha", { json: { nova: $("#nvSenha", dlg).value } });
+      USUARIO.trocar_senha = false;
+      dlg.oncancel = null;
+      dlg.close();
+      avisar("Senha definida.");
+    } catch (e) { const er = $("#nvErro", dlg); er.textContent = e.message; er.hidden = false; }
+  };
+  dlg.showModal();
+  $("#nvSenha", dlg).focus();
 }
 
 async function sair() {
@@ -214,6 +315,57 @@ function dialogoExcluir(alvo) {
   $("#exEmail", dlg).focus();
 }
 
+/** O dono define uma senha provisória para quem esqueceu a dela. */
+function dialogoRedefinir(alvo) {
+  const dlg = $("#dlgGlobal");
+  dlg.innerHTML = `<form method="dialog" class="dlg-conta" id="formRedef" novalidate>
+      <h2>Redefinir a senha de ${esc(alvo.nome)}</h2>
+      <p>Defina uma senha provisória e passe para a pessoa. No próximo acesso ela escolhe a dela, e você não vê a senha nova.</p>
+      ${campoSenha("rdNova", "Senha provisória", "new-password")}
+      ${campoSenha("rdSenha", "A sua senha (do dono)")}
+      <p class="neg" id="rdErro" role="alert" hidden></p>
+      <div class="acoes fim"><button type="button" id="rdCancelar">Cancelar</button><button class="primario" type="submit">Redefinir</button></div>
+    </form>`;
+  ligarVerSenha(dlg);
+  $("#rdCancelar", dlg).onclick = () => dlg.close();
+  $("#formRedef", dlg).onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      await api("/api/usuarios/redefinir", { json: { id: alvo.id, nova: $("#rdNova", dlg).value, senha: $("#rdSenha", dlg).value } });
+      dlg.close();
+      avisar(`Senha de ${alvo.nome} redefinida. Ela escolhe a nova ao entrar.`);
+    } catch (e) { const er = $("#rdErro", dlg); er.textContent = e.message; er.hidden = false; }
+  };
+  dlg.showModal();
+  $("#rdNova", dlg).focus();
+}
+
+/** Gera (ou troca) o código de recuperação do dono; pede a senha e mostra o código uma vez. */
+function dialogoGerarCodigo() {
+  const dlg = $("#dlgGlobal");
+  dlg.innerHTML = `<form method="dialog" class="dlg-conta" id="formCod" novalidate>
+      <h2>Gerar código de recuperação</h2>
+      <p>Se já existir um código, ele deixa de valer.</p>
+      ${campoSenha("cdSenha", "A sua senha")}
+      <p class="neg" id="cdErro" role="alert" hidden></p>
+      <div class="acoes fim"><button type="button" id="cdCancelar">Cancelar</button><button class="primario" type="submit">Gerar código</button></div>
+    </form>`;
+  ligarVerSenha(dlg);
+  $("#cdCancelar", dlg).onclick = () => dlg.close();
+  $("#formCod", dlg).onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      const r = await api("/api/usuarios/codigo", { json: { senha: $("#cdSenha", dlg).value } });
+      USUARIO.tem_codigo = true;
+      dlg.close();
+      dialogoCodigo(r.codigo_recuperacao, "Novo código de recuperação");
+      painelPessoas($("#conteudo"));
+    } catch (e) { const er = $("#cdErro", dlg); er.textContent = e.message; er.hidden = false; }
+  };
+  dlg.showModal();
+  $("#cdSenha", dlg).focus();
+}
+
 /** Configurações: pessoas do app (só o dono vê e cadastra). */
 async function painelPessoas(el) {
   if (!USUARIO) return;
@@ -231,8 +383,13 @@ async function painelPessoas(el) {
   const lista = await api("/api/usuarios");
   caixa.innerHTML = `<h2>Pessoas</h2>${meu}
     <div class="tabela"><table><thead><tr><th>Nome</th><th>E-mail</th><th class="col-acoes"></th></tr></thead><tbody>
-      ${lista.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td class="col-acoes">${u.dono ? '<span class="etiqueta">dono</span>' : `<button type="button" class="mini perigo" data-excluir="${esc(u.id)}" aria-label="Excluir a conta de ${esc(u.nome)}">Excluir</button>`}</td></tr>`).join("")}
+      ${lista.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td class="col-acoes">${u.dono ? '<span class="etiqueta">dono</span>' : `<button type="button" class="mini" data-redefinir="${esc(u.id)}" aria-label="Redefinir a senha de ${esc(u.nome)}">Redefinir senha</button> <button type="button" class="mini perigo" data-excluir="${esc(u.id)}" aria-label="Excluir a conta de ${esc(u.nome)}">Excluir</button>`}</td></tr>`).join("")}
     </tbody></table></div>
+    <h3>Código de recuperação</h3>
+    <p class="${USUARIO.tem_codigo ? "muted" : ""}">${USUARIO.tem_codigo
+      ? "Você tem um código de recuperação. Se perder o papel, gere outro (o anterior deixa de valer)."
+      : "<b>Você ainda não tem um código de recuperação.</b> Sem ele, se esquecer a senha só um backup recupera os seus dados."}
+      <button type="button" class="mini ${USUARIO.tem_codigo ? "" : "primario"}" id="btGerarCodigo">Gerar ${USUARIO.tem_codigo ? "novo código" : "o código"}</button></p>
     <h3>Cadastrar outra pessoa</h3>
     <form class="linha-campos" id="formPessoa" novalidate>
       <label class="campo">Nome<input id="pnNome" maxlength="60" autocomplete="off"></label>
@@ -243,6 +400,8 @@ async function painelPessoas(el) {
     <p class="muted">Cada pessoa vê só os próprios dados e pode trocar a senha depois de entrar.</p>`;
   ligarVerSenha(caixa);
   $("#btMinhaSenha", caixa).onclick = dialogoSenha;
+  caixa.querySelectorAll("[data-redefinir]").forEach((b) => b.onclick = () => dialogoRedefinir(lista.find((u) => u.id === b.dataset.redefinir)));
+  $("#btGerarCodigo", caixa).onclick = dialogoGerarCodigo;
   caixa.querySelectorAll("[data-excluir]").forEach((b) => b.onclick = () => dialogoExcluir(lista.find((u) => u.id === b.dataset.excluir)));
   $("#formPessoa", caixa).onsubmit = async (ev) => {
     ev.preventDefault();
