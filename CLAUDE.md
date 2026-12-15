@@ -97,6 +97,10 @@ Onde a skill divergir deste arquivo, vale este arquivo:
   cabeçalho `X-Arquivo`); a fatura vai em JSON com `arquivo: {nome, b64}`.
 - `app/analises.py`: tela Análises (regras do dashboard do organizze-app reescritas; base previsto/realizado; exportação Excel).
 - `app/mes.py`: Controle Semanal (`contas_mes` gerado do orçamento; só linhas "a pagar" são atualizadas). `app/faturas.py`: Organizze e mês da fatura. `app/importar_fatura.py`: fatura por CSV/XLSX e digitada à mão; `app/fatura_modelo.py`: modelo de Excel por cartão. `app/painel.py`: Estilo de vida e Início. `app/backup.py`: backup diário (30), pasta extra opcional (7), restauração, cópias antes de importar planilha (Desfazer, `importacao_reversivel`) e Excel.
+- Organizze: `app/organizze_api.py` (cliente só leitura, cópia adaptada), `app/credenciais.py`
+  (keyring, serviço `ControleFinanceiro.Organizze`) e `app/api_organizze.py` (Configurações e
+  atualização das faturas). `app/caminhos.py` resolve a pasta de dados (`CF_DADOS`) e `app/texto.py`
+  normaliza nomes (sem acento/maiúsculas) para comparação.
 - Migrações são divididas por `;`: não use `;` dentro de textos nem em comentário no fim da linha
   (linhas inteiras de comentário são removidas antes).
 - GET também grava: o servidor chama `importar_fatura.completar_fixas` antes de **toda** rota
