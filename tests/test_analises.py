@@ -64,20 +64,34 @@ def test_previsto_cada_item_onde_e_pago(con, base):
     assert origem == {"Agua": "Conta corrente", "Futebol": "Conta corrente", "Mercado": "Cartao A"}  # sem investimentos
 
 
-def test_realizado_vem_do_organizze(con, base):
-    con.executemany("INSERT INTO lancamentos_conta VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
-        (1, "2030-03-05", "Salario", 150000, "Salario", "Receitas", 1, 0, 0, None),
-        (2, "2030-03-10", "Agua", -11000, "Casa", "Casa", 0, 0, 0, None),          # futuro/não pago também conta
-        (3, "2030-03-12", "Aporte", -40000, "Reserva", "Investimentos", 1, 0, 0, None),
-        (4, "2030-03-10", "Pagto fatura", -48000, None, None, 1, 1, 0, None),   # pagamento de fatura: fora
-        (5, "2030-03-15", "Transf", -5000, None, None, 1, 0, 1, None),          # transferência: fora
-        (6, "2030-04-01", "Outro mes", -999, "Casa", "Casa", 1, 0, 0, None),
-    ])
+def _pagar(con, item_id, valor, ano=2030, mes=3):
+    m.gerar_mes(con, ano, mes)
+    con.execute("UPDATE contas_mes SET status = 'pago', valor_pago_cents = ?, data_pagamento = ? "
+                "WHERE item_id = ? AND ano = ? AND mes = ?", (valor, f"{ano}-{mes:02d}-10", item_id, ano, mes))
+
+
+def test_realizado_vem_do_proprio_app(con, base):
+    _pagar(con, base["renda"], 150000)       # recebida com valor diferente do previsto
+    _pagar(con, base["agua"], 11000)
+    _pagar(con, base["reserva"], 40000)      # investimento pago
+    # Futebol continua "a pagar": não conta. Mercado é do cartão: o gasto lançado à mão não soma de novo.
+    from app import painel
+    painel.lancar_gasto(con, base["mercado"], 2030, 3, 1, 20000)
+    # item fora do Controle Semanal e fora do cartão: vale o gasto lançado
+    passeio = novo_item(con, "Passeio", "estilo_vida", ["50"] * 12, forma_pagamento="pix", aparece_semanal=False)
+    painel.lancar_gasto(con, passeio, 2030, 3, 2, 7000)
     r = an.calcular(con, "2030-03", 1, "realizado")
     mar = r["mensal"][0]
-    assert (mar["receita"], mar["consumo"], mar["investimentos"], mar["faturas"]) == (150000, 11000, 40000, 48000)
-    assert mar["resultado"] == 150000 - (11000 + 40000 + 48000)
-    assert mar["poupanca_pct"] == round((150000 - 11000 - 48000) * 100 / 150000, 1)
+    assert (mar["receita"], mar["consumo"], mar["investimentos"], mar["faturas"]) == (150000, 11000 + 7000, 40000, 48000)
+    assert mar["resultado"] == 150000 - (18000 + 40000 + 48000)
+    assert mar["poupanca_pct"] == round((150000 - 18000 - 48000) * 100 / 150000, 1)
+
+
+def test_realizado_sem_nada_pago_fica_vazio(con, base):
+    r = an.calcular(con, "2030-05", 1, "realizado")   # nenhuma conta marcada, sem fatura em maio
+    assert r["periodo"]["meses"] == ["2030-05"]
+    assert (r["mensal"][0]["receita"], r["mensal"][0]["consumo"], r["mensal"][0]["faturas"]) == (0, 0, 0)
+    assert r["lancamentos"] == []
 
 
 def test_tabela_de_cartoes_tipos_limite_e_divergencia(con, base):
@@ -144,38 +158,31 @@ def test_exportar_excel_das_analises(con, base, tmp_path):
     assert wb["Compras"].max_row == 4
 
 
-def test_categorias_e_orcamento_do_organizze(con, base):
-    from app import faturas
-    from tests.test_faturas import APIFalsa
-    api_f = APIFalsa()
-    api_f.cartoes = lambda: []
-    api_f.categorias = lambda: [{"id": 1, "name": "Mercado"}, {"id": 2, "name": "Educacao"},
-                                {"id": 9, "name": "Investimentos"}, {"id": 10, "name": "Poupanca", "parent_id": 9}]
-    api_f.transacoes = lambda ini, fim: [
-        {"id": 1, "date": "2030-03-05", "description": "Feira", "amount_cents": -8000, "category_id": 1, "paid": True},
-        {"id": 2, "date": "2030-03-07", "description": "Curso", "amount_cents": -50000, "category_id": 2, "paid": False},
-        {"id": 3, "date": "2030-03-08", "description": "Aporte", "amount_cents": -30000, "category_id": 10},
-        {"id": 4, "date": "2030-03-10", "description": "Pagto fatura", "amount_cents": -48000, "paid_credit_card_id": 7},
-        {"id": 5, "date": "2030-03-11", "description": "Transf", "amount_cents": -1000, "oposite_transaction_id": 99},
-        {"id": 6, "date": "2030-03-12", "description": "Salario", "amount_cents": 200000, "category_id": 1},
-        {"id": 7, "date": "2030-03-13", "description": "Compra cartao", "amount_cents": -999, "credit_card_id": 5},
-    ] if ini.startswith("2030-03") else []
-    api_f.orcamentos = lambda ano: [
-        {"date": "2030-03-01", "category_id": 1, "activity_type": 0, "amount_in_cents": 60000},
-        {"date": "2030-03-01", "category_id": 2, "activity_type": 0, "amount_in_cents": 10000},
-        {"date": "2030-03-01", "category_id": 1, "activity_type": 1, "amount_in_cents": 99999},  # receita: fora
-    ] if ano == 2030 else []
-    faturas.sincronizar(con, api_f, hoje=date(2030, 3, 2))
+def test_categorias_do_app_orcado_x_realizado(con, base):
+    from app import categorias, painel
+    casa, lazer, mercado = (categorias.criar(con, n) for n in ("Casa", "Lazer", "Mercado"))
+    ligar = lambda item, cat: con.execute("UPDATE itens SET categoria_id = ? WHERE id = ?", (cat, item))
+    ligar(base["agua"], casa); ligar(base["futebol"], lazer); ligar(base["mercado"], mercado)
+    passeio = novo_item(con, "Passeio", "estilo_vida", ["50"] * 12, forma_pagamento="pix", aparece_semanal=False,
+                        categoria_id=lazer)
+    painel.lancar_gasto(con, passeio, 2030, 3, 2, 7000)
+    _pagar(con, base["agua"], 11000)
+    # categoria que vem no arquivo do banco: ligada a uma nossa, a outra ignorada, a terceira sem ligação
+    for cat_banco, cid, ign in (("Mercado", mercado, 0), ("Casa", casa, 0), ("Assinaturas", None, 1)):
+        con.execute("INSERT INTO categoria_item (categoria, categoria_id, ignorar) VALUES (?, ?, ?)", (cat_banco, cid, ign))
+    con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, categoria, origem_id) "
+                "SELECT id, cartao_id, '2030-02-20', 'Avulsa', 1000, NULL, 'zz' FROM faturas WHERE mes = 3")
     r = an.calcular(con, "2030-03", 1, "realizado")
-    conta = [x for x in r["lancamentos"] if x["origem"] == "Conta corrente"]
-    assert sorted((x["descricao"], x["valor"]) for x in conta) == [("Curso", 50000), ("Feira", 8000)]
-    cartao = [x for x in r["lancamentos"] if x["origem"] == "Cartao A"]
-    assert sum(x["valor"] for x in cartao) == 47000               # compras da fatura de março
-    orc = {o["categoria"]: o for o in r["orcamento_org"]}
-    assert (orc["Mercado"]["orcado"], orc["Mercado"]["planejado"]) == (60000, 8000 + 30000)  # conta + cartão
-    assert (orc["Educacao"]["orcado"], orc["Educacao"]["planejado"]) == (10000, 50000)
-    assert r["tem_organizze"] is True
-
+    cat = {x["categoria"]: x for x in r["categorias_orc"]}
+    assert (cat["Casa"]["orcado"], cat["Casa"]["realizado"]) == (10000, 11000 + 12000)       # conta paga + compra ligada
+    assert (cat["Mercado"]["orcado"], cat["Mercado"]["realizado"]) == (40000, 30000)         # orçado do cartão x compra
+    assert (cat["Lazer"]["orcado"], cat["Lazer"]["realizado"]) == (6000 + 5000, 7000)        # Futebol + Passeio
+    assert cat["Sem categoria"]["realizado"] == 1000 and "Assinaturas" not in cat            # ignorada nem aparece
+    assert {x["categoria"] for x in r["lancamentos"]} == {"Casa", "Mercado", "Lazer", "Sem categoria"}
+    prev = an.calcular(con, "2030-03", 1, "previsto")  # previsto: ranking por categoria, itens como descrição
+    assert {(x["categoria"], x["descricao"]) for x in prev["lancamentos"]} == {
+        ("Casa", "Agua"), ("Lazer", "Futebol"), ("Lazer", "Passeio"), ("Mercado", "Mercado")}
+    assert {x["categoria"]: x["realizado"] for x in prev["categorias_orc"]} == {x["categoria"]: x["realizado"] for x in r["categorias_orc"]}
 
 
 def test_meses_sem_dados_nao_aparecem(con, base):
@@ -201,3 +208,18 @@ def test_previsto_ignora_meses_que_so_tem_fatura_real(con, base):
     real = an.calcular(con, "2030-03", 2, "realizado")
     assert real["periodo"]["meses"] == ["2030-03"]
     assert {c["mes"] for c in real["compras"]} == {"2030-03"}
+
+
+def test_investimentos_entram_no_orcado_x_realizado_mas_nao_no_ranking(con, base):
+    from app import categorias
+    inv = categorias.criar(con, "Investimentos")
+    con.execute("UPDATE itens SET categoria_id = ? WHERE id = ?", (inv, base["reserva"]))
+    con.execute("INSERT INTO categoria_item (categoria, categoria_id) VALUES ('Aplicacao', ?)", (inv,))
+    _pagar(con, base["reserva"], 35000)
+    con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, categoria, origem_id) "
+                "SELECT id, cartao_id, '2030-02-20', 'Capitalizacao', 7751, 'Aplicacao', 'cap' FROM faturas WHERE mes = 3")
+    r = an.calcular(con, "2030-03", 1, "realizado")
+    cat = {x["categoria"]: x for x in r["categorias_orc"]}
+    assert (cat["Investimentos"]["orcado"], cat["Investimentos"]["realizado"]) == (30000, 35000 + 7751)  # conta paga + cartão
+    assert "Reserva" not in {x["descricao"] for x in r["lancamentos"]}      # investimento pago não vai para o ranking
+    assert r["mensal"][0]["investimentos"] == 35000                         # e o total de investimentos não mudou

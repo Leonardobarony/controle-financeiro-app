@@ -38,18 +38,18 @@ def ver_ligacoes(con, params, c):
 
 @rota("POST", "/api/ligacoes/salvar")
 def salvar_ligacoes(con, params, c):
-    itens_ok = {r[0] for r in con.execute("SELECT id FROM itens WHERE grupo = 'estilo_vida'")}
+    ok = {r[0] for r in con.execute("SELECT id FROM categorias")}
     with Transacao(con):
         for x in (c or {}).get("ligacoes") or []:
             cat = (x.get("categoria") or "").strip()
             if not cat:
                 continue
-            item = x.get("item_id") or None
-            if item is not None:
-                item = int(item)
-                if item not in itens_ok:
-                    raise ErroUsuario("Escolha um item de Estilo de Vida.")
-            painel.salvar_ligacao(con, cat, item, bool(x.get("ignorar")))
+            destino = x.get("categoria_id") or None
+            if destino is not None:
+                destino = int(destino)
+                if destino not in ok:
+                    raise ErroUsuario("Escolha uma das suas categorias.")
+            painel.salvar_ligacao(con, cat, destino, bool(x.get("ignorar")))
     return painel.ligacoes(con)
 
 
@@ -179,8 +179,8 @@ def ver_analises(con, params, c):
     if len(inicio) != 7 or inicio[4] != "-":
         raise ErroUsuario("Início inválido (AAAA-MM).")
     n = _int(p.get("meses") or 13, "Meses")
-    if not 1 <= n <= 36:
-        raise ErroUsuario("Escolha de 1 a 36 meses.")
+    if not 1 <= n <= 48:
+        raise ErroUsuario("Escolha de 1 a 48 meses.")
     try:
         return analises.calcular(con, inicio, n, p.get("base") or "previsto")
     except ValueError as e:

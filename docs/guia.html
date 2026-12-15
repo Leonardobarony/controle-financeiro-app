@@ -156,6 +156,7 @@
     <li>Os itens ficam em ordem alfabética, com o item <b>Outros</b> por último (como no Orçamento).</li>
     <li>Semana 1 = dias 1 a 7, semana 2 = 8 a 14, semana 3 = 15 a 21, semana 4 = 22 a 28, semana 5 = 29 em diante.</li>
     <li>Digite o quanto gastou na semana e tecle Enter. A tela soma, mostra o saldo do limite, o % usado e alerta em <b>80%</b> e <b>100%</b>.</li>
+    <li><b>Por categoria</b> (acima da tabela): limite, gasto, saldo e % de cada categoria somando os itens dela, com avisos. <i>Estourou</i> e <i>80%</i> valem por categoria. <i>No ritmo atual termina em R$ X</i> aparece só no mês corrente, quando o gasto até hoje ÷ dias decorridos × dias do mês passa do limite (e a categoria ainda não estourou). <i>Acima da média</i> aparece quando o mês passa em 10% ou mais da média dos até 3 meses anteriores com gasto na categoria (coluna Média anterior). No Início, o painel de Estilo de Vida lista as categorias em alerta.</li>
   </ul>
   <table><tr><th>Item</th><th class="n">Limite</th><th class="n">Sem. 1</th><th class="n">Sem. 2</th><th class="n">Gasto</th><th class="n">%</th></tr>
     <tr><td>Mercado</td><td class="n">900,00</td><td class="n">320,00</td><td class="n">450,00</td><td class="n">770,00</td><td class="n">85,6% <span class="tag">80%</span></td></tr></table>
@@ -163,17 +164,17 @@
 
 <section id="analises">
   <h2>Análises</h2>
-  <p class="pra">Os relatórios do dashboard do Organizze, em duas abas. No topo, escolha a base:</p>
+  <p class="pra">Receita × despesa, categorias e cartões, em duas abas. No topo, escolha a base:</p>
   <table><tr><th>Base</th><th>De onde vêm os números</th></tr>
     <tr><td><b>Previsto</b></td><td>O seu orçamento. Cada item entra onde é pago: no cartão vai para <i>Faturas</i> daquele cartão; fora do cartão, para <i>Consumo (conta)</i> ou <i>Investimentos</i>.</td></tr>
-    <tr><td><b>Realizado</b></td><td>O Organizze: receitas e despesas lançadas na conta corrente (inclusive as futuras já lançadas, como recorrências e parcelas), sem pagamentos de fatura e transferências; a categoria Investimentos à parte; e as faturas dos cartões pelo mês de vencimento.</td></tr></table>
-  <p>O período vai do mês atual até dezembro de daqui a dois anos. <b>Meses sem nenhum dado não aparecem</b>. Filtros: <b>Ano</b>, <b>Mês</b>, <b>Categoria</b> e <b>Limpar filtros</b> (só desta tela). O <b>Ano</b> abre no ano atual; se ele não tem dados, no próximo ano que tem. Escolher <i>Todos</i> mostra todos os anos até fechar o app, e <b>Limpar filtros</b> volta ao ano de abertura. A barra de filtros fica fixa ao rolar e inclui o seletor <b>Previsto / Realizado</b>, que mantém você no mesmo ponto da página. Clicar num mês da régua ou do gráfico também filtra. A régua só aparece quando há valores no período, e o mês com cartão a partir de 90% do limite mostra <b>≥ 90%</b>.</p>
+    <tr><td><b>Realizado</b></td><td>O que o app sabe que aconteceu: receitas marcadas como recebidas e contas pagas no Controle Semanal (item fora do Controle Semanal e fora do cartão conta pelo gasto lançado no Estilo de Vida), mais as faturas dos cartões pelo mês de vencimento. <b>Só aparece o que foi marcado como pago</b>; item pago no cartão não soma por item, porque já está na fatura.</td></tr></table>
+  <p>O período vai de janeiro do ano passado até dezembro de daqui a dois anos. <b>Meses sem nenhum dado não aparecem</b>. Filtros: <b>Ano</b>, <b>Mês</b>, <b>Categoria</b> e <b>Limpar filtros</b> (só desta tela). O <b>Ano</b> abre no ano atual; se ele não tem dados, no próximo ano que tem. Escolher <i>Todos</i> mostra todos os anos até fechar o app, e <b>Limpar filtros</b> volta ao ano de abertura. A barra de filtros fica fixa ao rolar e inclui o seletor <b>Previsto / Realizado</b>, que mantém você no mesmo ponto da página. Clicar num mês da régua ou do gráfico também filtra. A régua só aparece quando há valores no período, e o mês com cartão a partir de 90% do limite mostra <b>≥ 90%</b>.</p>
   <h3>Análise geral</h3>
   <ul>
     <li>Cards: Receita, Despesa, Resultado e Taxa de poupança = (receita − consumo − faturas) ÷ receita.</li>
     <li>Gráfico <b>Receita × despesa</b> com a linha do resultado do mês (ponto vermelho = negativo).</li>
-    <li><b>Maiores categorias de consumo</b>: passe o mouse para ver o total, o % do consumo, as origens (conta e cartões) e os principais lançamentos; clique para listar. Nas barras, a conta corrente é listrada e os três primeiros cartões usam tons de azul-marinho. Cartão desativado, ou gasto sem cartão identificado, aparece só com o contorno.</li>
-    <li><b>Orçamento × planejado</b>: orçamento por categoria do Organizze × o que foi gasto (conta + compras de cartão).</li>
+    <li><b>Maiores categorias de consumo</b> (as suas categorias, sem investimentos): passe o mouse para ver o total, o % do consumo, as origens (conta e cartões) e os principais lançamentos; clique para listar. Nas barras, a conta corrente é listrada e os três primeiros cartões usam tons de azul-marinho. Cartão desativado, ou gasto sem cartão identificado, aparece só com o contorno.</li>
+    <li><b>Orçamento × realizado</b>: orçado de cada categoria (soma dos itens ligados a ela, inclusive Investimentos) × o que foi pago ou lançado nela: contas pagas, investimentos, Estilo de Vida e compras de cartão. As compras entram pela ligação da categoria do banco à sua categoria (Configurações &gt; Categorias); sem ligação, vão para &quot;Sem categoria&quot;. Categoria com compras e nenhum item no orçamento fica sem Orçado.</li>
     <li><b>Tabela mensal</b>: Receita, Consumo (conta), Faturas, Investimentos, Despesa total, Resultado, Acumulado e Poupança.</li>
   </ul>
   <h3>Cartões</h3>
@@ -287,7 +288,7 @@
   <ul>
     <li><b>Organizze</b>: e-mail e token (gerado em app.organizze.com.br, Configurações &gt; API keys). Ficam no Gerenciador de Credenciais do Windows. Clique em <b>Testar conexão</b>.</li>
     <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta (até dezembro de daqui a dois anos) e orçamentos por categoria. A bolinha abaixo do botão mostra a situação: verde (sincronizado hoje), laranja (desatualizado) ou vermelha (a última tentativa falhou; o motivo aparece em Configurações). Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
-    <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. Excluir só solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
+    <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. Abaixo da lista, <b>Categorias do arquivo do banco</b>: escolha a categoria sua de cada categoria que vem nas compras dos cartões (ou marque Ignorar) para as Análises somarem as compras por categoria. Excluir só solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
     <li><b>Pessoas</b>: quem usa o app neste computador (veja <a href="#contas">Contas e entrada</a>).</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel, abrir a pasta de backups, escolher uma <b>pasta de backup extra</b> (por exemplo no OneDrive) e <b>restaurar de um backup</b>. Veja &quot;Dados, backup e instalação&quot;.</li>
   </ul>

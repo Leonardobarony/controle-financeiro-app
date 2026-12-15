@@ -16,12 +16,6 @@ def test_estilo_de_vida_em_ordem_alfabetica(con):
     assert [i["nome"] for i in painel.estilo_de_vida(con, 2030, 3)["itens"]] == ESPERADA
 
 
-def test_ligacao_de_categorias_ativos_primeiro_e_em_ordem_alfabetica(con):
-    criar(con, "estilo_vida")
-    novo_item(con, "Antigo", "estilo_vida", ativo=False)
-    assert [i["nome"] for i in painel.ligacoes(con)["itens"]] == ESPERADA + ["Antigo"]
-
-
 def test_revisao_da_importacao_por_grupo_e_nome(con):
     criar(con, "essencial")
     novo_item(con, "Renda", "receitas")

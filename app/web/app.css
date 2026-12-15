@@ -616,3 +616,5 @@ button.link { align-self: center; border: 0; background: transparent; color: var
   background: var(--marfim-claro); border: 1px dashed var(--linha-forte); border-radius: var(--raio-botao); color: var(--marinho-800); user-select: all; }
 .marca-ok { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .muted.centro { text-align: center; margin: 0; }
+.sub-titulo { font-size: 16px; margin: 20px 0 8px; }
+#resumoCategorias .grade-wrap { margin-bottom: 20px; }

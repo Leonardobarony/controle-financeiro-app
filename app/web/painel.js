@@ -17,6 +17,25 @@ function barraItem(l) {
   return `<div class="pct-linha">${barra(l.pct === null && l.gasto > 0 ? 100 : l.pct, l.alerta)}<span>${pctTexto(l)}</span></div>`;
 }
 
+// Avisos de uma categoria do Estilo de Vida: estourou, 80%, ritmo do mês e comparação com a média.
+function avisosCategoria(c) {
+  const a = [];
+  if (c.alerta === "100") a.push('<span class="etiqueta erro">estourou</span>');
+  else if (c.alerta === "80") a.push('<span class="etiqueta sug">80%</span>');
+  if (c.projecao) a.push(`<span class="etiqueta sug" title="Gasto até hoje ÷ dias decorridos × dias do mês">no ritmo atual termina em ${esc(fmt(c.projecao))}, acima do limite de ${esc(fmt(c.limite))}</span>`);
+  if (c.acima_da_media) a.push(`<span class="etiqueta sug">acima da média de ${esc(plural(c.meses_media, "mês", "meses"))}</span>`);
+  return a.join(" ");
+}
+function tabelaCategorias(cats) {
+  if (!cats.length) return "";
+  return `<h2 class="sub-titulo">Por categoria</h2>
+    <div class="grade-wrap"><table class="grade estilo"><thead><tr><th class="rot">Categoria</th><th class="num">Limite</th><th class="num">Gasto</th><th class="num">Saldo</th>
+      <th class="col-barra">% usado</th><th class="num" title="Média dos até 3 meses anteriores que tiveram gasto na categoria">Média anterior</th><th>Aviso</th></tr></thead>
+      <tbody>${cats.map((c) => `<tr><th class="rot">${esc(c.categoria)} <span class="muted">${esc(plural(c.itens, "item", "itens"))}</span></th>
+        <td class="num">${fmt(c.limite)}</td><td class="num">${fmt(c.gasto)}</td><td class="num ${c.saldo < 0 ? "neg" : ""}">${fmt(c.saldo)}</td>
+        <td>${barraItem(c)}</td><td class="num">${c.media_anterior === null ? '<span class="muted">—</span>' : fmt(c.media_anterior)}</td><td>${avisosCategoria(c)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
 PAGINAS.estilo = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
   const p = mesPadrao();
@@ -38,6 +57,7 @@ PAGINAS.estilo = async (el) => {
       <div class="acoes">${navMes(ano, mes, { id: "estilo" })}</div>
     </div>
     <div class="cartoes-resumo" id="kpisEstilo"></div>
+    <div id="resumoCategorias"></div>
     <div class="grade-wrap"><table class="grade estilo">
       <thead><tr><th class="rot">Item</th><th class="num">Limite</th>
         ${e.semanas.map((s) => `<th class="num">Semana ${s.semana}<br><span class="muted">${dd(s.inicio)}–${dd(s.fim)}/${mm}</span></th>`).join("")}
@@ -56,6 +76,7 @@ PAGINAS.estilo = async (el) => {
       <div class="kpi"><div class="rot">Gasto lançado</div><div class="val">${fmtKpi(e.total_gasto)}</div></div>
       <div class="kpi principal"><div class="rot">Saldo</div><div class="val ${s < 0 ? "neg" : ""}">${fmtKpi(s)}</div></div>
       <div class="kpi"><div class="rot">Itens acima de 80%</div><div class="val">${e.itens.filter((l) => l.alerta).length}</div></div>`;
+    $("#resumoCategorias", el).innerHTML = tabelaCategorias(e.categorias);
     $("#totLim", el).textContent = fmt(e.total_limite);
     $("#totGasto", el).textContent = fmt(e.total_gasto);
     $("#totSaldo", el).textContent = fmt(s);
@@ -138,7 +159,8 @@ PAGINAS.inicio = async (el) => {
           <td class="num ${c.diferenca > 0 ? "neg" : ""}">${c.diferenca === null ? "" : fmt(c.diferenca)}</td></tr>`).join("")}</tbody></table></div>
       <div class="painel"><h2>Estilo de Vida acima de 80%</h2>
         ${d.estilo_acima.length ? `<table><tbody>${d.estilo_acima.map((l) => `<tr><td>${esc(l.nome)}</td><td class="col-barra">${barra(l.pct === null ? 100 : l.pct, l.alerta)}</td><td class="num ${l.alerta === "100" ? "neg" : ""}">${l.pct === null ? "sem limite" : `${l.pct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}</td><td class="num">${fmt(l.gasto)} de ${fmt(l.limite)}</td></tr>`).join("")}</tbody></table>`
-          : '<p class="muted">Todos os itens abaixo de 80% do limite.</p>'}</div>
+          : '<p class="muted">Todos os itens abaixo de 80% do limite.</p>'}
+        ${d.estilo_categorias_acima.length ? `<h3>Por categoria</h3><table><tbody>${d.estilo_categorias_acima.map((c) => `<tr><td>${esc(c.categoria)}</td><td class="num">${fmt(c.gasto)} de ${fmt(c.limite)}</td><td>${avisosCategoria(c)}</td></tr>`).join("")}</tbody></table>` : ""}</div>
     </div>`;
   ligarChip(el);
 };

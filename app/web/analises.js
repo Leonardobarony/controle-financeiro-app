@@ -67,9 +67,10 @@ const legenda = (itens) => `<div class="legenda">${itens.map(([n, cls]) => `<spa
 PAGINAS.analises = async (el) => {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
   const h = new Date();
-  // Período fixo como o dashboard original: do mês atual até dez de (ano atual + 2).
-  const inicio = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
-  const meses = (h.getFullYear() + 2) * 12 + 12 - (h.getFullYear() * 12 + h.getMonth() + 1) + 1;
+  // Período fixo: de janeiro do ano passado até dez de (ano atual + 2), para o Realizado mostrar os meses
+  // já pagos. Mês sem nenhum dado não aparece. (#analises?inicio=AAAA-MM&meses=N só serve para conferir períodos.)
+  const inicio = q.get("inicio") || `${h.getFullYear() - 1}-01`;
+  const meses = +(q.get("meses") || 48);
   const base = q.get("base") || "previsto";
   AN.aba = q.get("aba") || AN.aba;
   AN.dados = await api(`/api/analises?inicio=${inicio}&meses=${meses}&base=${base}`);
@@ -95,7 +96,7 @@ PAGINAS.analises = async (el) => {
       <button id="anLimpar">Limpar filtros</button>
       <div class="seg empurra" role="group" aria-label="Base dos números">
         <button data-base="previsto" aria-pressed="${base === "previsto"}" title="O seu orçamento">Previsto</button>
-        <button data-base="realizado" aria-pressed="${base === "realizado"}" title="Organizze">Realizado</button>
+        <button data-base="realizado" aria-pressed="${base === "realizado"}" title="O que foi recebido e pago no app, mais as faturas">Realizado</button>
       </div>
       <button id="anExportar">Exportar para Excel</button>
     </div>
@@ -158,9 +159,6 @@ function desenharAN(el) {
       r.onclick = () => detalheCategoria(corpo, r.dataset.cat);
       r.onkeydown = (e) => { if (e.key === "Enter") detalheCategoria(corpo, r.dataset.cat); };
     });
-    corpo.querySelectorAll("details").forEach((det) => {
-      if (det.querySelector("#anLig")) det.addEventListener("toggle", () => det.open && carregarLigacoes(corpo));
-    });
   }
   const busca = $("#anBusca", corpo);
   if (busca) busca.oninput = (e) => { AN.busca = e.target.value; $("#anCompras", corpo).innerHTML = tabelaCompras(D); };
@@ -209,12 +207,12 @@ function abaCartoes(D) {
     <tbody>${catLinhas.map(([cat, v]) => `<tr><td>${esc(cat)}</td>${on.map((c) => `<td class="num">${v[c] ? fmt(v[c]) : ""}</td>`).join("")}<td class="num"><b>${fmt(v.total)}</b></td><td class="num">${pctBR(totCompras ? v.total * 100 / totCompras : null)}</td></tr>`).join("")}</tbody></table>` : VAZIO_AN;
 
   return `${kpis}
-    <section class="painel"><h2>Faturas por cartão</h2><p class="sub">${D.base === "realizado" ? "Faturas reais (Organizze ou importadas). Mês sem fatura fica zerado." : "Orçado de cada cartão: soma dos itens do orçamento pagos nele."} Clique num mês para filtrar.</p>
+    <section class="painel"><h2>Faturas por cartão</h2><p class="sub">${D.base === "realizado" ? "Faturas reais (importadas ou digitadas). Mês sem fatura fica zerado." : "Orçado de cada cartão: soma dos itens do orçamento pagos nele."} Clique num mês para filtrar.</p>
       ${legenda(series.map((s) => [s.nome, s.cls]))}${graficoEmpilhado(meses, series, "Faturas por cartão e mês")}</section>
     <section class="painel"><h2>Composição das faturas</h2><p class="sub">Quanto das compras já está comprometido com recorrências/assinaturas e parcelados.</p>
       ${legenda(tiposSeries.map((s) => [s.nome, s.cls]))}${graficoEmpilhado(meses, tiposSeries, "Composição das faturas")}</section>
     <section class="painel"><h2>Cartão × mês</h2><div class="rolagem">${tabCM}</div>
-      <p class="muted">"≠ compras": a soma das compras difere da fatura em mais de R$ 1,00. Limite: em Cartões (vem do Organizze ou digitado).</p></section>
+      <p class="muted">"≠ compras": a soma das compras difere da fatura em mais de R$ 1,00. Limite: em Cartões.</p></section>
     <section class="painel"><h2>Por cartão e categoria</h2><div class="rolagem">${tabCat}</div></section>
     <section class="painel"><h2>Compras</h2><input type="search" id="anBusca" placeholder="Buscar descrição ou categoria…" value="${esc(AN.busca)}" class="busca">
       <div class="rolagem" id="anCompras">${tabelaCompras(D)}</div></section>
@@ -265,7 +263,7 @@ function abaGeral(D) {
     <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res).replace(/R\$\s?/, "<small>R$</small>")}</div><div class="det">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${plural(nNeg, "mês negativo", "meses negativos")}` : "nenhum mês negativo"}</div></div>
     <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="det">(receita − consumo − faturas) ÷ receita</div></div>
   </div>
-  <p class="muted">${real ? "Realizado = Organizze: lançamentos da conta corrente (inclusive os futuros já lançados) e faturas dos cartões."
+  <p class="muted">${real ? "Realizado = receitas recebidas e contas pagas no Controle Semanal (item fora dele e fora do cartão conta pelo gasto lançado no Estilo de Vida) mais as faturas dos cartões. Só aparece o que foi marcado como pago."
     : "Previsto = o seu orçamento, cada item onde é pago: no cartão entra em Faturas; fora do cartão, em Consumo ou Investimentos."}</p>`;
 
   const tabMensal = rows.length ? `<table><thead><tr><th>Mês</th><th class="num">Receita</th><th class="num">Consumo (conta)</th><th class="num">Faturas</th><th class="num">Investimentos</th><th class="num">Despesa total</th><th class="num">Resultado</th><th class="num">Acumulado*</th><th class="num">Poupança</th></tr></thead>
@@ -275,11 +273,9 @@ function abaGeral(D) {
       <td class="num"><b>${fmt(desp)}</b></td><td class="num"><b>${fmtSinal(res)}</b></td><td class="num"><b>${n ? fmtSinal(rows[n - 1].acumulado) : ""}</b></td><td class="num"><b>${pctBR(rec ? (rec - cons) * 100 / rec : null)}</b></td></tr></tfoot></table>` : VAZIO_AN;
 
   const alertas = D.alertas.filter((a) => a.mes === null || noMes(a.mes));
-  const blocoCat = real && !D.tem_organizze
-    ? `<div class="painel alerta">Para ver o Realizado, configure o Organizze em <a href="#config">Configurações</a> e clique em <b>Atualizar do Organizze</b>.</div>`
-    : `<div class="grade-inicio">
-      <section class="painel"><h2>Maiores categorias de consumo</h2><p class="sub">${real ? "Conta corrente e compras de cartão no filtro, sem investimentos (Organizze)." : "Itens do orçamento no filtro, sem investimentos, com a cor de onde cada um é pago."} Passe o mouse para ver; clique para listar.</p>${rankingCategorias(D)}</section>
-      <section class="painel"><h2>Orçamento × planejado</h2><p class="sub">Orçamento da categoria no Organizze × planejado (conta + compras de cartão da categoria no Organizze), somando os meses do filtro.</p><div class="rolagem">${D.tem_organizze ? tabelaOrcOrg(D) : '<p class="muted">Atualize do Organizze para ver.</p>'}</div></section>
+  const blocoCat = `<div class="grade-inicio">
+      <section class="painel"><h2>Maiores categorias de consumo</h2><p class="sub">${real ? "Contas pagas e compras de cartão no filtro, sem investimentos." : "Categorias dos itens do orçamento no filtro, sem investimentos, com a cor de onde cada item é pago."} Passe o mouse para ver; clique para listar.</p>${rankingCategorias(D)}</section>
+      <section class="painel"><h2>Orçamento × realizado</h2><p class="sub">Orçado da categoria (soma dos itens, inclusive Investimentos) × o que foi pago ou lançado nela (contas pagas, investimentos, Estilo de Vida e compras de cartão ligadas à categoria), somando os meses do filtro.</p><div class="rolagem">${tabelaOrcCategorias(D)}</div></section>
     </div>
     <section class="painel" id="anCatDet" hidden></section>`;
   return `${kpis}
@@ -312,22 +308,6 @@ function detalheItem(el, id) {
   $("#anFecharDet", box).onclick = () => (box.hidden = true);
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-
-async function carregarLigacoes(el) {
-  const box = $("#anLig", el);
-  if (!box) return;
-  const lig = await api("/api/ligacoes");
-  if (!lig.categorias.length) { box.innerHTML = '<p class="muted">Ainda não há compras de cartão.</p>'; return; }
-  const ops = (atual) => `<option value="">—</option>${lig.itens.map((i) => `<option value="${i.id}" ${i.id === atual ? "selected" : ""}>${esc(i.nome)}</option>`).join("")}`;
-  box.innerHTML = `<table><thead><tr><th>Categoria</th><th class="num">Total</th><th>Item de Estilo de Vida</th><th>Ignorar</th></tr></thead><tbody>
-    ${lig.categorias.map((c) => `<tr data-cat="${esc(c.categoria)}"><td>${esc(c.categoria)}</td><td class="num">${fmt(c.total)}</td><td><select name="item">${ops(c.item_id)}</select></td><td><input type="checkbox" name="ignorar" ${c.ignorar ? "checked" : ""}></td></tr>`).join("")}
-    </tbody></table><div class="acoes"><button class="primario" id="anLigSalvar">Salvar ligações</button></div>`;
-  $("#anLigSalvar", box).onclick = async () => {
-    const ligacoes = [...box.querySelectorAll("tr[data-cat]")].map((tr) => ({ categoria: tr.dataset.cat, item_id: tr.querySelector("[name=item]").value || null, ignorar: tr.querySelector("[name=ignorar]").checked }));
-    try { await api("/api/ligacoes/salvar", { json: { ligacoes } }); avisar("Ligações salvas."); abrir(); } catch (e) { avisar(e.message, true); }
-  };
-}
-
 
 // ---------------------------------------------------------------- régua de meses
 function regua(el, D) {
@@ -362,7 +342,7 @@ function regua(el, D) {
 }
 
 
-// ---------------------------------------------------------------- Organizze: categorias e orçamento × planejado
+// ---------------------------------------------------------------- categorias do app: ranking e orçado × realizado
 const ORIGEM_CONTA = "Conta corrente";
 // D.cartoes só traz os ativos: cartão desativado (ou item sem cartão) é uma origem à parte, com cor neutra.
 const corOrigem = (D, o) => (o === ORIGEM_CONTA ? "s-conta" : D.cartoes.includes(o) ? corSerie(D.cartoes.indexOf(o)) : "s-outro");
@@ -435,17 +415,17 @@ function rankingCategorias(D) {
     }).join("")}</div>`;
 }
 
-function tabelaOrcOrg(D) {
+function tabelaOrcCategorias(D) {
   const o = {};
-  D.orcamento_org.filter((x) => noMes(x.mes) && naCat(x.categoria)).forEach((x) => {
+  D.categorias_orc.filter((x) => noMes(x.mes) && naCat(x.categoria)).forEach((x) => {
     const k = o[x.categoria] ||= { c: x.categoria, o: 0, p: 0 };
-    k.o += x.orcado; k.p += x.planejado;
+    k.o += x.orcado; k.p += x.realizado;
   });
-  const l = Object.values(o).map((k) => ({ ...k, u: k.o ? k.p * 100 / k.o : null })).sort((a, b) => (b.u || 0) - (a.u || 0));
-  if (!l.length) return '<p class="muted">Nenhum orçamento por categoria no Organizze para este período.</p>';
-  const icone = (u) => (u > 100 ? '<span class="neg">✗</span>' : u > 80 ? '<span class="alerta-txt">!</span>' : '<span class="ok-txt">✓</span>');
+  const l = Object.values(o).map((k) => ({ ...k, u: k.o ? k.p * 100 / k.o : null })).sort((a, b) => (b.u ?? (b.p ? Infinity : 0)) - (a.u ?? (a.p ? Infinity : 0)));
+  if (!l.length) return '<p class="muted">Nada orçado nem pago por categoria neste período. Ligue os itens a categorias ao editá-los no Orçamento anual.</p>';
+  const icone = (u) => (u === null ? "" : u > 100 ? '<span class="neg">✗</span>' : u > 80 ? '<span class="alerta-txt">!</span>' : '<span class="ok-txt">✓</span>');
   const to = somaA(l, (k) => k.o), tp = somaA(l, (k) => k.p);
-  return `<table><thead><tr><th>Categoria</th><th class="num">Orçado</th><th class="num">Planejado</th><th>Uso</th><th class="num">%</th></tr></thead>
+  return `<table><thead><tr><th>Categoria</th><th class="num">Orçado</th><th class="num">Realizado</th><th>Uso</th><th class="num">%</th></tr></thead>
     <tbody>${l.map((k) => `<tr data-cat="${esc(k.c)}" class="clicavel"><td>${esc(k.c)}</td><td class="num">${fmt(k.o)}</td><td class="num">${fmt(k.p)}</td>
       <td class="col-barra">${barra(k.u, k.u > 100 ? "100" : k.u > 80 ? "80" : null)}</td><td class="num ${k.u > 100 ? "neg" : ""}">${icone(k.u)} ${pctBR(k.u)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td><b>Total</b></td><td class="num"><b>${fmt(to)}</b></td><td class="num"><b>${fmt(tp)}</b></td><td></td><td class="num"><b>${pctBR(to ? tp * 100 / to : null)}</b></td></tr></tfoot></table>`;
@@ -457,7 +437,7 @@ function detalheCategoria(el, cat) {
   const box = $("#anCatDet", el);
   box.hidden = false;
   box.innerHTML = `<div class="cabecalho"><h2>Lançamentos de ${esc(cat)}</h2><button id="anFecharCat">Fechar lista</button></div>
-    <p class="sub">${l.length} lançamentos no filtro (conta corrente + compras de cartão).</p>
+    <p class="sub">${l.length} lançamentos no filtro (contas pagas, Estilo de Vida e compras de cartão).</p>
     <div class="rolagem"><table><thead><tr><th>Mês</th><th>Data</th><th>Descrição</th><th>Origem</th><th>Parcela</th><th class="num">Valor</th></tr></thead>
     <tbody>${l.map((x) => `<tr><td>${rotM(x.mes)}</td><td>${dataBR(x.data)}</td><td>${esc(x.descricao)}</td><td><i class="sw ${corOrigem(D, x.origem)}"></i> ${esc(x.origem)}</td><td>${esc(x.parcela || "")}</td><td class="num">${fmt(x.valor)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="5"><b>Total (${l.length})</b></td><td class="num"><b>${fmt(somaA(l, (x) => x.valor))}</b></td></tr></tfoot></table></div>`;

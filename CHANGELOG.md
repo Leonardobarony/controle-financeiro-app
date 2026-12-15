@@ -4,6 +4,17 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Análises sem Organizze e Estilo de Vida por categoria
+- O Realizado das Análises agora vem do próprio app: receitas recebidas, contas pagas no Controle Semanal,
+  gasto lançado no Estilo de Vida (item fora do Controle Semanal e fora do cartão) e faturas dos cartões.
+  Item pago no cartão não soma duas vezes. Só aparece o que foi marcado como pago.
+- O período das Análises começa em janeiro do ano passado, para mostrar os meses já pagos.
+- "Maiores categorias de consumo" e a nova tabela "Orçamento × realizado" usam as categorias do app
+  (orçado dos itens, inclusive Investimentos × pago, investido e compras de cartão ligadas à categoria).
+- Em Configurações > Categorias, as categorias do arquivo do banco são ligadas às suas (ou ignoradas).
+- Estilo de Vida: tabela "Por categoria" com alerta de 80% e 100%, ritmo do mês (projeção), média dos 3
+  meses anteriores e destaque quando está acima dela; o Início lista as categorias em alerta.
+
 ### Categorias próprias
 - Em Configurações > Categorias, você cria, renomeia e exclui categorias (excluir só solta os itens, o
   orçamento não muda). O cadastro de cada item do Orçamento anual ganhou o campo Categoria.

@@ -46,7 +46,9 @@ A conta do Organizze foi cancelada e o app já entrega o que a pessoa precisa. M
 6. **Categorias nas Análises**: "Maiores categorias de consumo" e "Orçamento × planejado" agrupam por
    categoria nossa. Orçado = soma do valor dos itens; realizado = pagos/lançados dos itens fora do
    cartão + compras de cartão (mês da fatura) cuja categoria do banco está ligada à categoria nossa.
-   Compra sem ligação vai para "Sem categoria"; "ignorar" continua valendo. A tela de ligações passa a
+   O orçado soma também os itens de Investimentos, e o realizado traz o investimento pago (fora do ranking
+   de consumo), para a categoria ter os dois lados. Compra sem ligação vai para "Sem categoria"; "ignorar"
+   continua valendo. A tela de ligações passa a
    escolher categoria nossa (e não mais item de Estilo de Vida).
 7. **Estilo de Vida com análise** (`app/painel.py`, `app/web/painel.js`):
    - resumo por categoria no topo (orçado × gasto lançado, % e alerta em 80% e 100%);
