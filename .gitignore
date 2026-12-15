@@ -22,3 +22,6 @@ backups/
 *.spec
 instalador/icone.ico
 instalador/icone.png
+
+# Exemplos com dados reais (faturas e prints)
+docs/exemplos/
