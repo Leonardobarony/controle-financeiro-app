@@ -1,51 +1,54 @@
 """Tela 3 (Estilo de vida) e Tela 4 (Início)."""
 from __future__ import annotations
 
-import calendar
 import sqlite3
 from datetime import date, timedelta
 
+from app import categorias as cats
 from app import mes as m
 from app import orcamento as orc
 
 # ---------------------------------------------------------------- Estilo de vida do mês
-def _semana(d: date) -> date:
-    return d - timedelta(days=d.weekday())  # segunda-feira
-
-
-SEMANAS = ((1, 1, 7), (2, 8, 14), (3, 15, 21), (4, 22, 28), (5, 29, 31))
-
-
-def estilo_de_vida(con: sqlite3.Connection, ano: int, mes: int, hoje: date | None = None) -> dict:
-    """Por item de Estilo de vida: limite (orçamento do mês), gasto lançado à mão por semana,
-    saldo, % usado e alerta (80% e 100%). Não usa os dados do cartão."""
+def estilo_de_vida(con: sqlite3.Connection, ano: int, mes: int) -> dict:
+    """Por categoria dos itens de Estilo de vida: limite (orçamento do mês), gasto (ver `_gasto_categorias`),
+    saldo, % usado e alerta (80% e 100%)."""
     itens = [it for it in con.execute("SELECT * FROM itens WHERE grupo = 'estilo_vida' ORDER BY id").fetchall()
              if orc.soma_no_mes(it, ano, mes)]
     itens.sort(key=lambda it: orc.chave_item(it["nome"]))
-    lanc: dict[int, dict[int, int]] = {}
-    for r in con.execute("SELECT * FROM gastos_semana WHERE ano = ? AND mes = ?", (ano, mes)):
-        lanc.setdefault(r["item_id"], {})[r["semana"]] = r["valor_cents"]
-    ultimo = calendar.monthrange(ano, mes)[1]
-    semanas = [{"semana": n, "inicio": ini, "fim": min(fim, ultimo)} for n, ini, fim in SEMANAS if ini <= ultimo]
-    from app import categorias as nossas
     nome_cat = {r["id"]: r["nome"] for r in con.execute("SELECT id, nome FROM categorias")}
-    saida = []
-    for it in itens:
-        vals = {s["semana"]: lanc.get(it["id"], {}).get(s["semana"], 0) for s in semanas}
-        l = {"item_id": it["id"], "nome": it["nome"], "forma_pagamento": it["forma_pagamento"],
-             "categoria_id": it["categoria_id"], "categoria": nome_cat.get(it["categoria_id"], nossas.SEM_CATEGORIA),
-             "limite": orc.valor(con, it["id"], ano, mes), "semanas": vals, "gasto": sum(vals.values())}
-        l["saldo"] = l["limite"] - l["gasto"]
-        l["pct"] = round(l["gasto"] * 100 / l["limite"], 1) if l["limite"] > 0 else None
-        if l["pct"] is None:
-            l["alerta"] = "100" if l["gasto"] > 0 else None  # gasto sem limite no orçamento
-        else:
-            l["alerta"] = "100" if l["pct"] >= 100 else "80" if l["pct"] >= 80 else None
-        saida.append(l)
-    por_semana = {s["semana"]: sum(l["semanas"][s["semana"]] for l in saida) for s in semanas}
-    return {"ano": ano, "mes": mes, "itens": saida, "semanas": semanas, "por_semana": por_semana,
-            "total_limite": sum(l["limite"] for l in saida), "total_gasto": sum(l["gasto"] for l in saida),
-            "categorias": resumo_categorias(con, ano, mes, saida, hoje)}
+    linhas = [{"item_id": it["id"], "nome": it["nome"], "categoria": nome_cat.get(it["categoria_id"], cats.SEM_CATEGORIA),
+               "limite": orc.valor(con, it["id"], ano, mes)} for it in itens]
+    categorias = resumo_categorias(con, ano, mes, linhas)
+    sem = con.execute("SELECT COALESCE(SUM(c.valor_cents), 0) FROM compras c JOIN faturas f ON f.id = c.fatura_id "
+                      "WHERE f.ano = ? AND f.mes = ? AND c.categoria IS NULL", (ano, mes)).fetchone()[0]
+    return {"ano": ano, "mes": mes, "itens": linhas, "categorias": categorias, "sem_categoria_cartao": sem,
+            "total_limite": sum(c["limite"] for c in categorias), "total_gasto": sum(c["gasto"] for c in categorias)}
+
+
+def _gasto_categorias(con: sqlite3.Connection, ano: int, mes: int) -> dict[str, int]:
+    """Gasto do mês por nome de categoria: compras das faturas que vencem no mês (de qualquer cartão), contas
+    pagas de itens de Estilo de vida e os lançamentos semanais antigos dos itens fora do cartão e do Controle
+    Semanal. Compra sem categoria não entra. Mesmas fontes do Realizado das Análises."""
+    total: dict[str, int] = {}
+
+    def somar(nome: str, v: int) -> None:
+        total[nome] = total.get(nome, 0) + v
+
+    for r in con.execute("SELECT c.categoria cat, SUM(c.valor_cents) v FROM compras c JOIN faturas f ON f.id = c.fatura_id "
+                         "WHERE f.ano = ? AND f.mes = ? AND c.categoria IS NOT NULL GROUP BY c.categoria", (ano, mes)):
+        somar(r["cat"], r["v"])
+    for r in con.execute(
+            "SELECT c.*, k.nome cat FROM contas_mes c LEFT JOIN itens i ON i.id = c.item_id "
+            "LEFT JOIN categorias k ON k.id = i.categoria_id WHERE c.ano = ? AND c.mes = ? AND c.status = 'pago' "
+            "AND c.tipo = 'conta' AND COALESCE(i.grupo, c.grupo_item) = 'estilo_vida'", (ano, mes)):
+        somar(r["cat"] or cats.SEM_CATEGORIA,
+              m.valor_efetivo(r["status"], r["valor_previsto_cents"], r["valor_pago_cents"]))
+    for r in con.execute(
+            "SELECT k.nome cat, SUM(g.valor_cents) v FROM gastos_semana g JOIN itens i ON i.id = g.item_id "
+            "LEFT JOIN categorias k ON k.id = i.categoria_id WHERE g.ano = ? AND g.mes = ? AND i.grupo = 'estilo_vida' "
+            "AND i.aparece_semanal = 0 AND i.forma_pagamento IS NOT 'cartao' GROUP BY k.nome", (ano, mes)):
+        somar(r["cat"] or cats.SEM_CATEGORIA, r["v"])
+    return total
 
 
 MESES_DA_MEDIA = 3
@@ -64,54 +67,29 @@ def _meses_anteriores(ano: int, mes: int, n: int) -> list[tuple[int, int]]:
     return [((t - i) // 12, (t - i) % 12 + 1) for i in range(1, n + 1)]
 
 
-def resumo_categorias(con: sqlite3.Connection, ano: int, mes: int, linhas: list[dict],
-                      hoje: date | None = None) -> list[dict]:
-    """Estilo de vida por categoria: orçado (soma dos limites) x gasto lançado, alerta 80/100%, ritmo do
-    mês (só no mês corrente) e comparação com a média dos 3 meses anteriores que tiveram gasto na categoria."""
-    hoje = hoje or date.today()
+def resumo_categorias(con: sqlite3.Connection, ano: int, mes: int, linhas: list[dict]) -> list[dict]:
+    """Orçado (soma dos limites) x gasto por categoria, alerta 80/100% e comparação com a média dos 3 meses
+    anteriores que tiveram gasto na categoria."""
     grupos: dict[str, dict] = {}
     for l in linhas:
-        g = grupos.setdefault(l["categoria"], {"categoria": l["categoria"], "categoria_id": l["categoria_id"],
-                                               "limite": 0, "gasto": 0, "itens": 0})
+        g = grupos.setdefault(l["categoria"], {"categoria": l["categoria"], "limite": 0, "itens": []})
         g["limite"] += l["limite"]
-        g["gasto"] += l["gasto"]
-        g["itens"] += 1
-    # gasto lançado nos meses anteriores, por categoria (inclui item que já saiu do orçamento)
-    anteriores = _meses_anteriores(ano, mes, MESES_DA_MEDIA)
-    por_mes: dict[tuple, int] = {}
-    for a, mm in anteriores:
-        for r in con.execute("SELECT i.categoria_id cat, SUM(g.valor_cents) v FROM gastos_semana g "
-                             "JOIN itens i ON i.id = g.item_id WHERE g.ano = ? AND g.mes = ? AND i.grupo = 'estilo_vida' "
-                             "GROUP BY i.categoria_id", (a, mm)):
-            if r["v"] and r["v"] > 0:
-                por_mes[(a, mm, r["cat"])] = r["v"]
-    corrente = (ano, mes) == (hoje.year, hoje.month)
-    dias_mes = calendar.monthrange(ano, mes)[1]
+        g["itens"].append({"nome": l["nome"], "limite": l["limite"]})
+    gastos = _gasto_categorias(con, ano, mes)
+    anteriores = [_gasto_categorias(con, a, mm) for a, mm in _meses_anteriores(ano, mes, MESES_DA_MEDIA)]
     saida = []
     for g in grupos.values():
+        g["gasto"] = gastos.get(g["categoria"], 0)
         g["saldo"] = g["limite"] - g["gasto"]
         g["pct"] = round(g["gasto"] * 100 / g["limite"], 1) if g["limite"] > 0 else None
         g["alerta"] = _alerta(g["gasto"], g["limite"])
-        # ritmo: só no mês corrente, com gasto e limite, e só quando ainda não estourou
-        g["projecao"] = None
-        if corrente and g["gasto"] > 0 and g["limite"] > 0 and g["alerta"] != "100":
-            proj = round(g["gasto"] / hoje.day * dias_mes)
-            g["projecao"] = proj if proj > g["limite"] else None
-        vals = [por_mes[(a, mm, g["categoria_id"])] for a, mm in anteriores if (a, mm, g["categoria_id"]) in por_mes]
+        vals = [p[g["categoria"]] for p in anteriores if p.get(g["categoria"], 0) > 0]
         g["media_anterior"] = round(sum(vals) / len(vals)) if vals else None
         g["meses_media"] = len(vals)
-        # no mês corrente compara o ritmo (projeção) quando houver, senão o gasto até agora
-        ref = g["projecao"] if g["projecao"] else g["gasto"]
         g["acima_da_media"] = bool(g["media_anterior"] and g["gasto"] > 0 and
-                                   ref * 100 > g["media_anterior"] * (100 + FOLGA_MEDIA_PCT))
+                                   g["gasto"] * 100 > g["media_anterior"] * (100 + FOLGA_MEDIA_PCT))
         saida.append(g)
-    return sorted(saida, key=lambda g: (g["categoria"] == "Sem categoria", orc.chave_item(g["categoria"])))
-
-
-def lancar_gasto(con, item_id: int, ano: int, mes: int, semana: int, valor_cents: int) -> None:
-    con.execute("INSERT INTO gastos_semana (item_id, ano, mes, semana, valor_cents) VALUES (?, ?, ?, ?, ?) "
-                "ON CONFLICT (item_id, ano, mes, semana) DO UPDATE SET valor_cents = excluded.valor_cents",
-                (item_id, ano, mes, semana, valor_cents))
+    return sorted(saida, key=lambda g: (g["categoria"] == cats.SEM_CATEGORIA, orc.chave_item(g["categoria"])))
 
 
 # ---------------------------------------------------------------- Início
@@ -142,9 +120,7 @@ def inicio(con: sqlite3.Connection, hoje: date | None = None, ano: int | None = 
         elif c["vencimento"] < h:
             atrasadas.append(linha)
     proximas.sort(key=lambda x: x["vencimento"])
-    estilo = estilo_de_vida(con, ano, mes, hoje)
-    acima = [l for l in estilo["itens"] if l["alerta"]]
-    categorias_acima = [c for c in estilo["categorias"] if c["alerta"] or c["projecao"]]
+    categorias_acima = [c for c in estilo_de_vida(con, ano, mes)["categorias"] if c["alerta"]]
     investido = 0
     for r in con.execute("SELECT c.* FROM contas_mes c LEFT JOIN itens i ON i.id = c.item_id WHERE c.ano = ? "
                          "AND COALESCE(i.grupo, c.grupo_item) = 'investimentos' AND c.status = 'pago'", (ano,)):
@@ -155,5 +131,5 @@ def inicio(con: sqlite3.Connection, hoje: date | None = None, ano: int | None = 
             "receitas_previstas": atual["resumo"]["receitas_previstas"], "receitas_recebidas": atual["resumo"]["receitas_recebidas"],
             "total_em_aberto": atual["resumo"]["total_em_aberto"],
             "proximas": proximas, "atrasadas": atrasadas, "cartoes": atual["cartoes"],
-            "estilo_acima": acima, "estilo_categorias_acima": categorias_acima, "investido_ano": investido, "investimentos_orcados_ano": orcado_inv,
+            "estilo_categorias_acima": categorias_acima, "investido_ano": investido, "investimentos_orcados_ano": orcado_inv,
             }

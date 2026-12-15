@@ -4,6 +4,14 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Estilo de Vida por categoria, com gasto automático
+- A tela mostra só a tabela por categoria; a digitação semanal por item saiu. O gasto soma sozinho as compras da
+  categoria nas faturas que vencem no mês e as contas de Estilo de Vida pagas no Controle Semanal. Lançamentos
+  semanais antigos ficam guardados.
+- Botão + / − em cada categoria abre e fecha os itens dela (ordem alfabética, com o limite).
+- Passar o mouse na quantidade de itens mostra quais são, no Estilo de Vida e em Configurações > Categorias.
+- Saiu o aviso "no ritmo atual termina em". No Início, o painel de Estilo de Vida lista só categorias.
+
 ### Assistente de lançamentos e categorias do cartão sem De-Para
 - Nova página **Assistente de lançamentos** (em Dados): texto pronto para colar no assistente de IA, com o nome do
   cartão, os dias de fechamento e vencimento e as categorias atuais. Botão Copiar, atalho para baixar o modelo de

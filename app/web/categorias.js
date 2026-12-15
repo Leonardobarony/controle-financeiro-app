@@ -7,7 +7,7 @@ async function painelCategorias(el) {
     <p class="muted">Crie os temas dos seus gastos (Mercado, Lazer, Transporte…) e, no cadastro de cada item do Orçamento anual, escolha a categoria dele. As Análises e o Estilo de Vida somam por categoria. Item sem categoria aparece como “Sem categoria”.</p>
     ${d.categorias.length ? `<div class="tabela"><table><thead><tr><th>Categoria</th><th class="num">Itens</th><th class="col-acoes"></th></tr></thead><tbody>
       ${d.categorias.map((c) => `<tr data-id="${c.id}"><td><input name="nome" value="${esc(c.nome)}" maxlength="40" aria-label="Nome da categoria"></td>
-        <td class="num">${c.itens}</td>
+        <td class="num">${c.itens ? `<span class="dica-itens" tabindex="0" title="${esc(c.lista.map((i) => `${i.nome} · ${i.grupo}${i.desativado ? " (desativado)" : ""}`).join("\n"))}">${c.itens}</span>` : 0}</td>
         <td class="col-acoes"><button type="button" class="mini" data-salvar>Renomear</button> <button type="button" class="mini perigo" data-excluir>Excluir</button></td></tr>`).join("")}
     </tbody></table></div>` : '<p class="muted">Nenhuma categoria ainda.</p>'}
     <form class="linha-campos" id="formCategoria" novalidate>

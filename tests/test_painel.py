@@ -1,10 +1,9 @@
-"""Estilo de vida (ligação de categorias, limite, alertas, semanas) e Início."""
+"""Estilo de vida por categoria (gasto automático, limite, alertas, média) e Início."""
 from datetime import date
 
 import pytest
 
-from app import api_painel, mes as m, painel
-from app.api import ErroUsuario
+from app import mes as m, painel
 from tests.test_orcamento import novo_item
 
 
@@ -32,35 +31,6 @@ def base(con):
     return ids
 
 
-def test_estilo_manual_por_semana(con, base):
-    e = painel.estilo_de_vida(con, 2030, 3)
-    assert [x["semana"] for x in e["semanas"]] == [1, 2, 3, 4, 5]
-    assert e["semanas"][-1] == {"semana": 5, "inicio": 29, "fim": 31}
-    assert all(l["gasto"] == 0 for l in e["itens"])           # não puxa nada do cartão
-    api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 1, "valor": "250"})
-    api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 2, "valor": "170,00"})
-    api_painel.lancar_gasto(con, {}, {"item_id": base["lazer"], "ano": 2030, "mes": 3, "semana": 4, "valor": "115"})
-    api_painel.lancar_gasto(con, {}, {"item_id": base["futebol"], "ano": 2030, "mes": 3, "semana": 3, "valor": "50"})
-    e = painel.estilo_de_vida(con, 2030, 3)
-    it = {l["nome"]: l for l in e["itens"]}
-    assert (it["Mercado"]["limite"], it["Mercado"]["gasto"], it["Mercado"]["saldo"]) == (50000, 42000, 8000)
-    assert (it["Mercado"]["pct"], it["Mercado"]["alerta"]) == (84.0, "80")
-    assert it["Mercado"]["semanas"] == {1: 25000, 2: 17000, 3: 0, 4: 0, 5: 0}
-    assert (it["Lazer"]["pct"], it["Lazer"]["alerta"]) == (115.0, "100")
-    assert (it["Futebol"]["gasto"], it["Futebol"]["alerta"]) == (5000, "80")
-    assert e["por_semana"][1] == 25000 and e["total_gasto"] == 42000 + 11500 + 5000
-    # editar a mesma semana troca o valor
-    api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 1, "valor": "100"})
-    mercado = next(l for l in painel.estilo_de_vida(con, 2030, 3)["itens"] if l["nome"] == "Mercado")
-    assert mercado["gasto"] == 27000
-    # fevereiro tem só 4 semanas
-    assert len(painel.estilo_de_vida(con, 2030, 2)["semanas"]) == 4
-    with pytest.raises(ErroUsuario):
-        api_painel.lancar_gasto(con, {}, {"item_id": base["renda"], "ano": 2030, "mes": 3, "semana": 1, "valor": "1"})
-    with pytest.raises(ErroUsuario):
-        api_painel.lancar_gasto(con, {}, {"item_id": base["mercado"], "ano": 2030, "mes": 3, "semana": 6, "valor": "1"})
-
-
 def test_inicio(con, base):
     hoje = date(2030, 3, 8)
     v = m.ver_mes(con, 2030, 3)
@@ -77,15 +47,6 @@ def test_inicio(con, base):
     assert i["sobra_realizada"] == 200000 - 35000
 
 
-def test_gasto_sem_limite_no_mes(con, base):
-    from app import orcamento as orc
-    orc.gravar_valor(con, base["mercado"], 2030, 3, 0)
-    painel.lancar_gasto(con, base["mercado"], 2030, 3, 1, 1000)
-    it = {l["nome"]: l for l in painel.estilo_de_vida(con, 2030, 3)["itens"]}
-    assert (it["Mercado"]["pct"], it["Mercado"]["alerta"]) == (None, "100")
-    assert (it["Lazer"]["pct"], it["Lazer"]["alerta"]) == (0.0, None)
-
-
 # ---------------------------------------------------------------- Estilo de vida por categoria
 def _categorizar(con, base):
     from app import categorias
@@ -96,67 +57,89 @@ def _categorizar(con, base):
     return comida, esporte
 
 
-def _gasto(con, item, mes, semana, valor, ano=2030):
-    api_painel.lancar_gasto(con, {}, {"item_id": item, "ano": ano, "mes": mes, "semana": semana, "valor": valor})
+def _compra(con, base, mes, reais, categoria="Comida", ano=2030):
+    """Compra na fatura que vence em mes/ano (cria a fatura se preciso)."""
+    f = con.execute("SELECT id FROM faturas WHERE cartao_id = ? AND ano = ? AND mes = ?", (base["cartao"], ano, mes)).fetchone()
+    fid = f["id"] if f else con.execute(
+        "INSERT INTO faturas (cartao_id, ano, mes, total_cents, fonte) VALUES (?, ?, ?, 0, 'importacao')",
+        (base["cartao"], ano, mes)).lastrowid
+    n = con.execute("SELECT COUNT(*) FROM compras").fetchone()[0]
+    con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, categoria, origem_id) "
+                "VALUES (?, ?, ?, 'x', ?, ?, ?)", (fid, base["cartao"], f"{ano}-{mes:02d}-01", reais * 100, categoria, f"n{n}"))
 
 
-def test_resumo_por_categoria_soma_itens_e_alerta(con, base):
+def _cats(con, ano=2030, mes=3):
+    return {c["categoria"]: c for c in painel.estilo_de_vida(con, ano, mes)["categorias"]}
+
+
+def test_gasto_vem_das_compras_e_contas_pagas(con, base):
     _categorizar(con, base)
-    _gasto(con, base["mercado"], 3, 1, "420")      # Mercado 500 + Lazer 100 = 600 de limite em Comida
-    _gasto(con, base["lazer"], 3, 2, "90")
-    r = {c["categoria"]: c for c in painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 4, 15))["categorias"]}
+    _compra(con, base, 3, 420)                             # Comida: Mercado 500 + Lazer 100 = 600
+    _compra(con, base, 3, 90)
+    _compra(con, base, 4, 999)                             # outro mês de vencimento: fora
+    conta = next(c for c in m.ver_mes(con, 2030, 3)["contas"] if c["nome"] == "Futebol")
+    assert _cats(con)["Esporte"]["gasto"] == 0             # a pagar não é gasto
+    m.atualizar_linha(con, conta["id"], "pago", "2030-03-20", 5000)
+    e = painel.estilo_de_vida(con, 2030, 3)
+    r = {c["categoria"]: c for c in e["categorias"]}
     comida = r["Comida"]
-    assert (comida["limite"], comida["gasto"], comida["saldo"], comida["itens"]) == (60000, 51000, 9000, 2)
+    assert (comida["limite"], comida["gasto"], comida["saldo"]) == (60000, 51000, 9000)
     assert (comida["pct"], comida["alerta"]) == (85.0, "80")
-    assert r["Esporte"]["gasto"] == 0 and r["Esporte"]["alerta"] is None
-    assert comida["projecao"] is None                # mês passado: sem ritmo
+    assert [i["nome"] for i in comida["itens"]] == ["Lazer", "Mercado"]
+    assert r["Esporte"]["gasto"] == 5000 and r["Esporte"]["alerta"] == "80"
+    assert (e["total_limite"], e["total_gasto"]) == (66000, 56000)
 
 
-def test_ritmo_so_no_mes_corrente_e_so_se_vai_estourar(con, base):
+def test_compra_sem_categoria_fica_fora_e_e_informada(con, base):
     _categorizar(con, base)
-    _gasto(con, base["mercado"], 3, 1, "200")      # 200 em 10 dias de 31: ritmo 620 > limite 600
-    e = painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 3, 10))
-    comida = next(c for c in e["categorias"] if c["categoria"] == "Comida")
-    assert comida["alerta"] is None and comida["projecao"] == 62000
-    cedo = painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 3, 20))   # 200 em 20 dias: 310 < 600
-    assert next(c for c in cedo["categorias"] if c["categoria"] == "Comida")["projecao"] is None
-    futuro = painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 2, 10))  # mês que ainda não é o corrente
-    assert next(c for c in futuro["categorias"] if c["categoria"] == "Comida")["projecao"] is None
-    _gasto(con, base["mercado"], 3, 2, "450")      # já passou de 100%: o alerta vale, sem projeção
-    estourou = painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 3, 10))
-    comida = next(c for c in estourou["categorias"] if c["categoria"] == "Comida")
-    assert comida["alerta"] == "100" and comida["projecao"] is None
+    _compra(con, base, 3, 30, categoria=None)
+    e = painel.estilo_de_vida(con, 2030, 3)
+    assert e["total_gasto"] == 0 and e["sem_categoria_cartao"] == 3000
+
+
+def test_lancamento_antigo_so_conta_fora_do_cartao_e_do_semanal(con, base):
+    _, esporte = _categorizar(con, base)
+    passeio = novo_item(con, "Passeio", "estilo_vida", ["50"] * 12, forma_pagamento="pix", aparece_semanal=False,
+                        categoria_id=esporte)
+    for item in (passeio, base["mercado"]):
+        con.execute("INSERT INTO gastos_semana (item_id, ano, mes, semana, valor_cents) VALUES (?, 2030, 3, 1, 7000)", (item,))
+    r = _cats(con)
+    assert r["Esporte"]["gasto"] == 7000 and r["Comida"]["gasto"] == 0
+
+
+def test_gasto_sem_limite_no_mes(con, base):
+    from app import orcamento as orc
+    _categorizar(con, base)
+    orc.gravar_valor(con, base["mercado"], 2030, 3, 0)
+    orc.gravar_valor(con, base["lazer"], 2030, 3, 0)
+    _compra(con, base, 3, 10)
+    comida = _cats(con)["Comida"]
+    assert (comida["pct"], comida["alerta"]) == (None, "100")
 
 
 def test_media_dos_tres_meses_anteriores(con, base):
     _categorizar(con, base)
-    _gasto(con, base["mercado"], 12, 1, "300", ano=2029)   # dez/2029
-    _gasto(con, base["mercado"], 1, 1, "400")              # jan/2030
-    _gasto(con, base["lazer"], 1, 2, "50")                 # jan/2030: Comida = 450
-    # fevereiro sem gasto: não entra na média (só meses com gasto)
-    _gasto(con, base["mercado"], 3, 1, "440")
-    e = painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 4, 1))
-    comida = next(c for c in e["categorias"] if c["categoria"] == "Comida")
+    _compra(con, base, 12, 300, ano=2029)
+    _compra(con, base, 1, 450)
+    # fevereiro sem compra de Comida: não entra na média (só meses com gasto)
+    _compra(con, base, 3, 440)
+    comida = _cats(con)["Comida"]
     assert (comida["media_anterior"], comida["meses_media"]) == (round((30000 + 45000) / 2), 2)
     assert comida["acima_da_media"] is True                # 440 > 375 x 1,10
-    _gasto(con, base["mercado"], 3, 1, "400")
-    e = painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 4, 1))
-    assert next(c for c in e["categorias"] if c["categoria"] == "Comida")["acima_da_media"] is False  # 400 < 412,5
-    esporte = next(c for c in e["categorias"] if c["categoria"] == "Esporte")
-    assert esporte["media_anterior"] is None and esporte["acima_da_media"] is False   # sem histórico: nada a comparar
+    con.execute("UPDATE compras SET valor_cents = 40000 WHERE valor_cents = 44000")
+    assert _cats(con)["Comida"]["acima_da_media"] is False  # 400 < 412,5
+    esporte = _cats(con)["Esporte"]
+    assert esporte["media_anterior"] is None and esporte["acima_da_media"] is False   # sem histórico
 
 
 def test_itens_sem_categoria_ficam_juntos_e_no_fim(con, base):
     _categorizar(con, base)
-    from app import orcamento as orc
-    novo = novo_item(con, "Hobby", "estilo_vida", ["80"] * 12, forma_pagamento="pix")
-    _gasto(con, novo, 3, 1, "10")
-    nomes = [c["categoria"] for c in painel.estilo_de_vida(con, 2030, 3, hoje=date(2030, 4, 1))["categorias"]]
-    assert nomes == ["Comida", "Esporte", "Sem categoria"]
+    novo_item(con, "Hobby", "estilo_vida", ["80"] * 12, forma_pagamento="pix")
+    assert list(_cats(con)) == ["Comida", "Esporte", "Sem categoria"]
 
 
-def test_inicio_lista_categorias_em_alerta_e_no_ritmo(con, base):
+def test_inicio_lista_categorias_em_alerta(con, base):
     _categorizar(con, base)
-    _gasto(con, base["mercado"], 3, 1, "200")
+    _compra(con, base, 3, 500)
     i = painel.inicio(con, date(2030, 3, 10), 2030, 3)
-    assert [(c["categoria"], c["projecao"]) for c in i["estilo_categorias_acima"]] == [("Comida", 62000)]
+    assert [(c["categoria"], c["alerta"]) for c in i["estilo_categorias_acima"]] == [("Comida", "80")]

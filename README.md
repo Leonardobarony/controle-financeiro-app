@@ -13,7 +13,7 @@ dados ficam num banco SQLite local. Funciona sem internet e não envia nada para
 | 3 | Controle Semanal (contas, receitas, cartões, quinzenas, resumo; exceção de data por mês) | pronta |
 | 4 | Cartões e faturas (Organizze removido: faturas por arquivo do banco, modelo de Excel ou digitação) | pronta |
 | 5 | Importação de fatura CSV/XLSX (mapeamento salvo por banco, prévia, sem duplicar) | pronta |
-| 6 | Estilo de Vida (ligação de categorias, limites, alertas, semanas) e Início | pronta |
+| 6 | Estilo de Vida (limite e gasto por categoria, alertas) e Início | pronta |
 | 7 | Instalador Windows (atalhos na área de trabalho e no menu Iniciar), backup diário e exportar para Excel | pronta |
 
 ## Instalar (com o instalador)

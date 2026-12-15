@@ -72,7 +72,7 @@
     <li><b>Monte o orçamento</b>: baixe o modelo em <i>Exportar planilha</i>, preencha no Excel e importe em <i>Importar planilha</i>. Ou crie os itens direto na tela <i>Orçamento anual</i> com o botão <code>+ item</code>.</li>
     <li><b>Diga como cada item é pago</b> (Boleto, Pix, Débito ou um cartão). Item pago no cartão entra só na fatura.</li>
     <li><b>Faturas dos cartões</b>: clique em <i>Lançar fatura</i> em cada cartão: importe o arquivo do banco, preencha o modelo de Excel ou digite as compras.</li>
-    <li><b>No dia a dia</b>: marque o que pagou e recebeu no <i>Controle Semanal</i>, lance os gastos variáveis em <i>Estilo de Vida</i> e acompanhe em <i>Início</i> e <i>Análises</i>.</li>
+    <li><b>No dia a dia</b>: marque o que pagou e recebeu no <i>Controle Semanal</i>, confira os gastos variáveis em <i>Estilo de Vida</i> e acompanhe em <i>Início</i> e <i>Análises</i>.</li>
   </ol>
   <div class="dica"><b>Filtro de mês único:</b> o mês e o ano escolhidos em Início, Orçamento, Controle Semanal ou Estilo de Vida valem para essas telas. O filtro ativo aparece embaixo do menu, com o botão <i>limpar</i>, e vale enquanto o app estiver aberto. Ao abrir o app, as telas mostram o <b>mês e o ano atuais</b>; se hoje for antes do primeiro orçamento, janeiro do primeiro ano; se for depois do último, dezembro do último. A tela <i>Análises</i> tem filtros próprios (Ano, Mês e Categoria).</div>
   <div class="dica">Os seletores de mês usam sempre o mesmo formato: <b>◀ mês ano ▶</b>. Datas com dia abrem o mesmo calendário em todo o app. Nada aparece antes do primeiro ano do orçamento.</div>
@@ -85,7 +85,7 @@
     <li><b>Sobra prevista</b>: receitas do mês menos contas e cartões (pelo orçamento).</li>
     <li><b>Sobra realizada</b>: o que já foi recebido menos o que já foi pago.</li>
     <li><b>Atrasadas</b> e <b>próximos 7 dias</b>: contas e faturas a pagar, a partir de hoje.</li>
-    <li><b>Faturas dos cartões</b> (orçado × realizado), itens de <b>Estilo de Vida acima de 80%</b> e o <b>total investido no ano</b>.</li>
+    <li><b>Faturas dos cartões</b> (orçado × realizado), categorias de <b>Estilo de Vida acima de 80%</b> e o <b>total investido no ano</b>.</li>
   </ul>
 </section>
 
@@ -132,7 +132,7 @@
     <tr><td>Período</td><td>Início e fim (◀ mês ano ▶), ou nº de meses. Vazio = sem limite. Item novo já vem com o Início em janeiro do ano que está na tela. Se, ao salvar, o item deixar de fazer parte desse ano, o app avisa.</td><td>Curso: mar/2027 a ago/2027</td></tr>
     <tr><td>Valores do ano</td><td>Os 12 meses do ano para digitar (meses fora do período ficam travados). Clique num mês preenchido e use <b>Repetir nos meses seguintes</b>. Reajustar a partir de um mês (em % ou valor novo) vale sobre o que está salvo.</td><td>Reajustar 5% a partir de julho</td></tr>
     <tr><td>Situação</td><td>Desmarque <b>ativo</b> e escolha <b>a partir de</b> qual mês. Desse mês em diante o item não soma (nem nos totais, nem no Controle Semanal, nem nas Análises) e não gera conta; os meses anteriores continuam somando. Sem data, não soma em nenhum mês. Ele continua visível em cinza até o ano da desativação. A data não pode ser antes do Início. <b>Reativar</b> apaga a data.</td><td>Desativar a partir de out/2027: soma até setembro</td></tr>
-    <tr><td>Excluir item</td><td>Botão no rodapé, com confirmação. Apaga o item de <b>todos os anos</b>, com valores, datas, exceções e contas ainda não pagas (em Estilo de Vida, também os gastos por semana). As contas já pagas continuam no Controle Semanal. Cartões, faturas e compras não mudam. Não há botão para desfazer; o app guarda uma cópia do banco antes, na pasta de backups.</td><td>Item criado por engano</td></tr>
+    <tr><td>Excluir item</td><td>Botão no rodapé, com confirmação. Apaga o item de <b>todos os anos</b>, com valores, datas, exceções e contas ainda não pagas (em Estilo de Vida, também os lançamentos semanais antigos). As contas já pagas continuam no Controle Semanal. Cartões, faturas e compras não mudam. Não há botão para desfazer; o app guarda uma cópia do banco antes, na pasta de backups.</td><td>Item criado por engano</td></tr>
   </table>
 </section>
 
@@ -152,15 +152,16 @@
 
 <section id="estilo">
   <h2>Estilo de Vida</h2>
-  <p class="pra">Os gastos variáveis, lançados à mão, semana a semana.</p>
+  <p class="pra">Os gastos variáveis por categoria, somados sozinhos.</p>
   <ul>
-    <li>Os itens ficam em ordem alfabética, com o item <b>Outros</b> por último (como no Orçamento).</li>
-    <li>Semana 1 = dias 1 a 7, semana 2 = 8 a 14, semana 3 = 15 a 21, semana 4 = 22 a 28, semana 5 = 29 em diante.</li>
-    <li>Digite o quanto gastou na semana e tecle Enter. A tela soma, mostra o saldo do limite, o % usado e alerta em <b>80%</b> e <b>100%</b>.</li>
-    <li><b>Por categoria</b> (acima da tabela): limite, gasto, saldo e % de cada categoria somando os itens dela, com avisos. <i>Estourou</i> e <i>80%</i> valem por categoria. <i>No ritmo atual termina em R$ X</i> aparece só no mês corrente, quando o gasto até hoje ÷ dias decorridos × dias do mês passa do limite (e a categoria ainda não estourou). <i>Acima da média</i> aparece quando o mês passa em 10% ou mais da média dos até 3 meses anteriores com gasto na categoria (coluna Média anterior). No Início, o painel de Estilo de Vida lista as categorias em alerta.</li>
+    <li>Cada linha é uma categoria dos itens de Estilo de Vida do mês, em ordem alfabética (<b>Sem categoria</b> por último). O botão <b>+</b> mostra os itens dela, com o limite de cada um, e o <b>−</b> esconde. Passar o mouse em <i>N itens</i> também mostra a lista.</li>
+    <li><b>Limite</b> = soma do orçamento dos itens da categoria.</li>
+    <li><b>Gasto</b> (não há mais digitação por semana) = compras da categoria nas faturas que <b>vencem</b> no mês + contas de Estilo de Vida marcadas como pagas no Controle Semanal. Lançamentos semanais antigos de itens fora do cartão e do Controle Semanal continuam contando nos meses deles.</li>
+    <li>Se a categoria também tem item de outro grupo (ex.: Essencial), todas as compras de cartão dela contam aqui. Compras sem categoria não entram: a tela mostra o total delas abaixo da tabela. Item pago fora do cartão precisa estar no Controle Semanal.</li>
+    <li>Avisos por categoria: <i>80%</i>, <i>Estourou</i> e <i>Acima da média</i> (o mês passa em 10% ou mais da média dos até 3 meses anteriores com gasto na categoria, coluna Média anterior). No Início, o painel de Estilo de Vida lista as categorias a partir de 80%.</li>
   </ul>
-  <table><tr><th>Item</th><th class="n">Limite</th><th class="n">Sem. 1</th><th class="n">Sem. 2</th><th class="n">Gasto</th><th class="n">%</th></tr>
-    <tr><td>Mercado</td><td class="n">900,00</td><td class="n">320,00</td><td class="n">450,00</td><td class="n">770,00</td><td class="n">85,6% <span class="tag">80%</span></td></tr></table>
+  <table><tr><th>Categoria</th><th class="n">Limite</th><th class="n">Gasto</th><th class="n">Saldo</th><th class="n">% usado</th></tr>
+    <tr><td>+ Mercado <i>2 itens</i></td><td class="n">900,00</td><td class="n">770,00</td><td class="n">130,00</td><td class="n">85,6% <span class="tag">80%</span></td></tr></table>
 </section>
 
 <section id="analises">
@@ -168,7 +169,7 @@
   <p class="pra">Receita × despesa, categorias e cartões, em duas abas. No topo, escolha a base:</p>
   <table><tr><th>Base</th><th>De onde vêm os números</th></tr>
     <tr><td><b>Previsto</b></td><td>O seu orçamento. Cada item entra onde é pago: no cartão vai para <i>Faturas</i> daquele cartão; fora do cartão, para <i>Consumo (conta)</i> ou <i>Investimentos</i>.</td></tr>
-    <tr><td><b>Realizado</b></td><td>O que o app sabe que aconteceu: receitas marcadas como recebidas e contas pagas no Controle Semanal (item fora do Controle Semanal e fora do cartão conta pelo gasto lançado no Estilo de Vida), mais as faturas dos cartões pelo mês de vencimento. <b>Só aparece o que foi marcado como pago</b>; item pago no cartão não soma por item, porque já está na fatura.</td></tr></table>
+    <tr><td><b>Realizado</b></td><td>O que o app sabe que aconteceu: receitas marcadas como recebidas e contas pagas no Controle Semanal (item fora do Controle Semanal e fora do cartão só tem os lançamentos semanais antigos), mais as faturas dos cartões pelo mês de vencimento. <b>Só aparece o que foi marcado como pago</b>; item pago no cartão não soma por item, porque já está na fatura.</td></tr></table>
   <p>O período vai de janeiro do ano passado até dezembro de daqui a dois anos. <b>Meses sem nenhum dado não aparecem</b>. Filtros: <b>Ano</b>, <b>Mês</b>, <b>Categoria</b> e <b>Limpar filtros</b> (só desta tela). O <b>Ano</b> abre no ano atual; se ele não tem dados, no próximo ano que tem. Escolher <i>Todos</i> mostra todos os anos até fechar o app, e <b>Limpar filtros</b> volta ao ano de abertura. A barra de filtros fica fixa ao rolar e inclui o seletor <b>Previsto / Realizado</b>, que mantém você no mesmo ponto da página. Clicar num mês da régua ou do gráfico também filtra. A régua só aparece quando há valores no período, e o mês com cartão a partir de 90% do limite mostra <b>≥ 90%</b>.</p>
   <h3>Análise geral</h3>
   <ul>
@@ -301,7 +302,7 @@
 <section id="config">
   <h2>Configurações</h2>
   <ul>
-    <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. As compras dos cartões usam estes mesmos nomes: renomear uma categoria atualiza as compras, e excluir deixa as compras dela sem categoria. Excluir também solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
+    <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. Passe o mouse no número de itens para ver quais são. As compras dos cartões usam estes mesmos nomes: renomear uma categoria atualiza as compras, e excluir deixa as compras dela sem categoria. Excluir também solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
     <li><b>Pessoas</b>: quem usa o app neste computador (veja <a href="#contas">Contas e entrada</a>).</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel, abrir a pasta de backups, escolher uma <b>pasta de backup extra</b> (por exemplo no OneDrive) e <b>restaurar de um backup</b>. Veja &quot;Dados, backup e instalação&quot;.</li>
   </ul>

@@ -446,7 +446,10 @@ table.estilo th, table.grade.estilo td { padding: 0 6px; }
 table.estilo thead th { letter-spacing: 0; }
 table.grade.estilo th.rot { min-width: 180px; }
 table.grade.estilo td.num { min-width: 0; }
-table.estilo td.cel input { width: 76px; }
+table.grade.estilo tr.sub-item > th.rot { padding-left: 38px; font-weight: 400; color: var(--suave); }
+table.grade.estilo tr.sub-item > td { color: var(--suave); }
+table.estilo button.abre { width: 22px; height: 22px; min-height: 0; padding: 0; margin-right: 4px; justify-content: center; font-weight: 600; line-height: 1; }
+.dica-itens { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 table.estilo .col-barra { width: 130px; }
 
 /* ---------- Análises */

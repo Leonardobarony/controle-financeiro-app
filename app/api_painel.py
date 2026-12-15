@@ -4,9 +4,8 @@ from __future__ import annotations
 from datetime import date
 
 from app import painel
-from app.api import ErroUsuario, rota
+from app.api import rota
 from app.api_orcamento import _int, _mes
-from app.db import Transacao
 
 
 @rota("GET", "/api/estilo")
@@ -14,21 +13,6 @@ def ver_estilo(con, params, c):
     p = params or {}
     hoje = date.today()
     return painel.estilo_de_vida(con, _int(p.get("ano") or hoje.year, "Ano"), _mes(p.get("mes") or hoje.month))
-
-
-@rota("POST", "/api/estilo/gasto")
-def lancar_gasto(con, params, c):
-    from app.api_orcamento import _centavos
-    item = con.execute("SELECT * FROM itens WHERE id = ? AND grupo = 'estilo_vida'", (_int(c.get("item_id"), "Item"),)).fetchone()
-    if item is None:
-        raise ErroUsuario("Item de Estilo de Vida não encontrado.")
-    semana = _int(c.get("semana"), "Semana")
-    if not 1 <= semana <= 5:
-        raise ErroUsuario("Semana inválida.")
-    ano, mes = _int(c.get("ano"), "Ano"), _mes(c.get("mes"))
-    with Transacao(con):
-        painel.lancar_gasto(con, item["id"], ano, mes, semana, _centavos(c.get("valor"), "Gasto"))
-    return painel.estilo_de_vida(con, ano, mes)
 
 
 @rota("GET", "/api/inicio")

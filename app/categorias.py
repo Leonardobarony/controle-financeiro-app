@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from app.db import NOMES_GRUPOS
 from app.texto import normalizar
 
 SEM_CATEGORIA = "Sem categoria"
@@ -30,10 +31,13 @@ def _repetido(con, nome: str, ignorar_id: int | None = None) -> bool:
 
 
 def listar(con: sqlite3.Connection) -> list[dict]:
-    """Categorias em ordem alfabética (sem acento/maiúsculas), com a contagem de itens."""
-    contagem = {r["categoria_id"]: r["n"] for r in con.execute(
-        "SELECT categoria_id, COUNT(*) n FROM itens WHERE categoria_id IS NOT NULL GROUP BY categoria_id")}
-    cats = [{"id": r["id"], "nome": r["nome"], "itens": contagem.get(r["id"], 0)}
+    """Categorias em ordem alfabética (sem acento/maiúsculas), com os itens de cada uma."""
+    itens: dict[int, list[dict]] = {}
+    for r in con.execute("SELECT categoria_id, nome, grupo, ativo FROM itens WHERE categoria_id IS NOT NULL"):
+        itens.setdefault(r["categoria_id"], []).append(
+            {"nome": r["nome"], "grupo": NOMES_GRUPOS[r["grupo"]], "desativado": not r["ativo"]})
+    cats = [{"id": r["id"], "nome": r["nome"], "itens": len(itens.get(r["id"], [])),
+             "lista": sorted(itens.get(r["id"], []), key=lambda i: (normalizar(i["nome"]), i["grupo"]))}
             for r in con.execute("SELECT id, nome FROM categorias")]
     return sorted(cats, key=lambda c: (normalizar(c["nome"]), c["nome"]))
 

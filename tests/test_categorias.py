@@ -58,6 +58,15 @@ def test_excluir_categoria_solta_os_itens_sem_perder_o_orcamento(con):
     assert con.execute("SELECT COUNT(*) FROM orcamento").fetchone()[0] == 24
 
 
+def test_listar_traz_os_itens_de_cada_categoria(con):
+    cid = categorias.criar(con, "Mercado")
+    novo_item(con, "Padaria", "estilo_vida", categoria_id=cid)
+    novo_item(con, "Feira", "essencial", categoria_id=cid)
+    assert categorias.listar(con)[0]["itens"] == 2
+    assert [(i["nome"], i["grupo"], i["desativado"]) for i in categorias.listar(con)[0]["lista"]] == [
+        ("Feira", "Essencial", False), ("Padaria", "Estilo de Vida", False)]
+
+
 def test_rotas_devolvem_erro_de_usuario(con):
     ac.salvar_categoria(con, {}, {"nome": "Mercado"})
     with pytest.raises(ErroUsuario):

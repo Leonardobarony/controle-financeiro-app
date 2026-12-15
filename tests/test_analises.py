@@ -26,6 +26,12 @@ def test_meses_do_periodo():
     assert an.meses_do_periodo("2030-11", 3) == [(2030, 11), (2030, 12), (2031, 1)]
 
 
+def _lancar(con, item, semana, cents):
+    """Lançamento semanal antigo: não há mais tela, mas o histórico continua valendo."""
+    con.execute("INSERT INTO gastos_semana (item_id, ano, mes, semana, valor_cents) VALUES (?, 2030, 3, ?, ?)",
+                (item, semana, cents))
+
+
 @pytest.fixture
 def base(con):
     c = con.execute("INSERT INTO cartoes (nome, dia_fechamento, dia_vencimento, limite_cents) "
@@ -76,10 +82,10 @@ def test_realizado_vem_do_proprio_app(con, base):
     _pagar(con, base["reserva"], 40000)      # investimento pago
     # Futebol continua "a pagar": não conta. Mercado é do cartão: o gasto lançado à mão não soma de novo.
     from app import painel
-    painel.lancar_gasto(con, base["mercado"], 2030, 3, 1, 20000)
+    _lancar(con, base["mercado"], 1, 20000)
     # item fora do Controle Semanal e fora do cartão: vale o gasto lançado
     passeio = novo_item(con, "Passeio", "estilo_vida", ["50"] * 12, forma_pagamento="pix", aparece_semanal=False)
-    painel.lancar_gasto(con, passeio, 2030, 3, 2, 7000)
+    _lancar(con, passeio, 2, 7000)
     r = an.calcular(con, "2030-03", 1, "realizado")
     mar = r["mensal"][0]
     assert (mar["receita"], mar["consumo"], mar["investimentos"], mar["faturas"]) == (150000, 11000 + 7000, 40000, 48000)
@@ -151,13 +157,13 @@ def test_exportar_excel_das_analises(con, base, tmp_path):
 
 
 def test_categorias_do_app_orcado_x_realizado(con, base):
-    from app import categorias, painel
+    from app import categorias
     casa, lazer, mercado = (categorias.criar(con, n) for n in ("Casa", "Lazer", "Mercado"))
     ligar = lambda item, cat: con.execute("UPDATE itens SET categoria_id = ? WHERE id = ?", (cat, item))
     ligar(base["agua"], casa); ligar(base["futebol"], lazer); ligar(base["mercado"], mercado)
     passeio = novo_item(con, "Passeio", "estilo_vida", ["50"] * 12, forma_pagamento="pix", aparece_semanal=False,
                         categoria_id=lazer)
-    painel.lancar_gasto(con, passeio, 2030, 3, 2, 7000)
+    _lancar(con, passeio, 2, 7000)
     _pagar(con, base["agua"], 11000)
     # a compra guarda o nome de uma categoria do app: "Assinaturas" não existe no app, vai para "Sem categoria"
     con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, categoria, origem_id) "

@@ -263,7 +263,7 @@ function abaGeral(D) {
     <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res).replace(/R\$\s?/, "<small>R$</small>")}</div><div class="det">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${plural(nNeg, "mês negativo", "meses negativos")}` : "nenhum mês negativo"}</div></div>
     <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="det">(receita − consumo − faturas) ÷ receita</div></div>
   </div>
-  <p class="muted">${real ? "Realizado = receitas recebidas e contas pagas no Controle Semanal (item fora dele e fora do cartão conta pelo gasto lançado no Estilo de Vida) mais as faturas dos cartões. Só aparece o que foi marcado como pago."
+  <p class="muted">${real ? "Realizado = receitas recebidas e contas pagas no Controle Semanal (item fora dele e fora do cartão só tem os lançamentos semanais antigos) mais as faturas dos cartões. Só aparece o que foi marcado como pago."
     : "Previsto = o seu orçamento, cada item onde é pago: no cartão entra em Faturas; fora do cartão, em Consumo ou Investimentos."}</p>`;
 
   const tabMensal = rows.length ? `<table><thead><tr><th>Mês</th><th class="num">Receita</th><th class="num">Consumo (conta)</th><th class="num">Faturas</th><th class="num">Investimentos</th><th class="num">Despesa total</th><th class="num">Resultado</th><th class="num">Acumulado*</th><th class="num">Poupança</th></tr></thead>

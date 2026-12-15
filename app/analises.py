@@ -9,7 +9,7 @@ Regras (reescritas a partir do dashboard do organizze-app, que é só consultado
 - Divergência quando |soma das compras - fatura registrada| > R$ 1,00.
 - Base "previsto" = orçamento do app, cada item lançado onde é pago (cartão -> faturas; fora -> consumo
   ou investimentos). Base "realizado" = o que o app sabe que aconteceu: receitas recebidas e contas pagas
-  no Controle Semanal (item fora do semanal e fora do cartão conta pelo gasto lançado no Estilo de Vida)
+  no Controle Semanal (item fora do semanal e fora do cartão só tem os lançamentos semanais antigos)
   + faturas dos cartões. Item pago no cartão nunca soma por item: já está na fatura.
 - Categorias: as do app (`categorias`, ligadas aos itens). A compra de cartão guarda o nome de uma categoria
   do app; sem categoria, "Sem categoria".
