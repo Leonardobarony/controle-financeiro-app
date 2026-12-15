@@ -31,28 +31,6 @@ def lancar_gasto(con, params, c):
     return painel.estilo_de_vida(con, ano, mes)
 
 
-@rota("GET", "/api/ligacoes")
-def ver_ligacoes(con, params, c):
-    return painel.ligacoes(con)
-
-
-@rota("POST", "/api/ligacoes/salvar")
-def salvar_ligacoes(con, params, c):
-    ok = {r[0] for r in con.execute("SELECT id FROM categorias")}
-    with Transacao(con):
-        for x in (c or {}).get("ligacoes") or []:
-            cat = (x.get("categoria") or "").strip()
-            if not cat:
-                continue
-            destino = x.get("categoria_id") or None
-            if destino is not None:
-                destino = int(destino)
-                if destino not in ok:
-                    raise ErroUsuario("Escolha uma das suas categorias.")
-            painel.salvar_ligacao(con, cat, destino, bool(x.get("ignorar")))
-    return painel.ligacoes(con)
-
-
 @rota("GET", "/api/inicio")
 def ver_inicio(con, params, c):
     p = params or {}

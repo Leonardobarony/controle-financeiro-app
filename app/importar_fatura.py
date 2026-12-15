@@ -23,6 +23,7 @@ import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
 
+from app import categorias as cats
 from app.db import Transacao
 from app.dinheiro import para_centavos
 from app.texto import normalizar
@@ -426,6 +427,9 @@ def por_mes(con, cartao_id: int, lancamentos: list[tuple]) -> list[dict]:
 def _planejar_banco(con, cartao_id: int, ano: int, mes: int, linhas: list[dict], excluir: set[int],
                     projetar: bool, incluir: set[int] = frozenset()) -> tuple[dict, list]:
     """(prévia, parcelas dos próximos meses como (ano, mes, linha, nº, total))."""
+    for l in linhas:  # categoria do arquivo do banco: só vale se já existe no app
+        if l.get("categoria"):
+            l["categoria"] = cats.resolver(con, l["categoria"])
     p = _classificar(con, cartao_id, ano, mes, linhas, excluir, incluir)
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
     futuras = []
@@ -514,7 +518,14 @@ def confirmar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linha
 RE_PARCELA_DIGITADA = re.compile(r"(\d{1,2})\s*/\s*(\d{1,2})")
 
 
-def _campos(d: dict, ano: int, mes: int) -> dict:
+def mensagem_categoria(con, texto: str) -> str:
+    """Frase de erro para uma categoria que não está cadastrada no app."""
+    existentes = cats.nomes(con)
+    uso = f"Use uma destas: {', '.join(existentes)}." if existentes else "Cadastre-a em Configurações > Categorias."
+    return f'Categoria "{texto}" não existe no app. {uso}'
+
+
+def _campos(con, d: dict, ano: int, mes: int) -> dict:
     """Valida o que foi digitado: data, descrição, valor (texto em reais) e categoria."""
     try:
         data = ler_data(d.get("data") or "", "auto", ano, mes)
@@ -529,8 +540,13 @@ def _campos(d: dict, ano: int, mes: int) -> dict:
         valor = 0
     if not valor:
         raise ErroArquivo("valor inválido. Ex.: 150,00")
-    return {"data": data.isoformat(), "descricao": descricao, "valor_cents": valor,
-            "categoria": str(d.get("categoria") or "").strip() or None}
+    categoria = str(d.get("categoria") or "").strip() or None
+    if categoria is not None:
+        oficial = cats.resolver(con, categoria)
+        if oficial is None:
+            raise ErroArquivo(mensagem_categoria(con, categoria))
+        categoria = oficial
+    return {"data": data.isoformat(), "descricao": descricao, "valor_cents": valor, "categoria": categoria}
 
 
 def _parcela_digitada(texto: object) -> tuple[int, int]:
@@ -677,7 +693,7 @@ def lancar_manual(con, cartao, ano: int, mes: int, linhas: list[dict], hoje: dat
             continue  # linha em branco na tela: não grava, mas conta na numeração
         try:
             fixa = str(d.get("parcela") or "").strip().lower() == "fixa"
-            prontas.append((_campos(d, ano, mes), *((None, None) if fixa else _parcela_digitada(d.get("parcela")))))
+            prontas.append((_campos(con, d, ano, mes), *((None, None) if fixa else _parcela_digitada(d.get("parcela")))))
         except ErroArquivo as e:
             raise ErroArquivo(f"Linha {i}: {e}") from e
     if not prontas:
@@ -729,7 +745,7 @@ def editar_compra(con, compra_id: int, dados: dict, seguintes: bool = False) -> 
     fixa, também aos meses que ainda serão criados."""
     with Transacao(con):
         compra = _compra_editavel(con, compra_id)
-        c = _campos(dados, compra["ano"], compra["mes"])
+        c = _campos(con, dados, compra["ano"], compra["mes"])
         fixa = compra["parcela"] == "fixa"
         dia, deslocamento = _dia_e_deslocamento(c["data"], compra["ano"], compra["mes"])
         if fixa and seguintes:

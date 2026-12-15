@@ -13,6 +13,7 @@ from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
+from app import categorias as cats
 from app import importar_fatura as imp
 from app.db import Transacao
 from app.dinheiro import para_centavos
@@ -28,9 +29,11 @@ NADA_IMPORTADO = "Nada foi importado. Corrija o arquivo e envie de novo."
 MODELO_ANTIGO = "Este arquivo é do modelo antigo. Baixe o modelo novo e copie as compras para ele."
 
 
-def gerar_modelo(nome_cartao: str, destino: Path) -> Path:
+def gerar_modelo(nome_cartao: str, destino: Path, categorias: list[str] | tuple = ()) -> Path:
+    """Modelo do cartão. A coluna Categoria aceita só as categorias do app (lista suspensa no Excel)."""
     import openpyxl
     from openpyxl.styles import Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
 
     wb = openpyxl.Workbook()
     wb.properties.subject = nome_cartao  # para avisar se o arquivo for enviado em outro cartão
@@ -48,6 +51,17 @@ def gerar_modelo(nome_cartao: str, destino: Path) -> Path:
         for linha in range(2, 501):
             ws[f"{letra}{linha}"].number_format = formato
     ws.freeze_panes = "A2"
+    if categorias:
+        lista = wb.create_sheet("Categorias")
+        for nome in categorias:
+            lista.append([nome])
+        lista.sheet_state = "hidden"
+        lista.column_dimensions["A"].width = 30
+        validacao = DataValidation(type="list", formula1=f"=Categorias!$A$1:$A${len(categorias)}", allow_blank=True)
+        validacao.errorTitle = "Categoria"
+        validacao.error = "Escolha uma categoria da lista. Para criar outra, use Configurações > Categorias no app."
+        ws.add_data_validation(validacao)
+        validacao.add("E2:E1000")
 
     ajuda = wb.create_sheet("Como preencher")
     for letra, largura in zip("ABCDEF", LARGURAS):
@@ -65,7 +79,8 @@ def gerar_modelo(nome_cartao: str, destino: Path) -> Path:
         "    Parcelada: a quantidade (10 cria de 1/10 a 10/10, uma em cada fatura).",
         "    Compra que já vinha sendo paga: a parcela atual e o total (2/10).",
         "    fixa: repete todo mês, até você encerrar no app.",
-        "Categoria: opcional.",
+        "Categoria: opcional. Só vale uma categoria já cadastrada no app (lista suspensa nesta coluna):",
+        *(f"    {nome}" for nome in categorias),
         "Valor: só o número, o de CADA parcela. Estorno leva sinal de menos.",
         "",
         "Depois, no app: Lançar fatura > Importar arquivo.",
@@ -77,9 +92,9 @@ def gerar_modelo(nome_cartao: str, destino: Path) -> Path:
     ajuda.append(COLUNAS)
     for c in ajuda[ajuda.max_row]:
         c.font = Font(bold=True)
-    for exemplo in (("12_2026", datetime(2026, 11, 20), "Mercado", 1, "Mercado", 150),
+    for exemplo in (("12_2026", datetime(2026, 11, 20), "Mercado", 1, categorias[0] if categorias else "", 150),
                     ("12_2026", datetime(2026, 11, 22), "Loja", 10, "", 40),
-                    ("12_2026", datetime(2026, 11, 10), "Streaming", "fixa", "Assinaturas", 29.9)):
+                    ("12_2026", datetime(2026, 11, 10), "Streaming", "fixa", categorias[-1] if categorias else "", 29.9)):
         ajuda.append(exemplo)
         ajuda.cell(ajuda.max_row, 2).number_format = FORMATO_DATA
         ajuda.cell(ajuda.max_row, 6).number_format = FORMATO_VALOR
@@ -250,6 +265,14 @@ def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, m
     lidas = [_interpretar(n, v) for n, v in modelo["linhas"]]
     erros = [e for _, da_linha in lidas for e in da_linha]
     linhas = [l for l, _ in lidas if l]
+    for l in linhas:  # a categoria precisa existir no app; grava o nome como está cadastrado
+        if l["categoria"] is None:
+            continue
+        oficial = cats.resolver(con, l["categoria"])
+        if oficial is None:
+            erros.append(f'Linha {l["idx"]}: ' + imp.mensagem_categoria(con, l["categoria"]))
+        else:
+            l["categoria"] = oficial
     lancadas = imp.parcelas_lancadas(con, cartao["id"])
     escolha, sem_mes = _definir_meses(cartao, linhas, modo, atual, lancadas)
     erros = sorted(erros + sem_mes, key=lambda e: int(e.split()[1].rstrip(":")))

@@ -91,9 +91,12 @@ def test_xlsx_com_datas_e_sem_ano(con, cartao):
     wb.save(buf)
     mapa = {"col_data": "Data", "col_descricao": "Descrição", "col_valor": "Valor (R$)", "col_categoria": "Categoria",
             "sinal": "positivo"}
+    from app import categorias
+    categorias.criar(con, "Saúde")  # "Mercado" não existe no app: a categoria do arquivo do banco é descartada
     p = aif.previa(con, {}, {"cartao_id": cartao, "arquivo": arquivo("f.xlsx", buf.getvalue()), "ano": 2030, "mes": 3, "mapa": mapa})
     l = p["linhas"]
     assert (l[0]["data"], l[0]["valor_cents"], l[0]["categoria"]) == ("2030-02-10", 3590, "Saúde")
+    assert l[1]["categoria"] is None
     assert (l[1]["data"], l[1]["parcela"]) == ("2030-02-15", "2/4")      # parcela lida da descrição
     assert l[2]["data"] == "2029-12-20"                                   # sem ano: mês depois da fatura = ano anterior
 

@@ -8,31 +8,6 @@ from datetime import date, timedelta
 from app import mes as m
 from app import orcamento as orc
 
-SEM_CATEGORIA = "Sem categoria"
-
-
-# ---------------------------------------------------------------- ligação categoria do banco -> categoria nossa
-def ligacoes(con: sqlite3.Connection) -> dict:
-    """Categorias vistas nas compras (arquivo do banco) com a ligação atual a uma categoria do app.
-    'nova' = ainda sem decisão."""
-    mapa = {r["categoria"]: dict(r) for r in con.execute("SELECT * FROM categoria_item")}
-    cats = []
-    for r in con.execute("SELECT COALESCE(categoria, ?) cat, COUNT(*) n, SUM(valor_cents) total, MAX(data) ultima "
-                         "FROM compras GROUP BY cat ORDER BY cat", (SEM_CATEGORIA,)):
-        lig = mapa.get(r["cat"])
-        cats.append({"categoria": r["cat"], "compras": r["n"], "total": r["total"], "ultima": r["ultima"],
-                     "categoria_id": lig["categoria_id"] if lig else None, "ignorar": bool(lig and lig["ignorar"]),
-                     "nova": lig is None})
-    from app import categorias as nossas
-    return {"categorias": cats, "nossas": nossas.listar(con), "novas": sum(1 for c in cats if c["nova"])}
-
-
-def salvar_ligacao(con, categoria: str, categoria_id: int | None, ignorar: bool) -> None:
-    con.execute("INSERT INTO categoria_item (categoria, categoria_id, ignorar) VALUES (?, ?, ?) "
-                "ON CONFLICT (categoria) DO UPDATE SET categoria_id = excluded.categoria_id, ignorar = excluded.ignorar",
-                (categoria, categoria_id, int(ignorar)))
-
-
 # ---------------------------------------------------------------- Estilo de vida do mês
 def _semana(d: date) -> date:
     return d - timedelta(days=d.weekday())  # segunda-feira

@@ -102,7 +102,7 @@ def test_baixar_salva_um_arquivo_por_cartao(con, cartao, tmp_path, monkeypatch):
     con.execute("UPDATE cartoes SET nome = 'Cartao/Teste: 1'")
     r = aif.baixar_modelo(con, {}, {"cartao_id": cartao})
     assert r["arquivo"].endswith(".xlsx") and "Cartao-Teste- 1" in r["arquivo"]
-    assert openpyxl.load_workbook(r["arquivo"]).sheetnames == ["Compras", "Como preencher"]
+    assert openpyxl.load_workbook(r["arquivo"]).sheetnames == ["Compras", "Categorias", "Como preencher"]
 
 
 def test_segunda_compra_igual_acrescentada_leva_todas_as_parcelas(con, cartao, tmp_path):
@@ -260,3 +260,26 @@ def test_os_exemplos_do_modelo_importam_sem_erro(con, cartao, tmp_path):
     assert sorted(str(e[3]) for e in exemplos) == ["1", "10", "fixa"]  # à vista, parcelada e fixa
     p = aif.previa(con, {}, preencher(con, cartao, tmp_path, *exemplos))
     assert p["erros"] == [] and p["novas"] == 3
+
+
+def test_categoria_fora_do_cadastro_barra_a_carga(con, cartao, tmp_path):
+    corpo = preencher(con, cartao, tmp_path, MERCADO, linha(categoria="Inventada"))
+    p = aif.previa(con, {}, corpo)
+    assert len(p["erros"]) == 1 and p["erros"][0].startswith('Linha 3: Categoria "Inventada" não existe no app')
+    assert "Mercado" in p["erros"][0] and p["novas"] == 0
+    with pytest.raises(ErroUsuario):
+        aif.confirmar(con, {}, corpo)
+    assert con.execute("SELECT COUNT(*) FROM compras").fetchone()[0] == 0
+
+
+def test_categoria_grava_o_nome_cadastrado(con, cartao, tmp_path):
+    aif.confirmar(con, {}, preencher(con, cartao, tmp_path, linha(categoria="  MERCADO ")))
+    assert con.execute("SELECT categoria FROM compras").fetchone()[0] == "Mercado"
+
+
+def test_modelo_baixado_traz_a_lista_de_categorias(con, cartao, tmp_path):
+    caminho = fm.gerar_modelo("Cartao X", tmp_path / "m.xlsx", ["Casa", "Mercado"])
+    wb = openpyxl.load_workbook(caminho)
+    assert [c.value for c in wb["Categorias"]["A"]] == ["Casa", "Mercado"] and wb["Categorias"].sheet_state == "hidden"
+    validacoes = wb["Compras"].data_validations.dataValidation
+    assert len(validacoes) == 1 and "E2" in str(validacoes[0].sqref) and "Categorias!" in validacoes[0].formula1

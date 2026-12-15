@@ -6,6 +6,7 @@ import re
 from datetime import date, datetime
 
 from app import backup, fatura_modelo, faturas
+from app import categorias as cats
 from app import importar_fatura as imp
 from app.api import ErroUsuario, rota
 from app.api_orcamento import _int, _mes
@@ -121,7 +122,7 @@ def baixar_modelo(con, params, c):
     # com data e hora: baixar de novo não apaga um arquivo já preenchido
     destino = backup._pasta_saida() / f"Fatura {seguro} {datetime.now():%Y-%m-%d %H%M%S}.xlsx"
     try:
-        fatura_modelo.gerar_modelo(nome, destino)
+        fatura_modelo.gerar_modelo(nome, destino, cats.nomes(con))
     except OSError as e:
         raise ErroUsuario(f"Não consegui salvar o modelo: {e}")
     _ULTIMA_EXPORTACAO["pasta"] = str(destino.parent)
@@ -138,8 +139,7 @@ def manual(con, params, c):
     for x in compras:
         # a despesa fixa sempre oferece "esta e as próximas": é como se encerra, até no último mês criado
         x["tem_seguintes"] = x["parcela"] == "fixa" or bool(imp.parcelas_seguintes(con, x))
-    categorias = [r[0] for r in con.execute(
-        "SELECT DISTINCT categoria FROM compras WHERE categoria IS NOT NULL AND categoria != '' ORDER BY categoria")]
+    categorias = cats.nomes(con)
     return {"ano": ano, "mes": mes, "editavel": True, "compras": compras,
             "total": f["fatura"]["total_cents"] if f["fatura"] else 0, "categorias": categorias}
 

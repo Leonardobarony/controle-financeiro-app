@@ -159,9 +159,7 @@ def test_categorias_do_app_orcado_x_realizado(con, base):
                         categoria_id=lazer)
     painel.lancar_gasto(con, passeio, 2030, 3, 2, 7000)
     _pagar(con, base["agua"], 11000)
-    # categoria que vem no arquivo do banco: ligada a uma nossa, a outra ignorada, a terceira sem ligação
-    for cat_banco, cid, ign in (("Mercado", mercado, 0), ("Casa", casa, 0), ("Assinaturas", None, 1)):
-        con.execute("INSERT INTO categoria_item (categoria, categoria_id, ignorar) VALUES (?, ?, ?)", (cat_banco, cid, ign))
+    # a compra guarda o nome de uma categoria do app: "Assinaturas" não existe no app, vai para "Sem categoria"
     con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, categoria, origem_id) "
                 "SELECT id, cartao_id, '2030-02-20', 'Avulsa', 1000, NULL, 'zz' FROM faturas WHERE mes = 3")
     r = an.calcular(con, "2030-03", 1, "realizado")
@@ -169,7 +167,7 @@ def test_categorias_do_app_orcado_x_realizado(con, base):
     assert (cat["Casa"]["orcado"], cat["Casa"]["realizado"]) == (10000, 11000 + 12000)       # conta paga + compra ligada
     assert (cat["Mercado"]["orcado"], cat["Mercado"]["realizado"]) == (40000, 30000)         # orçado do cartão x compra
     assert (cat["Lazer"]["orcado"], cat["Lazer"]["realizado"]) == (6000 + 5000, 7000)        # Futebol + Passeio
-    assert cat["Sem categoria"]["realizado"] == 1000 and "Assinaturas" not in cat            # ignorada nem aparece
+    assert cat["Sem categoria"]["realizado"] == 1000 + 5000 and "Assinaturas" not in cat     # avulsa + a de categoria que não é do app
     assert {x["categoria"] for x in r["lancamentos"]} == {"Casa", "Mercado", "Lazer", "Sem categoria"}
     prev = an.calcular(con, "2030-03", 1, "previsto")  # previsto: ranking por categoria, itens como descrição
     assert {(x["categoria"], x["descricao"]) for x in prev["lancamentos"]} == {
@@ -206,10 +204,9 @@ def test_investimentos_entram_no_orcado_x_realizado_mas_nao_no_ranking(con, base
     from app import categorias
     inv = categorias.criar(con, "Investimentos")
     con.execute("UPDATE itens SET categoria_id = ? WHERE id = ?", (inv, base["reserva"]))
-    con.execute("INSERT INTO categoria_item (categoria, categoria_id) VALUES ('Aplicacao', ?)", (inv,))
     _pagar(con, base["reserva"], 35000)
     con.execute("INSERT INTO compras (fatura_id, cartao_id, data, descricao, valor_cents, categoria, origem_id) "
-                "SELECT id, cartao_id, '2030-02-20', 'Capitalizacao', 7751, 'Aplicacao', 'cap' FROM faturas WHERE mes = 3")
+                "SELECT id, cartao_id, '2030-02-20', 'Capitalizacao', 7751, 'Investimentos', 'cap' FROM faturas WHERE mes = 3")
     r = an.calcular(con, "2030-03", 1, "realizado")
     cat = {x["categoria"]: x for x in r["categorias_orc"]}
     assert (cat["Investimentos"]["orcado"], cat["Investimentos"]["realizado"]) == (30000, 35000 + 7751)  # conta paga + cartão

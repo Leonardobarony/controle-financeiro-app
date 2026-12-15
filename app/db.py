@@ -287,6 +287,19 @@ MIGRACOES: list[str] = [
     UPDATE faturas SET fonte = 'importacao';
     DELETE FROM config WHERE chave = 'organizze_ultima';
     """,
+    # 14: a categoria da compra passa a ser o nome de uma categoria do app. O De-Para (categoria_item) é
+    # aplicado nas compras e nas despesas fixas e a tabela sai. Categoria sem ligação ou ignorada fica vazia
+    """
+    UPDATE compras SET categoria = (SELECT c.nome FROM categoria_item ci JOIN categorias c ON c.id = ci.categoria_id
+        WHERE ci.categoria = compras.categoria AND ci.ignorar = 0)
+        WHERE categoria IN (SELECT categoria FROM categoria_item);
+    UPDATE despesas_fixas SET categoria = (SELECT c.nome FROM categoria_item ci JOIN categorias c ON c.id = ci.categoria_id
+        WHERE ci.categoria = despesas_fixas.categoria AND ci.ignorar = 0)
+        WHERE categoria IN (SELECT categoria FROM categoria_item);
+    UPDATE compras SET categoria = NULL WHERE categoria IS NOT NULL AND categoria NOT IN (SELECT nome FROM categorias);
+    UPDATE despesas_fixas SET categoria = NULL WHERE categoria IS NOT NULL AND categoria NOT IN (SELECT nome FROM categorias);
+    DROP TABLE categoria_item;
+    """,
 ]
 
 

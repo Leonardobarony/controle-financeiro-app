@@ -68,6 +68,7 @@ def test_migracao_tira_o_organizze_dos_cartoes_e_faturas(tmp_path):
     from app import db
     con = db.conectar(tmp_path / "m.db")
     con.execute("PRAGMA user_version = 12")  # o banco como estava antes de a migração 13 existir
+    con.execute("CREATE TABLE IF NOT EXISTS categoria_item (categoria TEXT PRIMARY KEY, item_id INTEGER, ignorar INTEGER NOT NULL DEFAULT 0, categoria_id INTEGER)")
     con.execute("INSERT INTO cartoes (nome, fonte, organizze_id) VALUES ('Cartao Alfa', 'organizze', 101)")
     con.execute("INSERT INTO faturas (cartao_id, ano, mes, total_cents, fonte) VALUES (1, 2030, 3, 100, 'organizze')")
     con.execute("INSERT INTO config (chave, valor) VALUES ('organizze_ultima', '2030-03-02T10:00:00')")

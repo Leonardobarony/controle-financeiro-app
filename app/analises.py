@@ -11,8 +11,8 @@ Regras (reescritas a partir do dashboard do organizze-app, que é só consultado
   ou investimentos). Base "realizado" = o que o app sabe que aconteceu: receitas recebidas e contas pagas
   no Controle Semanal (item fora do semanal e fora do cartão conta pelo gasto lançado no Estilo de Vida)
   + faturas dos cartões. Item pago no cartão nunca soma por item: já está na fatura.
-- Categorias: as do app (`categorias`, ligadas aos itens). Compra de cartão entra pela ligação da categoria
-  do arquivo do banco (`categoria_item`); sem ligação, "Sem categoria".
+- Categorias: as do app (`categorias`, ligadas aos itens). A compra de cartão guarda o nome de uma categoria
+  do app; sem categoria, "Sem categoria".
 Tudo em centavos.
 """
 from __future__ import annotations
@@ -27,7 +27,6 @@ from app.db import NOMES_GRUPOS
 
 TOL_DIVERGENCIA = 100  # centavos
 GRUPOS_DESPESA = ("essencial", "estilo_vida", "investimentos")
-SEM_CATEGORIA_BANCO = "Sem categoria"  # como painel.ligacoes chama a compra sem categoria no arquivo
 
 
 def tipo_compra(parcela: str | None) -> str:
@@ -96,11 +95,12 @@ def _previsto_mes(con, itens, nome_cartao: dict, a: int, mm: int, k: str, nome_c
     return tot, lanc
 
 
-def _realizado_mes(con, a: int, mm: int, k: str, nome_cat: dict, ligacao: dict) -> tuple[dict, list[dict]]:
+def _realizado_mes(con, a: int, mm: int, k: str, nome_cat: dict) -> tuple[dict, list[dict]]:
     """O que o app sabe que aconteceu no mês, mais os lançamentos que detalham o consumo por categoria."""
     tot = {"receita": 0, "consumo": 0, "investimentos": 0, "faturas": 0}
     lanc = []
     sem = cats.SEM_CATEGORIA
+    por_nome = {n: n for n in nome_cat.values()}  # a compra guarda o nome da categoria do app
     for r in con.execute(
             "SELECT c.*, COALESCE(i.nome, c.nome_item) nome, COALESCE(i.grupo, c.grupo_item) grupo_do, i.categoria_id cat "
             "FROM contas_mes c LEFT JOIN itens i ON i.id = c.item_id "
@@ -131,10 +131,7 @@ def _realizado_mes(con, a: int, mm: int, k: str, nome_cat: dict, ligacao: dict) 
                                  (a, mm)).fetchone()[0]
     for r in con.execute("SELECT c.*, k.nome cartao FROM compras c JOIN faturas f ON f.id = c.fatura_id "
                          "JOIN cartoes k ON k.id = c.cartao_id WHERE f.ano = ? AND f.mes = ?", (a, mm)):
-        cid, ignorar = ligacao.get(r["categoria"] or SEM_CATEGORIA_BANCO, (None, False))
-        if ignorar:
-            continue
-        lanc.append({"mes": k, "data": r["data"], "descricao": r["descricao"], "categoria": nome_cat.get(cid, sem),
+        lanc.append({"mes": k, "data": r["data"], "descricao": r["descricao"], "categoria": por_nome.get(r["categoria"], sem),
                      "valor": r["valor_cents"], "parcela": r["parcela"], "origem": r["cartao"], "grupo": ""})
     return tot, lanc
 
@@ -166,7 +163,6 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
     nome_cartao = {c["id"]: c["nome"] for c in con.execute("SELECT id, nome FROM cartoes")}
     itens = con.execute("SELECT * FROM itens").fetchall()
     nome_cat = {r["id"]: r["nome"] for r in con.execute("SELECT id, nome FROM categorias")}
-    ligacao = {r["categoria"]: (r["categoria_id"], bool(r["ignorar"])) for r in con.execute("SELECT * FROM categoria_item")}
 
     mensal, tabela_cartoes, compras, alertas, lanc_prev, lanc_real, orc_cat = [], [], [], [], [], [], []
     acumulado = 0
@@ -175,7 +171,7 @@ def calcular(con: sqlite3.Connection, inicio: str, n_meses: int = 13, base: str 
         alertas.append({"mes": mes_k, "tipo": tipo, "cartao": cartao, "texto": texto})
 
     for (a, mm), k in zip(periodo, chaves):
-        real_tot, real_l = _realizado_mes(con, a, mm, k, nome_cat, ligacao)
+        real_tot, real_l = _realizado_mes(con, a, mm, k, nome_cat)
         lanc_real.extend(real_l)
         for nome, v in _orcado_categorias(con, itens, a, mm, k, nome_cat).items():
             orc_cat.append({"mes": k, "categoria": nome, "orcado": v})

@@ -32,24 +32,6 @@ def base(con):
     return ids
 
 
-def test_categorias_novas_aparecem_para_classificar(con, base):
-    lig = painel.ligacoes(con)
-    assert lig["novas"] == 4
-    assert {c["categoria"] for c in lig["categorias"] if c["nova"]} == {"Mercado", "Restaurantes", "Saude", "Tarifas"}
-    from app import categorias
-    mercado, lazer = categorias.criar(con, "Mercado"), categorias.criar(con, "Lazer")
-    assert [c["nome"] for c in lig["nossas"]] == []
-    api_painel.salvar_ligacoes(con, {}, {"ligacoes": [
-        {"categoria": "Mercado", "categoria_id": mercado},
-        {"categoria": "Restaurantes", "categoria_id": lazer},
-        {"categoria": "Tarifas", "ignorar": True}]})
-    depois = painel.ligacoes(con)
-    assert depois["novas"] == 1
-    assert {c["categoria"]: c["categoria_id"] for c in depois["categorias"]}["Restaurantes"] == lazer
-    with pytest.raises(ErroUsuario):
-        api_painel.salvar_ligacoes(con, {}, {"ligacoes": [{"categoria": "Saude", "categoria_id": 999}]})
-
-
 def test_estilo_manual_por_semana(con, base):
     e = painel.estilo_de_vida(con, 2030, 3)
     assert [x["semana"] for x in e["semanas"]] == [1, 2, 3, 4, 5]

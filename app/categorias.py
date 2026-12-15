@@ -52,7 +52,10 @@ def renomear(con, categoria_id: int, nome: object) -> None:
         raise ValueError("Categoria não encontrada.")
     if _repetido(con, n, categoria_id):
         raise ValueError(f"Já existe uma categoria chamada {n}.")
+    antigo = con.execute("SELECT nome FROM categorias WHERE id = ?", (categoria_id,)).fetchone()["nome"]
     con.execute("UPDATE categorias SET nome = ? WHERE id = ?", (n, categoria_id))
+    for tabela in ("compras", "despesas_fixas"):  # a compra guarda o nome da categoria
+        con.execute(f"UPDATE {tabela} SET categoria = ? WHERE categoria = ?", (n, antigo))
 
 
 def excluir(con, categoria_id: int) -> int:
@@ -60,6 +63,9 @@ def excluir(con, categoria_id: int) -> int:
     if con.execute("SELECT 1 FROM categorias WHERE id = ?", (categoria_id,)).fetchone() is None:
         raise ValueError("Categoria não encontrada.")
     soltos = con.execute("SELECT COUNT(*) FROM itens WHERE categoria_id = ?", (categoria_id,)).fetchone()[0]
+    nome = con.execute("SELECT nome FROM categorias WHERE id = ?", (categoria_id,)).fetchone()["nome"]
+    for tabela in ("compras", "despesas_fixas"):
+        con.execute(f"UPDATE {tabela} SET categoria = NULL WHERE categoria = ?", (nome,))
     con.execute("DELETE FROM categorias WHERE id = ?", (categoria_id,))
     return soltos
 
@@ -73,3 +79,18 @@ def nome_do_item(con, item_id: int | None, categoria_id: int | None = None) -> s
         return SEM_CATEGORIA
     r = con.execute("SELECT nome FROM categorias WHERE id = ?", (categoria_id,)).fetchone()
     return r["nome"] if r else SEM_CATEGORIA
+
+
+def resolver(con, texto: object) -> str | None:
+    """Nome oficial da categoria que o texto designa (sem acento/maiúsculas), ou None se não existe ou vazio."""
+    alvo = normalizar(texto)
+    if not alvo:
+        return None
+    for r in con.execute("SELECT nome FROM categorias"):
+        if normalizar(r["nome"]) == alvo:
+            return r["nome"]
+    return None
+
+
+def nomes(con) -> list[str]:
+    return [c["nome"] for c in listar(con)]

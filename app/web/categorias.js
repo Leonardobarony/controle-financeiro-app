@@ -1,4 +1,4 @@
-// Configurações > Categorias: criar, renomear, excluir e ligar os itens do orçamento a elas.
+// Configurações > Categorias: criar, renomear, excluir. Itens do orçamento e compras dos cartões usam estes nomes.
 async function painelCategorias(el) {
   const caixa = el.querySelector("#painelCategorias");
   if (!caixa) return;
@@ -13,9 +13,7 @@ async function painelCategorias(el) {
     <form class="linha-campos" id="formCategoria" novalidate>
       <label class="campo">Nova categoria<input id="catNome" maxlength="40" autocomplete="off"></label>
       <button class="primario" type="submit">Criar</button>
-    </form>
-    <div id="ligacoesBanco"></div>`;
-  ligacoesDoBanco($("#ligacoesBanco", caixa), d.categorias);
+    </form>`;
   const recarregar = () => painelCategorias(el).catch((er) => avisar(er.message, true));
   $("#formCategoria", caixa).onsubmit = async (ev) => {
     ev.preventDefault();
@@ -35,25 +33,4 @@ async function painelCategorias(el) {
       catch (e) { avisar(e.message, true); }
     };
   });
-}
-
-// Categoria que vem no arquivo do banco -> categoria do app (as Análises usam para somar as compras do cartão).
-async function ligacoesDoBanco(box, nossas) {
-  const lig = await api("/api/ligacoes");
-  if (!lig.categorias.length) return;
-  const ops = (atual) => `<option value="">Sem categoria</option>${nossas.map((c) => `<option value="${c.id}" ${c.id === atual ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}`;
-  box.innerHTML = `<h3>Categorias do arquivo do banco${lig.novas ? ` <span class="etiqueta sug">${esc(plural(lig.novas, "nova", "novas"))}</span>` : ""}</h3>
-    <p class="muted">As compras dos cartões trazem a categoria do banco. Escolha a categoria do app de cada uma para as Análises somarem as compras por categoria. “Ignorar” tira a categoria das análises (por exemplo, tarifas).</p>
-    <div class="tabela"><table><thead><tr><th>Categoria do banco</th><th class="num">Compras</th><th class="num">Total</th><th>Categoria do app</th><th>Ignorar</th></tr></thead><tbody>
-      ${lig.categorias.map((c) => `<tr data-cat="${esc(c.categoria)}"><td>${esc(c.categoria)}</td><td class="num">${c.compras}</td><td class="num">${fmt(c.total)}</td>
-        <td><select name="destino" aria-label="Categoria do app para ${esc(c.categoria)}">${ops(c.categoria_id)}</select></td>
-        <td><input type="checkbox" name="ignorar" ${c.ignorar ? "checked" : ""} aria-label="Ignorar ${esc(c.categoria)}"></td></tr>`).join("")}
-    </tbody></table></div>
-    <div class="acoes"><button class="primario" id="btSalvarLigacoes">Salvar ligações</button></div>`;
-  $("#btSalvarLigacoes", box).onclick = async () => {
-    const ligacoes = [...box.querySelectorAll("tr[data-cat]")].map((tr) => ({
-      categoria: tr.dataset.cat, categoria_id: tr.querySelector("[name=destino]").value || null, ignorar: tr.querySelector("[name=ignorar]").checked }));
-    try { await api("/api/ligacoes/salvar", { json: { ligacoes } }); avisar("Ligações salvas."); ligacoesDoBanco(box, nossas); }
-    catch (e) { avisar(e.message, true); }
-  };
 }

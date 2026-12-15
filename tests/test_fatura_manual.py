@@ -3,6 +3,8 @@ from datetime import date
 
 import pytest
 
+from app import categorias
+
 from app import api_importar_fatura as aif
 from app import mes as m
 from app.api import ErroUsuario
@@ -15,6 +17,8 @@ def cartao(con):
     cid = con.execute("INSERT INTO cartoes (nome, fonte, dia_fechamento, dia_vencimento) "
                       "VALUES ('Cartao Digitado', 'importacao', 3, 10)").lastrowid
     novo_item(con, "Gastos", "estilo_vida", ["500"] * 12, forma_pagamento="cartao", cartao_id=cid)
+    categorias.criar(con, "Mercado")
+    categorias.criar(con, "Saude")
     return cid
 
 
@@ -43,7 +47,7 @@ def test_lancar_cria_fatura_e_aparece_no_controle_semanal(con, cartao):
         ("importacao", "2030-03-10", "2030-03-03", 14000)
     assert m.ver_mes(con, 2030, 3)["cartoes"][0]["realizado"] == 14000
     v = ver(con, cartao)
-    assert v["total"] == 14000 and v["categorias"] == ["Mercado"]
+    assert v["total"] == 14000 and v["categorias"] == ["Mercado", "Saude"]
     assert [c["data"] for c in v["compras"]] == ["2030-02-03", "2030-02-03"]
 
 
@@ -223,3 +227,12 @@ def test_marcar_como_paga_a_fatura_aberta_usa_o_valor_mostrado(con, cartao):
     lancar(con, cartao, compra())
     m.atualizar_cartao(con, cartao, 2030, 3, "pago", "2030-03-01", None, hoje=date(2030, 3, 1))
     assert sobra_do_cartao(con, date(2030, 3, 1))[1] == 50000
+
+
+def test_categoria_digitada_precisa_existir_no_app(con, cartao):
+    with pytest.raises(ErroUsuario) as e:
+        lancar(con, cartao, compra("Mercado", "150,00", categoria="Inventada"))
+    assert "não existe no app" in str(e.value)
+    lancar(con, cartao, compra("Mercado", "150,00", categoria="mercado"))
+    assert con.execute("SELECT categoria FROM compras").fetchone()[0] == "Mercado"
+    assert ver(con, cartao)["categorias"] == ["Mercado", "Saude"]  # a lista da tela vem do cadastro

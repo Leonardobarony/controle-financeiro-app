@@ -133,6 +133,7 @@ Onde a skill divergir deste arquivo, vale este arquivo:
   `para_centavos` trata `int` como **reais** (`10` vira 1000): não passe a ela o que já está em centavos.
 - `faturas` é uma por cartão e mês de **vencimento**. Em `faturas` e `compras`, positivo é gasto.
   `lancamentos_conta` (tabela antiga do Organizze, sem uso) tem despesa negativa.
+- `compras.categoria` e `despesas_fixas.categoria` guardam o **nome de uma categoria do app** (ou NULL): `categorias.resolver` valida e devolve o nome oficial; renomear/excluir categoria atualiza esses textos. Não há mais De-Para (`categoria_item` foi removida na migração 14). O texto do Assistente de lançamentos vem de `app/prompt_assistente.py`.
 - O gasto da tela Estilo de vida é lançado à mão por semana (`gastos_semana`), não vem das compras do cartão.
 - Ordem nas telas: itens por nome sem acento/maiúsculas, com "Outros" por último (`orcamento.chave_item`).
   No Controle Semanal, por vencimento e depois nome, sem exceção para "Outros".

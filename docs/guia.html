@@ -55,6 +55,7 @@
   <a href="#cartoes">Cartões</a>
   <a href="#importar">Importar planilha</a>
   <a href="#exportar">Exportar planilha</a>
+  <a href="#assistente">Assistente de lançamentos</a>
   <a href="#config">Configurações</a>
   <a href="#contas">Contas e entrada</a>
   <a href="#atalhos">Atalhos do teclado</a>
@@ -174,7 +175,7 @@
     <li>Cards: Receita, Despesa, Resultado e Taxa de poupança = (receita − consumo − faturas) ÷ receita.</li>
     <li>Gráfico <b>Receita × despesa</b> com a linha do resultado do mês (ponto vermelho = negativo).</li>
     <li><b>Maiores categorias de consumo</b> (as suas categorias, sem investimentos): passe o mouse para ver o total, o % do consumo, as origens (conta e cartões) e os principais lançamentos; clique para listar. Nas barras, a conta corrente é listrada e os três primeiros cartões usam tons de azul-marinho. Cartão desativado, ou gasto sem cartão identificado, aparece só com o contorno.</li>
-    <li><b>Orçamento × realizado</b>: orçado de cada categoria (soma dos itens ligados a ela, inclusive Investimentos) × o que foi pago ou lançado nela: contas pagas, investimentos, Estilo de Vida e compras de cartão. As compras entram pela ligação da categoria do banco à sua categoria (Configurações &gt; Categorias); sem ligação, vão para &quot;Sem categoria&quot;. Categoria com compras e nenhum item no orçamento fica sem Orçado.</li>
+    <li><b>Orçamento × realizado</b>: orçado de cada categoria (soma dos itens ligados a ela, inclusive Investimentos) × o que foi pago ou lançado nela: contas pagas, investimentos, Estilo de Vida e compras de cartão. As compras entram pela categoria que têm (um nome do app); sem categoria, vão para &quot;Sem categoria&quot;. Categoria com compras e nenhum item no orçamento fica sem Orçado.</li>
     <li><b>Tabela mensal</b>: Receita, Consumo (conta), Faturas, Investimentos, Despesa total, Resultado, Acumulado e Poupança.</li>
   </ul>
   <h3>Cartões</h3>
@@ -220,7 +221,7 @@
     <tr><td>Data</td><td>Dia da compra, como data do Excel: <code>20/11/2026</code></td></tr>
     <tr><td>Descrição</td><td>Obrigatória</td></tr>
     <tr><td>Parcelas</td><td>Vazio ou <code>1</code> é à vista. <code>10</code> é em 10 vezes. <code>2/10</code> é a parcela atual e o total. <code>fixa</code> é despesa fixa</td></tr>
-    <tr><td>Categoria</td><td>Opcional</td></tr>
+    <tr><td>Categoria</td><td>Opcional. Só vale uma categoria já cadastrada no app (o modelo baixado traz uma lista para escolher); com outra, a planilha inteira é recusada e o app mostra as válidas</td></tr>
     <tr><td>Valor</td><td>Só o número, o de cada parcela. Estorno leva sinal de menos</td></tr></table>
   <p><b>Se uma linha estiver errada, nada é importado.</b> O app lista todos os erros, com o número da linha no Excel e como corrigir. Arquivo preenchido em um modelo antigo precisa ser copiado para o modelo novo.</p>
 
@@ -269,6 +270,21 @@
   <p>Antes de cada importação o app guarda uma cópia dos dados. Em <b>Importações recentes</b>, clique em <b>Desfazer</b> na mais recente. Orçamento, Controle Semanal, cartões, faturas e compras voltam juntos, e <b>tudo o que você alterou depois da importação também é desfeito</b>. Se desfizer sem querer, use <b>Refazer</b> (disponível até a próxima importação). Ficam guardadas as 5 últimas.</p>
 </section>
 
+<section id="assistente">
+  <h2>Assistente de lançamentos</h2>
+  <p class="pra">Um texto pronto para colar no seu assistente de IA (Claude, ChatGPT…), que transforma prints e cupons das compras numa planilha para importar.</p>
+  <ol>
+    <li>Abra <b>Assistente de lançamentos</b> (em Dados), escolha o cartão e clique em <b>Copiar texto</b>. O texto já leva o nome do cartão, os dias de fechamento e vencimento e as suas categorias.</li>
+    <li>Cole no assistente, no começo de uma conversa, e mande as compras (prints, cupons ou texto). Nos dias seguintes, mande também a planilha mais recente, para ele conferir duplicidade.</li>
+    <li>Peça <b>EXPORTAR PLANILHA</b> e importe o arquivo em Cartões &gt; <i>Lançar fatura</i> &gt; <i>Importar arquivo</i>. O app não duplica o que já está na fatura e cria sozinho as parcelas seguintes.</li>
+  </ol>
+  <ul>
+    <li>Criou ou renomeou uma categoria? A tela avisa &quot;As categorias mudaram desde a última cópia&quot;: copie o texto de novo.</li>
+    <li>A planilha só é aceita com categorias cadastradas. Se o assistente usar uma que não existe, nada é importado e o app lista as válidas.</li>
+    <li><b>Baixar modelo de Excel do cartão</b> gera o arquivo oficial, com lista de categorias na coluna Categoria.</li>
+  </ul>
+</section>
+
 <section id="exportar">
   <h2>Exportar planilha</h2>
   <p>Escolha o ano e use <b>Baixar modelo vazio de AAAA</b> para começar do zero ou <b>Exportar meu orçamento de AAAA</b> para editar no Excel. Se o ano ainda não existe no app, o segundo botão fica desabilitado: crie o ano em <i>Orçamento anual</i> (botão <b>Criar AAAA</b>) e exporte de novo. Os meses do cabeçalho mostram o ano (ex.: jan/2027), e é dele que a importação tira o ano. A planilha tem as abas <b>Leia-me</b>, <b>Cartões</b> e <b>Orçamento_AAAA</b>. Vão só os itens daquele ano. Depois de Fim vêm as colunas <b>Ativo</b> (Sim ou Não) e <b>Desativado a partir de</b> (mês/ano).</p>
@@ -285,7 +301,7 @@
 <section id="config">
   <h2>Configurações</h2>
   <ul>
-    <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. Abaixo da lista, <b>Categorias do arquivo do banco</b>: escolha a categoria sua de cada categoria que vem nas compras dos cartões (ou marque Ignorar) para as Análises somarem as compras por categoria. Excluir só solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
+    <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. As compras dos cartões usam estes mesmos nomes: renomear uma categoria atualiza as compras, e excluir deixa as compras dela sem categoria. Excluir também solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
     <li><b>Pessoas</b>: quem usa o app neste computador (veja <a href="#contas">Contas e entrada</a>).</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel, abrir a pasta de backups, escolher uma <b>pasta de backup extra</b> (por exemplo no OneDrive) e <b>restaurar de um backup</b>. Veja &quot;Dados, backup e instalação&quot;.</li>
   </ul>

@@ -4,6 +4,17 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Assistente de lançamentos e categorias do cartão sem De-Para
+- Nova página **Assistente de lançamentos** (em Dados): texto pronto para colar no assistente de IA, com o nome do
+  cartão, os dias de fechamento e vencimento e as categorias atuais. Botão Copiar, atalho para baixar o modelo de
+  Excel do cartão e aviso quando as categorias mudam depois da última cópia.
+- A carga do modelo de Excel e a digitação de compras só aceitam categorias cadastradas no app (a planilha inteira
+  é recusada com a lista das válidas). O modelo baixado traz lista suspensa na coluna Categoria. No arquivo do
+  banco, a categoria só vale se já existir no app; senão a compra entra sem categoria.
+- A seção "Categorias do arquivo do banco" (De-Para) saiu de Configurações. Na primeira abertura, o De-Para
+  existente é aplicado às compras e despesas fixas; o que não tinha ligação ou estava como Ignorar fica sem categoria.
+- Renomear uma categoria atualiza as compras; excluir deixa as compras dela sem categoria.
+
 ### Organizze removido
 - O app não depende mais do Organizze: saíram o botão "Atualizar do Organizze", o painel de e-mail e token
   em Configurações, a sincronização ao abrir e a dependência do Gerenciador de Credenciais.
