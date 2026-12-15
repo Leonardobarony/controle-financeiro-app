@@ -1,7 +1,7 @@
 # PRD: Item desativado (Situação, não somar) e botão "Excluir item"
 
-**Versão:** 0.4 · **Data:** 08/12/2026 · **Status:** C2, C3 e C4 prontos para implementar · C1 opcional,
-aguardando decisão do Barony
+**Versão:** 0.4 · **Data:** 08/12/2026 · **Status:** C2, C3 e C4 implementados (conferido em 15/12/2026) · C1 tratado em
+PRD_orcamento_por_ano.md
 **App:** Controle Financeiro (`C:\dev\Controle_Financeiro`) · continua o `PRD_orcamento_por_ano.md`
 
 ## 1. Problemas vistos nos testes do Barony

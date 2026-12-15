@@ -1,6 +1,6 @@
 # PRD: Cada orçamento anual mostra só os itens daquele ano
 
-**Versão:** 0.1 · **Data:** 08/12/2026 · **Status:** pronto para implementar
+**Versão:** 0.1 · **Data:** 08/12/2026 · **Status:** implementado (conferido em 15/12/2026)
 **App:** Controle Financeiro (`C:\dev\Controle_Financeiro`) · Python + servidor local + SQLite + pywebview
 
 ## 1. Problema

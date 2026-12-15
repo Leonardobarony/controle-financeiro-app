@@ -1,6 +1,6 @@
 # PRD: Ajustes de importação segura, faturas do Organizze no orçamento e itens desativados
 
-**Versão:** 0.2 (decisões respondidas) · **Data:** 08/12/2026 · **Status:** decisões aprovadas, pronto para implementar
+**Versão:** 0.2 (decisões respondidas) · **Data:** 08/12/2026 · **Status:** substituído por PRD_ajustes_2026-12-08_parte_2.md (B4 revisto); B1 a B5 implementados
 
 ## 1. Contexto e objetivo
 

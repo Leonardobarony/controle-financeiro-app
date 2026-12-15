@@ -1,6 +1,6 @@
 # PRD: modelo de Excel da fatura com validação rígida e despesa fixa no cartão
 
-Data: 2026-12-10 · Situação: aguardando revisão. Nada foi implementado.
+Data: 2026-12-10 · Situação: implementado (conferido em 15/12/2026)
 
 ## 1. Por que
 

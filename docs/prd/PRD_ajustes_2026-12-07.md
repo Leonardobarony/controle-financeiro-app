@@ -1,6 +1,6 @@
 # PRD: Ajustes de navegação e ordenação (Orçamento anual e Controle Semanal)
 
-**Versão:** 0.2 (decisões respondidas) · **Data:** 07/12/2026 · **Status:** decisões aprovadas, pronto para implementar
+**Versão:** 0.2 (decisões respondidas) · **Data:** 07/12/2026 · **Status:** implementado (conferido em 15/12/2026)
 
 ## 1. Contexto e objetivo
 

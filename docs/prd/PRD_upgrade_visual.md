@@ -1,6 +1,6 @@
 # PRD: Upgrade visual e de UX/UI do Controle Financeiro (paleta Marinho & Ouro)
 
-**Versão:** 0.1 · **Data:** 08/12/2026 · **Status:** proposta, aguardando decisões do Barony (seção 9)
+**Versão:** 0.1 · **Data:** 08/12/2026 · **Status:** implementado (conferido em 15/12/2026), com o polimento visual de 15/12/2026
 
 **Prévia visual:** `upgrade_visual/previa_orcamento.html` (abrir no navegador; com `#gaveta` no fim
 do endereço mostra o novo Editar item). Prints: `upgrade_visual/previa_orcamento.png` e

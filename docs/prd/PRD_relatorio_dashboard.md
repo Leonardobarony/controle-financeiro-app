@@ -1,6 +1,6 @@
 # PRD: Relatório "Análises" no Controle Financeiro
 
-**Versão:** 0.1 (rascunho para aprovação) · **Data:** 30/11/2026 · **Status:** aguardando aprovação
+**Versão:** 0.1 (rascunho para aprovação) · **Data:** 30/11/2026 · **Status:** implementado (tela Análises, conferido em 15/12/2026)
 
 ## 1. Contexto e objetivo
 
