@@ -240,7 +240,7 @@ def test_qualquer_tela_completa_os_meses(con, cartao, tmp_path, monkeypatch):
     fixa(con, cartao, ano=2020, mes=1, data="10/01/2020", hoje=date(2018, 1, 1))  # só o mês informado
     assert len(compras(con)) == 1
     monkeypatch.setattr(servidor, "_con", lambda: conectar(tmp_path / "teste.db"))  # na thread do pedido
-    srv = servidor.iniciar(porta=0, backup=False)
+    srv = servidor.iniciar(porta=0, backup=False, login=False)
     try:
         url = f"http://127.0.0.1:{srv.server_address[1]}/api/estado"
         with urllib.request.urlopen(url) as r:

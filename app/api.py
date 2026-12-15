@@ -17,11 +17,14 @@ class ErroUsuario(Exception):
 
 
 ROTAS: dict = {}
+PUBLICAS: set = set()  # rotas que respondem sem ninguém ter entrado (e sem abrir o banco)
 
 
-def rota(metodo: str, caminho: str):
+def rota(metodo: str, caminho: str, publica: bool = False):
     def reg(f):
         ROTAS[(metodo, caminho)] = f
+        if publica:
+            PUBLICAS.add((metodo, caminho))
         return f
     return reg
 

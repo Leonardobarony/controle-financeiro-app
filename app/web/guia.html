@@ -56,6 +56,7 @@
   <a href="#importar">Importar planilha</a>
   <a href="#exportar">Exportar planilha</a>
   <a href="#config">Configurações</a>
+  <a href="#contas">Contas e entrada</a>
   <a href="#atalhos">Atalhos do teclado</a>
   <a href="#regras">Regras importantes</a>
   <a href="#dados">Dados, backup e instalação</a>
@@ -286,7 +287,21 @@
   <ul>
     <li><b>Organizze</b>: e-mail e token (gerado em app.organizze.com.br, Configurações &gt; API keys). Ficam no Gerenciador de Credenciais do Windows. Clique em <b>Testar conexão</b>.</li>
     <li><b>Atualizar do Organizze</b> (embaixo do menu) busca faturas, compras, lançamentos da conta (até dezembro de daqui a dois anos) e orçamentos por categoria. A bolinha abaixo do botão mostra a situação: verde (sincronizado hoje), laranja (desatualizado) ou vermelha (a última tentativa falhou; o motivo aparece em Configurações). Ao abrir, o app atualiza sozinho se os dados não forem de hoje. O app só lê o Organizze, nunca altera nada lá.</li>
+    <li><b>Pessoas</b>: quem usa o app neste computador (veja <a href="#contas">Contas e entrada</a>).</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel, abrir a pasta de backups, escolher uma <b>pasta de backup extra</b> (por exemplo no OneDrive) e <b>restaurar de um backup</b>. Veja &quot;Dados, backup e instalação&quot;.</li>
+  </ul>
+</section>
+
+<section id="contas">
+  <h2>Contas e entrada</h2>
+  <p>Várias pessoas podem usar o app no mesmo computador, cada uma com os próprios dados. O app abre bloqueado: ninguém vê nada antes de entrar.</p>
+  <ul>
+    <li><b>Primeira abertura</b>: informe o <b>nome</b>, o <b>e-mail</b> e uma <b>senha</b> (pelo menos 8 caracteres). Você vira o <b>dono</b> do app, e os dados que já estavam nele passam para a sua conta. O app continua funcionando sem internet, e o e-mail só identifica você (não é verificado).</li>
+    <li><b>Entrar</b>: com uma só conta, o app já mostra o seu nome e pede só a senha. Com mais de uma, aparece <i>Quem está usando?</i>: escolha a sua conta e digite a senha. Quem entrou por último vem primeiro. O link <i>Entrar como outra pessoa</i> volta à lista.</li>
+    <li><b>Quem está logado</b> aparece no canto superior direito do Início (nome e e-mail) e no rodapé do menu. Clique nele para <i>Trocar a minha senha</i> ou <i>Sair</i>.</li>
+    <li><b>Cadastrar outra pessoa</b> (só o dono): em Configurações &gt; Pessoas, informe nome, e-mail e uma senha inicial, que a pessoa pode trocar depois de entrar. Cada pessoa vê só o próprio orçamento, faturas e backups.</li>
+    <li><b>Excluir uma conta</b>: o dono exclui a de outra pessoa (botão <i>Excluir</i> em Pessoas), e cada pessoa pode excluir a própria (Configurações &gt; Sua conta). O app pede a sua senha e o e-mail da conta digitado. Os dados não são apagados na hora: a pasta vai para <code>usuarios_excluidos</code>, dentro da pasta de dados do app, e o dono pode recuperá-la ou apagá-la por lá. A conta do dono não pode ser excluída.</li>
+    <li><b>Limites</b>: as contas separam as pessoas dentro do app, mas não criptografam os arquivos; quem sabe onde ficam os dados no Windows consegue abri-los por fora. O token do Organizze ainda é um só para o computador. Se o dono esquecer a senha, só é possível recuperar pelo backup.</li>
   </ul>
 </section>
 

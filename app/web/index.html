@@ -26,6 +26,7 @@
       <a href="#ajuda" data-pag="ajuda">Ajuda (como usar)</a>
     </div>
   </nav>
+  <div class="conta" id="contaLateral" hidden></div>
   <div class="sync">
     <button id="btSync" title="Busca faturas e compras dos cartões no Organizze (só leitura)">Atualizar do Organizze</button>
     <div class="estado" role="status"><span id="syncPonto" class="ponto" aria-hidden="true"></span><span id="syncInfo"></span></div>
@@ -35,7 +36,9 @@
 <main id="conteudo"></main>
 <div id="aviso" class="aviso" role="status" popover="manual"></div>
 <dialog id="dlgGlobal"></dialog>
+<div id="entrada" class="entrada" hidden></div>
 <script src="/app.js"></script>
+<script src="/entrada.js"></script>
 <script src="/componentes.js"></script>
 <script src="/orcamento.js"></script>
 <script src="/semanal.js"></script>

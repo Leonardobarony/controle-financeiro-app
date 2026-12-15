@@ -19,6 +19,7 @@ const FILTRO = {
   limpar() { sessionStorage.removeItem("cf_filtro"); mostrarFiltro(); },
 };
 window.CF_PRONTO = (async () => {
+  if (!(await window.CF_SESSAO)) return; // sem entrar, nada de dados
   try { guardarAnos((await api("/api/estado")).anos); } catch { /* sem servidor */ }
   mostrarFiltro();
 })();

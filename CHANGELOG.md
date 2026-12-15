@@ -4,6 +4,21 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-15
 
+### Várias pessoas no mesmo computador (contas com e-mail e senha)
+- O app abre bloqueado: cada pessoa entra com a própria conta (nome, e-mail e senha, offline) e vê só os
+  próprios dados. Cada conta tem o próprio banco e os próprios backups, em `usuarios\<id>`.
+- Na primeira abertura, o dono cria a conta e o banco que já existia passa para ela (cópia conferida; o
+  original fica em `antes_de_usuarios`). Falha no meio deixa tudo como estava.
+- Entrada simples: com uma conta, só a senha; com várias, a lista "Quem está usando?" (a última pessoa
+  que entrou vem primeiro). Nome e e-mail de quem está logado aparecem no canto superior direito do
+  Início e o menu da conta tem "Trocar a minha senha" e "Sair".
+- O dono cadastra outras pessoas e exclui contas; cada pessoa pode excluir a própria. Excluir pede a
+  senha e o e-mail digitado, e a pasta vai para `usuarios_excluidos` (nada é apagado na hora).
+- Senha com hash `scrypt` e sal; erro de e-mail ou senha com a mesma mensagem. Ainda não há limite de
+  tentativas, código de recuperação nem token do Organizze por conta (próximas fases do PRD).
+- Correções ligadas às contas: o banco de uma conta nova é criado uma vez ao entrar (evita erro
+  intermitente) e uma conexão que falha ao abrir deixa de prender o arquivo.
+
 ### Importar planilha: prévia com o ano antes de gravar
 - Importar passa a mostrar uma prévia sem gravar nada: o ano que será carregado (das datas do cabeçalho
   dos meses), se ele já existe ou será criado, e aviso vermelho quando a aba ou o título dizem outro ano.

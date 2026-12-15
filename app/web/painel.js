@@ -104,8 +104,8 @@ PAGINAS.estilo = async (el) => {
 PAGINAS.inicio = async (el) => {
   const e = await api("/api/estado");
   if (!e.itens) {
-    el.innerHTML = `<h1>Bem-vindo ao Controle Financeiro</h1>
-      <p class="sub">Tudo fica guardado só neste computador. Para começar:</p>
+    el.innerHTML = `<div class="cabecalho"><div><h1>Bem-vindo ao Controle Financeiro</h1>
+      <p class="sub">Tudo fica guardado só neste computador. Para começar:</p></div>${chipUsuario()}</div>
       <div class="painel"><ol class="passos">
         <li><b>Cadastre seus cartões</b> de crédito (nome, dia de fechamento e de vencimento). <a href="#cartoes">Ir para Cartões</a></li>
         <li><b>Monte o orçamento:</b> importe a sua planilha "Controle Financeiro" (abas Orçamento_AAAA e Controle Semanal)
@@ -113,6 +113,7 @@ PAGINAS.inicio = async (el) => {
         <li><b>Faturas dos cartões:</b> se você usa o Organizze, informe o e-mail e o token em <a href="#config">Configurações</a>;
           se não usa, importe o arquivo da fatura (CSV ou XLSX) em cada cartão.</li>
       </ol></div>`;
+    ligarChip(el);
     return;
   }
   const pm = mesPadrao();
@@ -120,7 +121,7 @@ PAGINAS.inicio = async (el) => {
   const lista = (xs, vazio) => xs.length ? `<table><tbody>${xs.map((x) => `<tr><td>${dataBR(x.vencimento)}</td><td>${esc(x.nome)}${x.grupo === "cartao" ? ' <span class="etiqueta">fatura</span>' : ""}</td><td class="num">${fmt(x.valor_previsto_cents)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">${vazio}</p>`;
   const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
   el.innerHTML = `
-    <h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p>
+    <div class="cabecalho"><div><h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p></div>${chipUsuario()}</div>
     <div class="cartoes-resumo">
       <div class="kpi principal"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmtKpi(d.sobra_prevista)}</div></div>
       <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${d.sobra_realizada < 0 ? "neg" : ""}">${fmtKpi(d.sobra_realizada)}</div><div class="det">recebido ${fmt(d.receitas_recebidas)} de ${fmt(d.receitas_previstas)}</div></div>
@@ -139,4 +140,5 @@ PAGINAS.inicio = async (el) => {
         ${d.estilo_acima.length ? `<table><tbody>${d.estilo_acima.map((l) => `<tr><td>${esc(l.nome)}</td><td class="col-barra">${barra(l.pct === null ? 100 : l.pct, l.alerta)}</td><td class="num ${l.alerta === "100" ? "neg" : ""}">${l.pct === null ? "sem limite" : `${l.pct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}</td><td class="num">${fmt(l.gasto)} de ${fmt(l.limite)}</td></tr>`).join("")}</tbody></table>`
           : '<p class="muted">Todos os itens abaixo de 80% do limite.</p>'}</div>
     </div>`;
+  ligarChip(el);
 };

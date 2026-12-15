@@ -272,12 +272,18 @@ MIGRACOES: list[str] = [
 ]
 
 
-def conectar(caminho: Path | str | None = None) -> sqlite3.Connection:
-    con = sqlite3.connect(str(caminho or arquivo_banco()), timeout=10, isolation_level=None)
-    con.row_factory = sqlite3.Row
-    con.execute("PRAGMA foreign_keys = ON")
-    con.execute("PRAGMA journal_mode = WAL")
-    migrar(con)
+def conectar(caminho: Path | str | None = None, compartilhar: bool = False) -> sqlite3.Connection:
+    """`compartilhar=True` (servidor): outra thread pode fechar a conexão, ao excluir uma conta."""
+    con = sqlite3.connect(str(caminho or arquivo_banco()), timeout=10, isolation_level=None,
+                          check_same_thread=not compartilhar)
+    try:
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys = ON")
+        con.execute("PRAGMA journal_mode = WAL")
+        migrar(con)
+    except Exception:
+        con.close()  # não deixa o arquivo preso por uma conexão que ninguém vai usar
+        raise
     return con
 
 

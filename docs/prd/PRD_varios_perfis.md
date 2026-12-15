@@ -1,6 +1,6 @@
 # PRD: Vários usuários no mesmo PC (entrada com e-mail e senha, offline)
 
-**Versão:** 0.2 · **Data:** 15/12/2026 · **Status:** rascunho
+**Versão:** 0.3 · **Data:** 15/12/2026 · **Status:** fase 1 implementada (15/12/2026); fases 2 a 4 pendentes
 **App:** Controle Financeiro (`C:\dev\Controle_Financeiro`) · Python + servidor local + SQLite + pywebview
 
 ## 1. Problema
@@ -208,3 +208,15 @@ Todos com `CF_DADOS` em `tmp_path` e a planilha fictícia de `tests/conftest.py`
 - Organizze: serviço do keyring distinto por conta (usar `keyring` falso nos testes, nunca o real).
 - Front (manual, com `/demo`): tela de entrada, cadastro do dono, indicador de quem está logado no
   canto superior direito do Início (nome e e-mail), sair limpa filtros e ano.
+
+## 11. Como a fase 1 ficou (15/12/2026)
+
+Diferenças em relação ao texto acima, decididas durante a implementação e aprovadas:
+
+- A tela de entrada lista as contas (nome e e-mail) depois do cadastro: com uma conta, pede só a senha;
+  com várias, "Quem está usando?" (a última pessoa que entrou vem primeiro). O e-mail deixou de ser digitado.
+- Cada pessoa pode excluir a própria conta (além de o dono excluir as outras). A do dono não pode ser excluída.
+  A pasta da conta vai para `usuarios_excluidos` em vez de ser apagada na hora.
+- Trocar a própria senha entrou na fase 1 (a redefinição pelo dono, o limite de tentativas e o código de
+  recuperação continuam na fase 2; token do Organizze por conta, na fase 3).
+- O banco da conta é criado e migrado uma vez ao entrar (várias chamadas simultâneas disputavam a criação).

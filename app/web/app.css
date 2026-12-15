@@ -562,3 +562,52 @@ main[data-pag="ajuda"] { padding-bottom: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; } }
+
+/* ---- contas: tela de entrada, quem está logado */
+.entrada { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: var(--marfim); overflow-y: auto; }
+.entrada[hidden] { display: none; }
+body.sem-entrada .lateral, body.sem-entrada main { visibility: hidden; }
+.cartao-entrada { width: min(420px, 100%); background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px;
+  box-shadow: var(--sombra-alta); padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+.cartao-entrada .marca { padding: 0 0 4px; }
+.cartao-entrada .marca b { color: var(--marinho-800); font-size: 15px; }
+.cartao-entrada h1 { margin: 4px 0 0; }
+.cartao-entrada h1::before { content: none; }
+.cartao-entrada .sub { margin: 0; }
+.cartao-entrada .campo, .dlg-conta .campo { display: flex; flex-direction: column; gap: 4px; }
+.cartao-entrada .campo, .dlg-conta .campo { align-self: stretch; }
+.cartao-entrada .campo input, .dlg-conta .campo input { width: 100%; box-sizing: border-box; }
+.senha-box input { box-sizing: border-box; }
+.cartao-entrada .primario { min-height: 40px; }
+.senha-box { display: flex; gap: 6px; align-items: center; }
+.senha-box input { flex: 1; min-width: 0; }
+.senha-box .mini { margin-left: 0; }
+.dlg-conta { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%;
+  background: var(--marinho-700); color: var(--superficie); font-weight: 600; font-size: 14px; }
+.quem { display: flex; flex-direction: column; min-width: 0; text-align: left; line-height: 1.25; }
+.quem b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quem small { color: var(--suave); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cabecalho > .chip-usuario { align-self: flex-start; flex: none; }
+.chip-btn { display: flex; align-items: center; gap: 10px; min-height: 44px; max-width: 280px; padding: 4px 12px 4px 6px;
+  background: var(--superficie); border: 1px solid var(--linha); border-radius: 999px; color: var(--texto); }
+.chip-btn:hover { background: var(--marfim-claro); border-color: var(--linha-forte); }
+.menu-chip { position: fixed; inset: auto; position-area: bottom span-left; position-try-fallbacks: flip-block; margin: 4px 0; padding: 4px;
+  border: 1px solid var(--linha); border-radius: var(--raio-botao); background: var(--superficie); box-shadow: var(--sombra-alta); }
+.menu-chip button { display: block; width: 100%; text-align: left; border: 0; background: transparent; min-height: 36px; }
+.menu-chip button:hover { background: var(--marfim-claro); }
+.lateral .conta { flex-shrink: 0; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--sm-linha); padding: 12px 2px; color: var(--sm-texto); font-size: 13px; }
+.lateral .conta[hidden] { display: none; }
+.lateral .conta .avatar { background: var(--sm-ativo); width: 28px; height: 28px; font-size: 13px; }
+.lateral .conta .quem { flex: 1; }
+.lateral .conta button.mini { background: transparent; color: var(--superficie); border-color: var(--sm-linha); }
+.lateral .conta button.mini:hover { background: var(--sm-hover); border-color: var(--sm-suave); }
+
+.pessoas { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; padding: 3px; margin: -3px; }
+.pessoa { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: left;
+  background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio-botao); color: var(--texto); }
+button.pessoa { cursor: pointer; }
+button.pessoa:hover { background: var(--marfim-claro); border-color: var(--linha-forte); }
+div.pessoa { background: var(--marfim-claro); }
+.pessoa .avatar { width: 36px; height: 36px; }
+button.link { align-self: center; border: 0; background: transparent; color: var(--marinho-700); text-decoration: underline; min-height: 32px; }

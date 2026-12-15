@@ -16,8 +16,8 @@ from app.servidor import HOST, iniciar
 def _registrar_log() -> None:
     """No executável sem console não há stdout/stderr: erros vão para app.log na pasta de dados."""
     if sys.stderr is None or sys.stdout is None or getattr(sys, "frozen", False):
-        from app.caminhos import pasta_dados
-        arq = open(pasta_dados() / "app.log", "a", encoding="utf-8", buffering=1)
+        from app.caminhos import pasta_raiz
+        arq = open(pasta_raiz() / "app.log", "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = arq
         logging.basicConfig(stream=arq, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
         logging.info("abrindo o app")

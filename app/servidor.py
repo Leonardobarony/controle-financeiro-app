@@ -16,7 +16,8 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from app import api, api_importar_fatura, api_mes, api_orcamento, api_organizze, api_painel  # noqa: F401  (rotas)
+from app import api, api_importar_fatura, api_mes, api_orcamento, api_organizze, api_painel, api_usuarios  # noqa: F401  (rotas)
+from app import caminhos, usuarios
 from app.caminhos import WEB
 from app.db import conectar
 from app.importar_fatura import completar_fixas
@@ -25,11 +26,41 @@ HOST = "127.0.0.1"
 PORTA_PADRAO = 8502
 TOKEN = secrets.token_urlsafe(24)
 _local = threading.local()
+_abertas: list = []  # (conta, conexão) de todas as threads: para fechar as de uma conta excluída
+_trava_abertas = threading.Lock()
+
+
+def fechar_conexoes(conta_id: str) -> None:
+    """Fecha as conexões abertas com o banco de uma conta (o arquivo não pode ser movido em uso)."""
+    with _trava_abertas:
+        restantes = []
+        for conta, con in _abertas:
+            if conta == conta_id:
+                try:
+                    con.close()
+                except Exception:
+                    pass
+            else:
+                restantes.append((conta, con))
+        _abertas[:] = restantes
+
+
+usuarios.AO_EXCLUIR.append(fechar_conexoes)
 
 
 def _con():
+    """Conexão da thread, do banco da conta que entrou. Ao trocar de conta, a anterior é fechada."""
+    conta = caminhos.conta_ativa()
+    if getattr(_local, "con", None) is not None and getattr(_local, "conta", None) != conta:
+        try:
+            _local.con.close()
+        finally:
+            _local.con = None
     if getattr(_local, "con", None) is None:
-        _local.con = conectar()
+        _local.con = conectar(compartilhar=True)
+        _local.conta = conta
+        with _trava_abertas:
+            _abertas.append((conta, _local.con))
     return _local.con
 
 
@@ -97,6 +128,9 @@ class Manipulador(BaseHTTPRequestHandler):
         rota = api.ROTAS.get((metodo, url.path))
         if rota is None:
             return self._json(404, {"erro": f"rota desconhecida: {url.path}"})
+        publica = (metodo, url.path) in api.PUBLICAS
+        if self.server.exige_login and not publica and not caminhos.conta_ativa():
+            return self._json(401, {"erro": "Entre com a sua conta.", "login": True})
         params = {k: v[-1] for k, v in parse_qs(url.query).items()}
         corpo = None
         if metodo == "POST":
@@ -107,8 +141,10 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 corpo = {"bytes": bruto, "nome": unquote(self.headers.get("X-Arquivo", ""))}
         try:
-            con = _con()
-            completar_fixas(con)  # antes de qualquer tela, para nenhuma mostrar mês faltando
+            con = None
+            if not publica:
+                con = _con()
+                completar_fixas(con)  # antes de qualquer tela, para nenhuma mostrar mês faltando
             self._json(200, rota(con, params, corpo))
         except api.ErroUsuario as e:
             self._json(400, {"erro": str(e)})
@@ -120,6 +156,7 @@ class Manipulador(BaseHTTPRequestHandler):
 class Servidor(ThreadingHTTPServer):
     allow_reuse_address = False
     daemon_threads = True
+    exige_login = True
 
     def server_bind(self):
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
@@ -128,9 +165,14 @@ class Servidor(ThreadingHTTPServer):
 
 
 def _backups_diarios() -> None:
-    """Backup ao abrir e, com o app aberto, uma verificação por hora (cria só um por dia)."""
+    """Backup quando alguém entra e, com o app aberto, uma verificação por hora (cria só um por dia).
+    Sempre da conta que está usando o app; sem ninguém logado, espera."""
     from app.backup import backup_diario, backup_extra
     while True:
+        usuarios.ENTROU.wait(3600)
+        usuarios.ENTROU.clear()
+        if not caminhos.conta_ativa() and usuarios.existe_alguma():
+            continue
         con = None
         try:
             con = conectar()
@@ -143,17 +185,18 @@ def _backups_diarios() -> None:
         finally:
             if con is not None:
                 con.close()
-        threading.Event().wait(3600)
 
 
-def iniciar(porta: int = PORTA_PADRAO, backup: bool = True) -> Servidor:
-    """Sobe o servidor numa thread. Se a porta estiver ocupada, usa uma porta livre."""
+def iniciar(porta: int = PORTA_PADRAO, backup: bool = True, login: bool = True) -> Servidor:
+    """Sobe o servidor numa thread. Se a porta estiver ocupada, usa uma porta livre.
+    `login=False` (só testes) dispensa entrar com uma conta."""
     if backup:
         threading.Thread(target=_backups_diarios, daemon=True).start()
     try:
         srv = Servidor((HOST, porta), Manipulador)
     except OSError:
         srv = Servidor((HOST, 0), Manipulador)
+    srv.exige_login = login
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 

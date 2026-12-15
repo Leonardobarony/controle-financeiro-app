@@ -30,6 +30,7 @@ async function api(caminho, { json, arquivo } = {}) {
   }
   const r = await fetch(caminho, opc);
   const dados = await r.json().catch(() => ({ erro: `Erro ${r.status}` }));
+  if (r.status === 401 && dados.login && typeof USUARIO !== "undefined" && USUARIO) { sessionStorage.clear(); location.reload(); } // estava logado e a sessão acabou
   if (!r.ok) throw new Error(dados.erro || `Erro ${r.status}`);
   return dados;
 }
@@ -370,6 +371,7 @@ PAGINAS.importar = async (el) => {
 
 // ------------------------------------------------------------ navegação
 async function abrir() {
+  if (!(await window.CF_SESSAO)) return; // sem entrar, só a tela de entrada
   if (window.CF_PRONTO) await window.CF_PRONTO;
   const pag = (location.hash || "#inicio").slice(1).split(/[/?]/)[0];
   document.querySelectorAll("#menu a").forEach((a) => a.classList.toggle("ativo", a.dataset.pag === pag));

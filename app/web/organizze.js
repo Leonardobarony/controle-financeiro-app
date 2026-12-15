@@ -59,6 +59,7 @@ $("#btSync").onclick = () => atualizarOrganizze();
 
 // Ao abrir: se os dados não forem de hoje, atualiza sozinho (uma vez por dia por janela, para não entrar em loop se a API falhar).
 window.addEventListener("DOMContentLoaded", async () => {
+  if (!(await window.CF_SESSAO)) return; // sem entrar, não há o que sincronizar
   const e = await infoSync();
   const chave = `cf_auto_${hojeISO()}`; // semanal.js (carregado antes): data local
   if (e && e.precisa_atualizar && !sessionStorage.getItem(chave)) {
@@ -85,7 +86,9 @@ PAGINAS.config = async (el) => {
       ${sessionStorage.getItem("cf_sync_falhou") ? `<p class="neg">A última tentativa falhou: ${esc(sessionStorage.getItem("cf_sync_falhou"))}</p>` : ""}
       <div id="resTeste"></div>
     </div>
+    <div class="painel" id="painelPessoas"></div>
     <div class="painel" id="painelDados"></div>`;
+  painelPessoas(el).catch((er) => avisar(er.message, true));
   api("/api/dados_info").then((d) => {
     $("#painelDados", el).innerHTML = `<h2>Dados e backup</h2>
       <p>Banco: <code>${esc(d.banco)}</code></p>

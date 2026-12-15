@@ -51,7 +51,7 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - Ambiente (Python 3.14): `python -m venv .venv` e `.venv\Scripts\python -m pip install -r requirements.txt`
 - App: `.venv\Scripts\python -m app.principal [--navegador]` (porta 8502; se ocupada, outra livre)
 - Só o servidor: `.venv\Scripts\python -m app.servidor`
-- Importar planilha: `.venv\Scripts\python -m app.importar_planilha ARQ.xlsx [--cartoes "A;B"]`
+- Importar planilha: `.venv\Scripts\python -m app.importar_planilha ARQ.xlsx [--cartoes "A;B"]` (depois que o app tem contas, `pasta_dados()` falha sem ninguém logado: no CLI use `CF_DADOS` apontando para uma pasta sem `usuarios.json`)
 - Testes: `.venv\Scripts\python -m pytest -q` (um só: `... -m pytest tests\test_mes.py::nome_do_teste -q`).
   Fixtures em `tests/conftest.py`: `con` (banco temporário, `CF_DADOS` em `tmp_path`) e `planilha` (`.xlsx` fictícia)
 - Itens nos testes: `novo_item` (`tests/test_orcamento.py`) cria pela própria rota de salvar item, ano
@@ -86,6 +86,7 @@ Onde a skill divergir deste arquivo, vale este arquivo:
 - `orcamento(item_id, ano, mes, valor_cents)`: valores mensais.
 - `app/api*.py`: rotas JSON (`@rota`, definido em `api.py`), registradas no import em `servidor.py` (módulo `api_*` novo precisa entrar nesse import). POST exige `X-Token` (gerado a cada abertura, embutido no index.html).
   `api_painel.py` tem as rotas do Início e também as de Estilo de vida, Análises, exportação, backup e restauração.
+- Contas (`app/usuarios.py`, `app/api_usuarios.py`, `app/web/entrada.js`): `usuarios.json` na raiz da pasta de dados e um banco por conta em `usuarios\<id>`. `caminhos.pasta_dados()/arquivo_banco()/pasta_backups()` resolvem pela conta que entrou (`caminhos.definir_conta`); `pasta_raiz()` é a raiz (log, `usuarios.json`). Sem `usuarios.json`, vale a raiz, como antes (testes). Todas as rotas `/api/` exigem sessão, exceto as marcadas `publica=True` em `@rota` (`/api/sessao`, `/api/entrar`, `/api/dono`); `servidor.iniciar(login=False)` só para testes. O banco da conta é criado ao entrar (`api_usuarios._entrar_como`). Excluir conta fecha as conexões abertas (`usuarios.AO_EXCLUIR`) e move a pasta para `usuarios_excluidos`. Token do Organizze ainda é global (PRD_varios_perfis, fase 3).
 - Frontend `app/web/`: JS puro sem build, scripts globais carregados em ordem no `index.html` (`app.js` e `componentes.js` primeiro, um arquivo por tela). O guia do usuário é `app/web/guia.html` (editar ali; `criar_setup.ps1` copia para `docs/guia.html` e `dist/`).
 - Rota: `f(con, params, corpo)` devolve algo serializável. `api.ErroUsuario` vira HTTP 400 com a
   mensagem (qualquer outra exceção vira 500). POST que não é JSON chega como `{"bytes", "nome"}`.
