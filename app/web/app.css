@@ -127,6 +127,10 @@ h2 { font-size: 16px; margin: 28px 0 10px; }
 #painelDados input[type=text] { flex: 1 1 340px; }
 .painel.alerta { background: var(--alerta-claro); border-color: var(--alerta); }
 .cartoes-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+/* linha com o cartão marinho (o resultado): ele ganha mais largura que os demais */
+.cartoes-resumo:has(> .kpi.principal) { display: flex; flex-wrap: wrap; }
+.cartoes-resumo:has(> .kpi.principal) > .kpi { flex: 1 1 160px; min-width: 0; }
+.cartoes-resumo:has(> .kpi.principal) > .kpi.principal { flex: 1.5 1 240px; }
 .kpi { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; box-shadow: var(--sombra); }
 .kpi .rot { display: flex; align-items: center; gap: 6px; color: var(--suave); font-size: 12px; font-weight: 500; letter-spacing: .02em; }
 .kpi .val { font-size: 22px; font-weight: 600; margin-top: 4px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
@@ -498,7 +502,7 @@ svg.graf .ponto.neg { fill: var(--negativo); stroke: var(--negativo); }
 .rg[aria-pressed="true"] { border-color: var(--marinho-800); box-shadow: inset 0 0 0 1px var(--marinho-800); }
 .rg.fora { opacity: .45; }
 .rg-mes { font-size: 11px; color: var(--suave); }
-.rg-area { position: relative; width: 60%; height: 34px; }
+.rg-area { position: relative; width: 60%; height: 64px; }
 .rg-zero { position: absolute; left: -4px; right: -4px; border-top: 1px solid var(--linha-forte); }
 .rg-bar { position: absolute; left: 0; right: 0; background: var(--marinho-500); border-radius: 1px; }
 .rg-bar.neg, .rg.alerta .rg-bar { background: var(--negativo); }
@@ -538,7 +542,8 @@ main[data-pag="ajuda"] { padding-bottom: 26px; }
 .painel.acoes { margin: 0 0 16px; }
 
 /* Orçamento: os quatro cartões numa linha só */
-#conteudo[data-pag="orcamento"] .cartoes-resumo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#conteudo[data-pag="orcamento"] .cartoes-resumo { flex-wrap: nowrap; }
+#conteudo[data-pag="orcamento"] .cartoes-resumo > .kpi { flex-basis: 0; }
 /* janela baixa (zoom do Windows em 125% ou 150%): moldura compacta para a grade aparecer */
 @media (max-height: 760px) {
   main { padding-top: 16px; }

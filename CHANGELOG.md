@@ -14,6 +14,9 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 - Cores dos grupos Estilo de vida, faturas e oliva aproximadas da paleta marinho e ouro.
 - Análises: a faixa de meses ("Faturas mês a mês" e "Sobra mês a mês") fica escondida quando todos os
   meses do período estão zerados.
+- Cartões de resumo: o cartão marinho (resultado) fica mais largo que os demais em Início, Orçamento,
+  Controle Semanal, Estilo de vida e Análises.
+- Análises: a faixa de meses ficou mais alta (64px), facilitando comparar os meses.
 
 ## 2026-12-12
 
