@@ -30,6 +30,11 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 - Cartões de resumo: o cartão marinho (resultado) fica mais largo que os demais em Início, Orçamento,
   Controle Semanal, Estilo de vida e Análises.
 - Análises: a faixa de meses ficou mais alta (64px), facilitando comparar os meses.
+- Análises: o filtro Ano abre no ano atual (ou no próximo ano com dados). "Limpar filtros" volta a ele.
+- Análises: o seletor Previsto/Realizado foi para a barra de filtros, fixa ao rolar, antes do botão
+  Exportar para Excel. Trocar a base mantém a posição da página.
+- Análises: o mês com cartão a partir de 90% do limite mostra "≥ 90%" em texto, além da cor.
+- Acessibilidade: botões pequenos (filtro lateral, "+ item", avisos) com 32px de altura.
 
 ## 2026-12-12
 

@@ -1,7 +1,7 @@
 "use strict";
 // Tela Análises: as análises do dashboard original sobre os dados do app (cálculo no servidor, desenho aqui).
 // Filtros próprios desta tela (como no dashboard original): Ano, Mês, Categoria. Não usa o filtro global.
-const AN = { dados: null, aba: "cartoes", ano: "", mesN: "", cat: "", off: new Set(), busca: "",
+const AN = { dados: null, aba: "cartoes", ano: null, mesN: "", cat: "", off: new Set(), busca: "",
   get mes() { return this.ano && this.mesN ? `${this.ano}-${this.mesN}` : ""; } };
 const MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const rotM = (k) => `${MES3[+k.slice(5) - 1]}/${k.slice(2, 4)}`;
@@ -9,6 +9,18 @@ const rotML = (k) => `${NOMES_MES[+k.slice(5) - 1]}/${k.slice(0, 4)}`;
 const somaA = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const curtoBR = (c) => { const v = c / 100, a = Math.abs(v); return (v < 0 ? "−" : "") + "R$ " + (a >= 1000 ? (a / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : a.toFixed(0)); };
 const pctBR = (p) => (p === null || p === undefined || !isFinite(p) ? "—" : `${p.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
+// Ano que a tela abre filtrado: o atual, se tiver dados no período; senão o próximo com dados (ou o último).
+function anoPadrao(D, hoje = new Date()) {
+  const anos = [...new Set(D.periodo.meses.map((m) => m.slice(0, 4)))];
+  const comDados = new Set([
+    ...D.mensal.filter((r) => r.receita || r.despesa).map((r) => r.mes.slice(0, 4)),
+    ...D.tabela_cartoes.filter((l) => Object.values(l.cartoes).some((c) => c.valor)).map((l) => l.mes.slice(0, 4)),
+  ]);
+  const atual = String(hoje.getFullYear());
+  const com = anos.filter((a) => comDados.has(a));
+  if (com.includes(atual)) return atual;
+  return com.find((a) => a > atual) || com[com.length - 1] || (anos.includes(atual) ? atual : "");
+}
 const VAZIO_AN = '<p class="vazio">Nada neste filtro.</p>';
 
 // ---------------------------------------------------------------- SVG
@@ -61,6 +73,7 @@ PAGINAS.analises = async (el) => {
   const base = q.get("base") || "previsto";
   AN.aba = q.get("aba") || AN.aba;
   AN.dados = await api(`/api/analises?inicio=${inicio}&meses=${meses}&base=${base}`);
+  if (AN.ano === null) AN.ano = anoPadrao(AN.dados); // "Todos" escolhido na lista continua valendo enquanto o app está aberto
   const anos = []; for (let a = h.getFullYear() - 2; a <= h.getFullYear() + 2; a++) anos.push(a);
   const ir = (mud) => {
     const p = new URLSearchParams({ base, aba: AN.aba, ...mud });
@@ -69,12 +82,6 @@ PAGINAS.analises = async (el) => {
   el.innerHTML = `
     <div class="cabecalho">
       <div><h1>Análises</h1><p class="sub">De ${rotML(AN.dados.periodo.inicio)} a ${rotML(AN.dados.periodo.fim)} · base <b>${base === "previsto" ? "Previsto (orçamento)" : "Realizado"}</b></p></div>
-      <div class="acoes">
-        <div class="seg" role="group" aria-label="Base dos números">
-          <button data-base="previsto" aria-pressed="${base === "previsto"}" title="O seu orçamento">Previsto</button>
-          <button data-base="realizado" aria-pressed="${base === "realizado"}" title="Organizze">Realizado</button>
-        </div>
-      </div>
     </div>
     <nav class="abas" role="tablist">
       <button role="tab" data-aba="geral" aria-selected="${AN.aba === "geral"}">Análise geral</button>
@@ -86,11 +93,16 @@ PAGINAS.analises = async (el) => {
       <label>Categoria <select id="anCat"></select></label>
       <div class="chips" id="anChips"></div>
       <button id="anLimpar">Limpar filtros</button>
-      <button id="anExportar" class="empurra">Exportar para Excel</button>
+      <div class="seg empurra" role="group" aria-label="Base dos números">
+        <button data-base="previsto" aria-pressed="${base === "previsto"}" title="O seu orçamento">Previsto</button>
+        <button data-base="realizado" aria-pressed="${base === "realizado"}" title="Organizze">Realizado</button>
+      </div>
+      <button id="anExportar">Exportar para Excel</button>
     </div>
     <section class="regua-box"><div class="regua-cab"><b id="reguaTit"></b> <span class="muted" id="reguaSub"></span></div><div class="regua" id="anRegua"></div></section>
     <div id="anCorpo"></div>`;
-  el.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => ir({ base: b.dataset.base })));
+  // trocar a base redesenha a tela inteira: guarda onde a página estava para voltar ao mesmo ponto
+  el.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => { AN.rolagem = document.querySelector("main").scrollTop; ir({ base: b.dataset.base }); }));
   el.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => { AN.aba = b.dataset.aba; ir({ aba: AN.aba }); }));
   const fixarMes = (m) => { if (m) { AN.ano = m.slice(0, 4); AN.mesN = m.slice(5); } else { AN.mesN = ""; } };
   $("#anAno", el).onchange = (e) => { AN.ano = e.target.value; desenharAN(el); };
@@ -103,7 +115,7 @@ PAGINAS.analises = async (el) => {
       api("/api/abrir_pasta", { json: { qual: "exportacao" } }).catch(() => {});
     } catch (err) { avisar(err.message, true); }
   };
-  $("#anLimpar", el).onclick = () => { AN.ano = ""; AN.mesN = ""; AN.cat = ""; AN.off.clear(); AN.busca = ""; desenharAN(el); };
+  $("#anLimpar", el).onclick = () => { AN.ano = anoPadrao(AN.dados); AN.mesN = ""; AN.cat = ""; AN.off.clear(); AN.busca = ""; desenharAN(el); };
   el.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-chip]");
     if (chip) { const c = chip.dataset.chip; AN.off.has(c) ? AN.off.delete(c) : AN.off.add(c); desenharAN(el); return; }
@@ -113,6 +125,7 @@ PAGINAS.analises = async (el) => {
     if (r && r.closest("svg")) { fixarMes(AN.mes === r.dataset.mes ? "" : r.dataset.mes); desenharAN(el); }
   });
   desenharAN(el);
+  if (AN.rolagem != null) { document.querySelector("main").scrollTop = AN.rolagem; AN.rolagem = null; }
 };
 
 const noMes = (m) => (!AN.ano || m.slice(0, 4) === AN.ano) && (!AN.mesN || m.slice(5) === AN.mesN);
@@ -329,7 +342,7 @@ function regua(el, D) {
     const l = D.tabela_cartoes.find((x) => x.mes === m);
     const v = l ? somaA(on, (c) => l.cartoes[c]?.valor || 0) : 0;
     const altos = l ? on.filter((c) => (l.cartoes[c]?.uso_pct || 0) >= 90) : [];
-    return { m, v, alerta: altos.length > 0, txt: altos.length ? `≥ 90% do limite: ${altos.join(", ")}` : "" };
+    return { m, v, alerta: altos.length > 0, marca: altos.length ? "≥ 90%" : "", txt: altos.length ? `≥ 90% do limite: ${altos.join(", ")}` : "" };
   });
   // sem nenhum valor no período a faixa só repete "R$ 0": fica escondida
   $("#anRegua", el).closest(".regua-box").hidden = pontos.every((p) => !p.v);
@@ -344,7 +357,7 @@ function regua(el, D) {
       title="${esc(rotML(p.m))}: ${esc(fmt(p.v))}${p.txt ? ` (${esc(p.txt)})` : ""}">
       <span class="rg-mes">${rotM(p.m)}</span>
       <span class="rg-area"><span class="rg-zero" style="top:${zero}%"></span><span class="rg-bar${p.v < 0 ? " neg" : ""}" style="top:${topo}%;height:${alt}%"></span></span>
-      <span class="rg-val">${esc(curtoBR(p.v))}</span></button>`;
+      <span class="rg-val">${esc(curtoBR(p.v))}</span>${p.marca ? `<span class="rg-marca">${p.marca}</span>` : ""}</button>`;
   }).join("");
 }
 

@@ -98,7 +98,7 @@ a { color: var(--marinho-700); }
 .ponto.velho { background: var(--alerta); box-shadow: 0 0 0 1px var(--sm-texto); }
 .ponto.falhou { background: var(--sm-negativo); }
 .filtro-global { color: var(--sm-texto); font-size: 12px; margin-top: 8px; padding: 0 2px; }
-.filtro-global button { font-size: 12px; min-height: 24px; padding: 0 8px; margin-left: 4px; background: transparent; color: var(--superficie); border-color: var(--sm-linha); }
+.filtro-global button { font-size: 12px; min-height: 32px; padding: 0 8px; margin-left: 4px; background: transparent; color: var(--superficie); border-color: var(--sm-linha); }
 
 /* ---------- conteúdo e tipografia */
 main { padding: 26px 32px 48px; overflow: auto; min-width: 0; height: 100vh; }
@@ -175,7 +175,7 @@ button.primario { background: var(--ouro); border-color: var(--ouro); color: var
 button.primario:hover { background: var(--ouro-hover); border-color: var(--ouro-hover); }
 button.texto { border-color: transparent; background: transparent; }
 button.texto:hover { background: var(--marinho-50); border-color: transparent; }
-button.mini { min-height: 28px; padding: 1px 10px; font-size: 12px; margin-left: auto; }
+button.mini { min-height: 32px; padding: 1px 10px; font-size: 12px; margin-left: auto; }
 button:disabled { opacity: .5; cursor: default; }
 button.perigo { color: var(--negativo); border-color: transparent; background: transparent; }
 button.perigo:hover { background: var(--negativo-claro); }
@@ -220,7 +220,7 @@ details > summary { cursor: pointer; font-weight: 600; }
 .aviso.sucesso::before { content: "✓"; }
 .aviso.erro { background: var(--negativo); }
 .aviso.erro::before { content: "!"; }
-.aviso button { min-height: 28px; padding: 0 9px; background: transparent; color: inherit; border-color: var(--sm-linha); flex: none; }
+.aviso button { min-height: 32px; padding: 0 9px; background: transparent; color: inherit; border-color: var(--sm-linha); flex: none; }
 
 /* ---------- grade (Orçamento anual e Estilo de vida) */
 #conteudo[data-pag="orcamento"] { display: flex; flex-direction: column; padding-bottom: 20px; }
@@ -508,6 +508,7 @@ svg.graf .ponto.neg { fill: var(--negativo); stroke: var(--negativo); }
 .rg-bar { position: absolute; left: 0; right: 0; background: var(--marinho-500); border-radius: 1px; }
 .rg-bar.neg, .rg.alerta .rg-bar { background: var(--negativo); }
 .rg-val { font-size: 11px; font-variant-numeric: tabular-nums; }
+.rg-marca { font-size: 11px; font-weight: 600; color: var(--negativo); }
 .rg.alerta .rg-val { color: var(--negativo); font-weight: 600; }
 .ok-txt { color: var(--positivo); font-weight: 600; }
 .alerta-txt { color: var(--alerta); font-weight: 600; }
