@@ -227,6 +227,13 @@
     <tr><td>Valor</td><td>Só o número, o de cada parcela. Estorno leva sinal de menos</td></tr></table>
   <p><b>Se uma linha estiver errada, nada é importado.</b> O app lista todos os erros, com o número da linha no Excel e como corrigir. Arquivo preenchido em um modelo antigo precisa ser copiado para o modelo novo.</p>
 
+  <h3 id="categoria-auto">Categoria automática</h3>
+  <p>O app reaproveita o que você já categorizou: uma compra com a <b>mesma descrição</b> de outra recebe a mesma categoria. Acentos, maiúsculas, pontuação e o <code>3/10</code> da parcela não contam. Se a mesma descrição já teve categorias diferentes, vale a da compra mais recente.</p>
+  <ul><li><b>Na prévia da importação</b> (arquivo do banco ou modelo de Excel), a coluna Categoria é uma lista. A etiqueta <span class="tag">sugerida</span> marca o que veio do histórico. Escolher numa linha vale também para as linhas do arquivo com a mesma descrição que você não mexeu; <i>— nenhuma —</i> vale só para aquela linha.</li>
+    <li><b>Quem vence:</b> o que você escolher na tela, depois o histórico, depois a categoria do arquivo do banco. No modelo de Excel, a categoria escrita na planilha não é trocada.</li>
+    <li><b>Digitando à mão</b>, ao sair do campo Descrição com a categoria vazia, ela é preenchida.</li>
+    <li>Lojas escritas de outro jeito pelo banco contam como novas, e compras antigas sem categoria continuam como estão.</li></ul>
+
   <h3>Para não lançar em dobro nas próximas cargas</h3>
   <p>Vale para o modelo de Excel e para o arquivo do banco. A parcela é reconhecida pela descrição, pelo valor, pelo total de parcelas e pelo mês da fatura, e aparece como <b>já lançada</b> mesmo que o banco mude a data da compra.</p>
   <ul><li><b>Parece repetida:</b> parcela quase igual a uma já lançada (descrição diferente, poucos centavos de diferença ou em outro mês) vem <b>desmarcada</b>, mostrando com qual se parece. Marque se for uma compra nova.</li>

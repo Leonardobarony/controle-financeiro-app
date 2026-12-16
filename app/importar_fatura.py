@@ -424,12 +424,55 @@ def por_mes(con, cartao_id: int, lancamentos: list[tuple]) -> list[dict]:
             for (a, m), itens in sorted(meses.items())]
 
 
+# ---------------------------------------------------------------- categoria pela descrição
+def historico_categorias(con) -> dict[str, str]:
+    """{descrição comparável: categoria}, de todos os cartões. Vale a da compra com a data mais recente."""
+    historico = {_nome(r["descricao"]): r["categoria"] for r in con.execute(
+        "SELECT descricao, categoria FROM compras WHERE categoria IS NOT NULL ORDER BY data, id")}
+    historico.pop("", None)  # descrição só com pontuação não identifica nada
+    return historico
+
+
+def sugerir(con, descricao: str) -> str | None:
+    return historico_categorias(con).get(_nome(descricao))
+
+
+def aplicar_categorias(con, linhas: list[dict], escolhas: dict[int, str] | None, planilha: bool) -> None:
+    """Define l["categoria"] e l["sugerida"]. Quem vence: o que foi escolhido na tela, depois o histórico,
+    depois o arquivo do banco. No modelo de Excel (`planilha`), o que está escrito vence o histórico.
+    A categoria escolhida numa linha vale para as de mesma descrição que não foram mexidas; "" deixa
+    só aquela linha sem categoria."""
+    escolhas = escolhas or {}
+    oficiais = {}
+    for idx, texto in escolhas.items():
+        oficiais[idx] = cats.resolver(con, texto)
+        if texto and oficiais[idx] is None:
+            raise ErroArquivo(mensagem_categoria(con, texto))
+    validas = [l for l in linhas if l.get("status") != "ignorada"]
+    # "sem categoria" vale só para a linha em que foi escolhida
+    por_nome = {_nome(l["descricao"]): oficiais[l["idx"]] for l in validas if oficiais.get(l["idx"])}
+    por_nome.pop("", None)
+    historico = historico_categorias(con)
+    for l in validas:
+        nome, arquivo = _nome(l["descricao"]), cats.resolver(con, l.get("categoria"))
+        l["sugerida"] = False
+        if l["idx"] in oficiais:
+            l["categoria"] = oficiais[l["idx"]]
+        elif planilha and arquivo:
+            l["categoria"] = arquivo
+        elif nome in por_nome:
+            l["categoria"] = por_nome[nome]
+        elif nome in historico:
+            l["categoria"], l["sugerida"] = historico[nome], True
+        else:
+            l["categoria"] = arquivo
+
+
 def _planejar_banco(con, cartao_id: int, ano: int, mes: int, linhas: list[dict], excluir: set[int],
-                    projetar: bool, incluir: set[int] = frozenset()) -> tuple[dict, list]:
+                    projetar: bool, incluir: set[int] = frozenset(),
+                    categorias: dict[int, str] | None = None) -> tuple[dict, list]:
     """(prévia, parcelas dos próximos meses como (ano, mes, linha, nº, total))."""
-    for l in linhas:  # categoria do arquivo do banco: só vale se já existe no app
-        if l.get("categoria"):
-            l["categoria"] = cats.resolver(con, l["categoria"])
+    aplicar_categorias(con, linhas, categorias, planilha=False)
     p = _classificar(con, cartao_id, ano, mes, linhas, excluir, incluir)
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
     futuras = []
@@ -458,8 +501,9 @@ def _planejar_banco(con, cartao_id: int, ano: int, mes: int, linhas: list[dict],
 
 
 def previa(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
-           excluir: set[int], projetar: bool = True, incluir: set[int] = frozenset()) -> dict:
-    return _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar, incluir)[0]
+           excluir: set[int], projetar: bool = True, incluir: set[int] = frozenset(),
+           categorias: dict[int, str] | None = None) -> dict:
+    return _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar, incluir, categorias)[0]
 
 
 def _garantir_fatura(con, cartao, ano: int, mes: int) -> sqlite3.Row:
@@ -495,10 +539,11 @@ def _gravar_compra(con, cartao, ano: int, mes: int, l: dict, parcela: str | None
 
 
 def confirmar(con: sqlite3.Connection, cartao_id: int, ano: int, mes: int, linhas: list[dict],
-              excluir: set[int], projetar: bool = True, incluir: set[int] = frozenset()) -> dict:
+              excluir: set[int], projetar: bool = True, incluir: set[int] = frozenset(),
+              categorias: dict[int, str] | None = None) -> dict:
     cartao = con.execute("SELECT * FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
     with Transacao(con):
-        p, futuras = _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar, incluir)
+        p, futuras = _planejar_banco(con, cartao_id, ano, mes, linhas, excluir, projetar, incluir, categorias)
         fid = _garantir_fatura(con, cartao, ano, mes)["id"]
         # a parcelada que se projeta usa a origem "man:<série>:<n>", que liga as parcelas
         series = {l["idx"]: _serie(l["chave"]) for _, _, l, _, _ in futuras}

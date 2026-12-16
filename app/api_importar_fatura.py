@@ -64,6 +64,11 @@ def ler(con, params, c):
             "ano": ano, "mes": mes}
 
 
+def _escolhas(c: dict) -> dict[int, str]:
+    """{linha: categoria escolhida na prévia}. No JSON a chave chega como texto."""
+    return {_int(k, "Linha"): str(v or "") for k, v in (c.get("categorias") or {}).items()}
+
+
 def _processar(con, c, gravar: bool):
     cartao = _cartao(con, c)
     modelo = fatura_modelo.abrir_modelo(*_arquivo(c))
@@ -75,7 +80,7 @@ def _processar(con, c, gravar: bool):
             ano, _, mes = str(c["fatura_atual"]).partition("-")
             atual = _int(ano, "Ano"), _mes(mes)
         return _manual(fatura_modelo.confirmar if gravar else fatura_modelo.previa, con, cartao, modelo, excluir,
-                       None, c.get("modo_fatura") or "fechamento", atual, incluir)
+                       None, c.get("modo_fatura") or "fechamento", atual, incluir, _escolhas(c))
     t = _tabela(c)
     ano, mes = _int(c.get("ano"), "Ano"), _mes(c.get("mes"))
     try:
@@ -87,19 +92,19 @@ def _processar(con, c, gravar: bool):
     if c.get("auto_excluir"):
         excluir |= {l["idx"] for l in linhas if l.get("sugerir_excluir")}
     if gravar:
-        r = imp.confirmar(con, cartao["id"], ano, mes, linhas, excluir, projetar, incluir)
+        r = _manual(imp.confirmar, con, cartao["id"], ano, mes, linhas, excluir, projetar, incluir, _escolhas(c))
         nome = (c.get("salvar_perfil") or "").strip()
         if nome:
             imp.salvar_perfil(con, nome, c.get("mapa") or {})
             con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
                         (f"perfil_cartao:{cartao['id']}", nome))
         return r
-    return imp.previa(con, cartao["id"], ano, mes, linhas, excluir, projetar, incluir)
+    return _manual(imp.previa, con, cartao["id"], ano, mes, linhas, excluir, projetar, incluir, _escolhas(c))
 
 
 @rota("POST", "/api/fatura_import/previa")
 def previa(con, params, c):
-    return _processar(con, c, gravar=False)
+    return {**_processar(con, c, gravar=False), "categorias": cats.nomes(con)}
 
 
 @rota("POST", "/api/fatura_import/confirmar")
@@ -142,6 +147,11 @@ def manual(con, params, c):
     categorias = cats.nomes(con)
     return {"ano": ano, "mes": mes, "editavel": True, "compras": compras,
             "total": f["fatura"]["total_cents"] if f["fatura"] else 0, "categorias": categorias}
+
+
+@rota("GET", "/api/compras/sugestao")
+def sugestao(con, params, c):
+    return {"categoria": imp.sugerir(con, (params or {}).get("descricao") or "")}
 
 
 @rota("POST", "/api/compras/lancar")

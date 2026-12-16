@@ -4,6 +4,13 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-16
 
+### Categoria automática pela descrição
+- Uma compra com a mesma descrição de outra já categorizada recebe a mesma categoria (acentos, maiúsculas,
+  pontuação e a marca de parcela não contam; vale a da compra mais recente).
+- Na prévia da importação (arquivo do banco ou modelo de Excel), a categoria pode ser escolhida linha a
+  linha, com a etiqueta "sugerida" no que veio do histórico. A escolha vale para as linhas iguais.
+- Em "Digitar à mão", o campo Categoria se preenche ao sair da Descrição.
+
 ### Pagar pelo Início
 - As listas Atrasadas e Próximos 7 dias ganharam o botão **Pagar**, para contas e faturas de cartão: grava a
   data de hoje e o valor previsto, sem precisar ir ao Controle Semanal.

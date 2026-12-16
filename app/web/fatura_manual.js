@@ -159,6 +159,19 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
     $("[data-repetida]", tr).innerHTML = avisoRepetida(n);
     somar();
   });
+  // ao sair da descrição de uma linha nova, a categoria da última compra igual entra no campo vazio
+  box.addEventListener("focusout", async (e) => {
+    if (e.target.name !== "descricao") return;
+    const n = st.novas[+e.target.closest("tr")?.dataset.nova];
+    if (!n || n.categoria || !n.descricao.trim()) return;
+    try {
+      const { categoria } = await api(`/api/compras/sugestao?descricao=${encodeURIComponent(n.descricao)}`);
+      if (!categoria || n.categoria || !st.novas.includes(n)) return;
+      n.categoria = categoria;
+      const campo = $(`tr[data-nova="${st.novas.indexOf(n)}"] [name=categoria]`, box);
+      if (campo) campo.value = categoria;
+    } catch (err) { avisar(err.message, true); }
+  });
   box.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.target.tagName !== "INPUT" || !e.target.name) return;
     e.preventDefault();

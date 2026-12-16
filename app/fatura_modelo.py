@@ -259,7 +259,8 @@ def _definir_meses(cartao, linhas: list[dict], modo: str, atual: tuple[int, int]
 
 # ---------------------------------------------------------------- prévia e gravação
 def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, modo: str,
-              atual: tuple[int, int] | None, incluir: set[int]) -> tuple[list, list, list, dict]:
+              atual: tuple[int, int] | None, incluir: set[int],
+              categorias: dict[int, str] | None = None) -> tuple[list, list, list, dict]:
     """(linhas com o status, o que será gravado como (ano, mes, linha, nº da parcela, série), erros,
     escolha do mês). Com qualquer erro não há linhas nem nada a gravar."""
     lidas = [_interpretar(n, v) for n, v in modelo["linhas"]]
@@ -273,6 +274,8 @@ def _planejar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None, m
             erros.append(f'Linha {l["idx"]}: ' + imp.mensagem_categoria(con, l["categoria"]))
         else:
             l["categoria"] = oficial
+    if not erros:
+        imp.aplicar_categorias(con, linhas, categorias, planilha=True)
     lancadas = imp.parcelas_lancadas(con, cartao["id"])
     escolha, sem_mes = _definir_meses(cartao, linhas, modo, atual, lancadas)
     erros = sorted(erros + sem_mes, key=lambda e: int(e.split()[1].rstrip(":")))
@@ -365,14 +368,18 @@ def _resumo(con, cartao_id: int, modelo: dict, linhas: list[dict], gravar: list[
 
 
 def previa(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None, modo: str = "fechamento",
-           atual: tuple[int, int] | None = None, incluir: set[int] = frozenset()) -> dict:
-    return _resumo(con, cartao["id"], modelo, *_planejar(con, cartao, modelo, excluir, hoje, modo, atual, incluir))
+           atual: tuple[int, int] | None = None, incluir: set[int] = frozenset(),
+           categorias: dict[int, str] | None = None) -> dict:
+    return _resumo(con, cartao["id"], modelo,
+                   *_planejar(con, cartao, modelo, excluir, hoje, modo, atual, incluir, categorias))
 
 
 def confirmar(con, cartao, modelo: dict, excluir: set[int], hoje: date | None = None, modo: str = "fechamento",
-              atual: tuple[int, int] | None = None, incluir: set[int] = frozenset()) -> dict:
+              atual: tuple[int, int] | None = None, incluir: set[int] = frozenset(),
+              categorias: dict[int, str] | None = None) -> dict:
     with Transacao(con):
-        linhas, gravar, erros, escolha = _planejar(con, cartao, modelo, excluir, hoje, modo, atual, incluir)
+        linhas, gravar, erros, escolha = _planejar(con, cartao, modelo, excluir, hoje, modo, atual, incluir,
+                                                   categorias)
         if erros:
             antigo = [MODELO_ANTIGO] if modelo["antigo"] else []
             raise imp.ErroArquivo("\n".join([NADA_IMPORTADO, *erros, *antigo]))

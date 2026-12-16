@@ -15,7 +15,8 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   const dlg = $("#dlgGlobal");
   // modo e atual: como o modelo define o mês de cada compra (null = o app calcula a fatura atual)
   const st = { arquivo: null, leitura: null, excluir: new Set(), primeiraPrevia: true, modo: "fechamento", atual: null,
-    incluir: new Set(), totalBanco: "" }; // incluir: parecidas marcadas; totalBanco: o que foi digitado
+    incluir: new Set(), totalBanco: "", // incluir: parecidas marcadas; totalBanco: o que foi digitado
+    categorias: {} }; // categoria escolhida na prévia, por linha
   dlg.innerHTML = `<div class="dlg-corpo importacao">
     <h2>Fatura · ${esc(nomeCartao)}</h2>
     <div class="abas" role="tablist">
@@ -115,19 +116,19 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
 
   function corpo(extra = {}) {
     if (st.leitura.modelo) return { cartao_id: cartaoId, arquivo: st.arquivo, excluir: [...st.excluir], incluir: [...st.incluir],
-      modo_fatura: st.modo, fatura_atual: st.atual, ...extra };
+      modo_fatura: st.modo, fatura_atual: st.atual, categorias: st.categorias, ...extra };
     const f = $("#impMapa", dlg);
     const [fa, fm] = f.querySelector("[name=fatura_mes]").value.split("-");
     return { cartao_id: cartaoId, arquivo: st.arquivo, mapa: mapaAtual(), ano: +fa,
       mes: +fm, excluir: [...st.excluir], incluir: [...st.incluir], auto_excluir: st.primeiraPrevia,
-      projetar: f.querySelector("[name=projetar]").checked, ...extra };
+      projetar: f.querySelector("[name=projetar]").checked, categorias: st.categorias, ...extra };
   }
 
   async function ler(aba) {
     $("#impOk", dlg).disabled = true; // arquivo novo: só confirma depois da prévia dele
     try {
       st.leitura = await api("/api/fatura_import/ler", { json: { cartao_id: cartaoId, arquivo: st.arquivo, aba } });
-      st.excluir = new Set(); st.incluir = new Set(); st.totalBanco = ""; st.primeiraPrevia = true; st.modo = "fechamento"; st.atual = null;
+      st.excluir = new Set(); st.incluir = new Set(); st.totalBanco = ""; st.primeiraPrevia = true; st.modo = "fechamento"; st.atual = null; st.categorias = {};
       $("#impPrevia", dlg).innerHTML = "";
       $("#impVer", dlg).hidden = !!st.leitura.modelo;
       if (!st.leitura.modelo) return desenharMapa(st.leitura.mapa);
@@ -154,6 +155,19 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       <summary>${mesCurto(m)} · ${m.itens.length} ${m.itens.length === 1 ? "lançamento" : "lançamentos"} · ${fmt(m.depois - m.antes)} · fatura: ${fmt(m.antes) || "—"} → ${fmt(m.depois)}</summary>
       <div class="tabela rolagem curta"><table><thead><tr><th>Descrição</th><th>Parcela</th><th class="num">Valor</th></tr></thead>
       <tbody>${m.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td>${marcaParcela(i.parcela)}</td><td class="num ${i.valor_cents < 0 ? "neg" : ""}">${fmt(i.valor_cents)}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}`;
+  }
+
+  // quem pode entrar tem a categoria para escolher; as outras só mostram
+  function celulaCategoria(l, categorias) {
+    if (l.status !== "nova" && l.status !== "parecida") return esc(l.categoria || "");
+    return `<select data-cat="${l.idx}" aria-label="Categoria de ${esc(l.descricao)}"><option value="">— nenhuma —</option>
+      ${categorias.map((c) => `<option ${c === l.categoria ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>${l.sugerida ? ' <span class="etiqueta" title="Da última compra com esta descrição">sugerida</span>' : ""}`;
+  }
+  // a prévia é redesenhada a cada mudança: a lista não pode voltar para o topo
+  const rolagem = () => $("#impPrevia .rolagem", dlg)?.scrollTop || 0;
+  const rolarPara = (y) => { const r = $("#impPrevia .rolagem", dlg); if (r) r.scrollTop = y; };
+  function escolherCategoria(campo) {
+    st.categorias[campo.dataset.cat] = campo.value;
   }
 
   // parecida vem desmarcada: marcar manda importar (incluir), e não mexe no que foi deixado de fora
@@ -219,6 +233,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
 
   async function verModelo() {
     try {
+      const y = rolagem();
       const p = await api("/api/fatura_import/previa", { json: corpo() });
       if (p.erros.length) { // um erro que seja bloqueia a carga inteira
         $("#impOk", dlg).disabled = true;
@@ -236,15 +251,17 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
         ${avisoOutroMes(p)}${blocoTotal(p.total_atual_depois)}
         <div class="tabela rolagem curta"><table><thead><tr><th>Importar</th><th>Fatura</th><th>Data</th><th>Descrição</th><th>Parcela</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
         <tbody>${p.linhas.map((l) => `<tr class="${l.status === "nova" ? "" : "fechada"}"><td>${caixaLinha(l)}</td>
-             <td>${mesCurto(l)}</td><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${marcaParcela(l.parcela)}</td><td>${esc(l.categoria || "")}</td>
+             <td>${mesCurto(l)}</td><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${marcaParcela(l.parcela)}</td><td>${celulaCategoria(l, p.categorias)}</td>
              <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "duplicada" ? '<span class="etiqueta">já lançada</span>' : l.status === "parecida" ? avisoParecida(l) : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
         ${blocoMeses(p.meses)}`;
       $("#impPrevia", dlg).onchange = (e) => {
         if (e.target.name === "modoFatura") return escolherModo(e);
-        if (!e.target.matches("[data-idx]")) return;
-        marcarLinha(e.target);
+        if (e.target.matches("[data-cat]")) escolherCategoria(e.target);
+        else if (e.target.matches("[data-idx]")) marcarLinha(e.target);
+        else return;
         verModelo();
       };
+      rolarPara(y);
       conferirTotal();
       $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras && !p.fixas_futuras;
     } catch (e) { avisar(e.message, true); }
@@ -270,6 +287,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
 
   async function verPrevia() {
     try {
+      const y = rolagem();
       const p = await api("/api/fatura_import/previa", { json: corpo() });
       if (st.primeiraPrevia) { p.linhas.filter((l) => l.status === "excluida").forEach((l) => st.excluir.add(l.idx)); st.primeiraPrevia = false; }
       $("#impPrevia", dlg).innerHTML = `
@@ -281,15 +299,17 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
         <tbody>${p.linhas.map((l) => l.status === "ignorada"
           ? `<tr class="fechada"><td></td><td colspan="5">${esc((l.bruto || []).join(" · "))} <span class="muted">(${esc(l.erro)})</span></td><td>${ROT.ignorada}</td></tr>`
           : `<tr class="${l.status === "nova" ? "" : "fechada"}"><td>${caixaLinha(l)}</td>
-             <td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${l.aviso ? `<span class="etiqueta sug" title="${esc(l.aviso)}">não entendida</span>` : esc(l.parcela || "")}</td><td>${esc(l.categoria || "")}</td>
+             <td>${dataBR(l.data)}</td><td>${esc(l.descricao)}</td><td>${l.aviso ? `<span class="etiqueta sug" title="${esc(l.aviso)}">não entendida</span>` : esc(l.parcela || "")}</td><td>${celulaCategoria(l, p.categorias)}</td>
              <td class="num ${l.valor_cents < 0 ? "neg" : ""}">${fmt(l.valor_cents)}</td><td>${l.status === "parecida" ? avisoParecida(l) : ROT[l.status]}</td></tr>`).join("")}</tbody></table></div>
         ${blocoMeses(p.meses)}
         <div class="linha-campos"><label class="campo">Salvar este mapeamento como (nome do banco)<input id="impNomePerfil" value="${esc(st.leitura.perfil || "")}" placeholder="ex.: Banco X" class="larg-g"></label></div>`;
       $("#impPrevia", dlg).onchange = (e) => {
-        if (!e.target.matches("[data-idx]")) return;
-        marcarLinha(e.target);
+        if (e.target.matches("[data-cat]")) escolherCategoria(e.target);
+        else if (e.target.matches("[data-idx]")) marcarLinha(e.target);
+        else return;
         verPrevia();
       };
+      rolarPara(y);
       conferirTotal();
       $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras;
     } catch (e) { avisar(e.message, true); }
