@@ -2,6 +2,13 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-16
+
+### Pagar pelo Início
+- As listas Atrasadas e Próximos 7 dias ganharam o botão **Pagar**, para contas e faturas de cartão: grava a
+  data de hoje e o valor previsto, sem precisar ir ao Controle Semanal.
+- A linha paga continua na lista, com **Desfazer**, até sair da tela. Os totais do Início se atualizam na hora.
+
 ## 2026-12-15
 
 ### Estilo de Vida por categoria, com gasto automático

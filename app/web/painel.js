@@ -82,28 +82,65 @@ PAGINAS.inicio = async (el) => {
     return;
   }
   const pm = mesPadrao();
-  const d = await api(`/api/inicio?ano=${pm.ano}&mes=${pm.mes}`);
-  const lista = (xs, vazio) => xs.length ? `<table><tbody>${xs.map((x) => `<tr><td>${dataBR(x.vencimento)}</td><td>${esc(x.nome)}${x.grupo === "cartao" ? ' <span class="etiqueta">fatura</span>' : ""}</td><td class="num">${fmt(x.valor_previsto_cents)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">${vazio}</p>`;
-  const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
-  el.innerHTML = `
-    <div class="cabecalho"><div><h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p></div>${chipUsuario()}</div>
-    <div class="cartoes-resumo">
-      <div class="kpi principal"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmtKpi(d.sobra_prevista)}</div></div>
-      <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${d.sobra_realizada < 0 ? "neg" : ""}">${fmtKpi(d.sobra_realizada)}</div><div class="det">recebido ${fmt(d.receitas_recebidas)} de ${fmt(d.receitas_previstas)}</div></div>
-      <div class="kpi"><div class="rot">Em aberto no mês</div><div class="val">${fmtKpi(d.total_em_aberto)}</div></div>
-      <div class="kpi" data-grupo="investimentos"><div class="rot">Investido em ${d.ano}</div><div class="val">${fmtKpi(d.investido_ano)}</div><div class="det">${pctInv === null ? "" : `${pctInv.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% de ${fmt(d.investimentos_orcados_ano)} orçados`}</div></div>
-    </div>
-    <div class="grade-inicio">
-      <div class="painel ${d.atrasadas.length ? "alerta" : ""}"><h2>Atrasadas</h2>${lista(d.atrasadas, "Nenhuma conta atrasada.")}</div>
-      <div class="painel"><h2>Próximos 7 dias</h2>${lista(d.proximas, "Nada vence nos próximos 7 dias.")}</div>
-      <div class="painel"><h2>Faturas dos cartões</h2>
-        <table><thead><tr><th>Cartão</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th></tr></thead><tbody>
-        ${d.cartoes.map((c) => `<tr><td>${esc(c.nome)}${c.previa ? ' <span class="etiqueta sug">prévia</span>' : ""}</td><td class="num">${fmt(c.orcado)}</td>
-          <td class="num">${c.realizado === null ? '<span class="muted">sem dados</span>' : fmt(c.realizado)}</td>
-          <td class="num ${c.diferenca > 0 ? "neg" : ""}">${c.diferenca === null ? "" : fmt(c.diferenca)}</td></tr>`).join("")}</tbody></table></div>
-      <div class="painel"><h2>Estilo de Vida acima de 80%</h2>
-        ${d.estilo_categorias_acima.length ? `<table><tbody>${d.estilo_categorias_acima.map((c) => `<tr><td>${esc(c.categoria)}</td><td class="col-barra">${barra(c.pct === null ? 100 : c.pct, c.alerta)}</td><td class="num ${c.alerta === "100" ? "neg" : ""}">${pctTexto(c)}</td><td class="num">${fmt(c.gasto)} de ${fmt(c.limite)}</td></tr>`).join("")}</tbody></table>`
-          : '<p class="muted">Todas as categorias abaixo de 80% do limite.</p>'}</div>
-    </div>`;
-  ligarChip(el);
+  const buscar = () => api(`/api/inicio?ano=${pm.ano}&mes=${pm.mes}`);
+  // o que foi pago aqui continua na lista, com Desfazer, até sair da tela
+  const pagas = new Map();
+  const chave = (x) => (x.cartao_id ? `k${x.cartao_id}` : `c${x.id}`);
+  let d;
+  const desenhar = () => {
+    const lista = (nome, vazio) => {
+      const xs = [...d[nome], ...[...pagas.values()].filter((p) => p.lista === nome).map((p) => p.linha)]
+        .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+      if (!xs.length) return `<p class="muted">${vazio}</p>`;
+      return `<table><tbody>${xs.map((x) => {
+        const paga = pagas.has(chave(x));
+        return `<tr><td>${dataBR(x.vencimento)}</td><td>${esc(x.nome)}${x.grupo === "cartao" ? ' <span class="etiqueta">fatura</span>' : ""}</td><td class="num">${fmt(x.valor_previsto_cents)}</td>
+          <td class="num">${paga ? '<span class="muted">Pago</span> ' : ""}<button type="button" class="mini" data-pagar="${chave(x)}" data-lista="${nome}">${paga ? "Desfazer" : "Pagar"}</button></td></tr>`;
+      }).join("")}</tbody></table>`;
+    };
+    const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
+    el.innerHTML = `
+      <div class="cabecalho"><div><h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p></div>${chipUsuario()}</div>
+      <div class="cartoes-resumo">
+        <div class="kpi principal"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmtKpi(d.sobra_prevista)}</div></div>
+        <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${d.sobra_realizada < 0 ? "neg" : ""}">${fmtKpi(d.sobra_realizada)}</div><div class="det">recebido ${fmt(d.receitas_recebidas)} de ${fmt(d.receitas_previstas)}</div></div>
+        <div class="kpi"><div class="rot">Em aberto no mês</div><div class="val">${fmtKpi(d.total_em_aberto)}</div></div>
+        <div class="kpi" data-grupo="investimentos"><div class="rot">Investido em ${d.ano}</div><div class="val">${fmtKpi(d.investido_ano)}</div><div class="det">${pctInv === null ? "" : `${pctInv.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% de ${fmt(d.investimentos_orcados_ano)} orçados`}</div></div>
+      </div>
+      <div class="grade-inicio">
+        <div class="painel ${d.atrasadas.length ? "alerta" : ""}"><h2>Atrasadas</h2>${lista("atrasadas", "Nenhuma conta atrasada.")}</div>
+        <div class="painel"><h2>Próximos 7 dias</h2>${lista("proximas", "Nada vence nos próximos 7 dias.")}</div>
+        <div class="painel"><h2>Faturas dos cartões</h2>
+          <table><thead><tr><th>Cartão</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th></tr></thead><tbody>
+          ${d.cartoes.map((c) => `<tr><td>${esc(c.nome)}${c.previa ? ' <span class="etiqueta sug">prévia</span>' : ""}</td><td class="num">${fmt(c.orcado)}</td>
+            <td class="num">${c.realizado === null ? '<span class="muted">sem dados</span>' : fmt(c.realizado)}</td>
+            <td class="num ${c.diferenca > 0 ? "neg" : ""}">${c.diferenca === null ? "" : fmt(c.diferenca)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="painel"><h2>Estilo de Vida acima de 80%</h2>
+          ${d.estilo_categorias_acima.length ? `<table><tbody>${d.estilo_categorias_acima.map((c) => `<tr><td>${esc(c.categoria)}</td><td class="col-barra">${barra(c.pct === null ? 100 : c.pct, c.alerta)}</td><td class="num ${c.alerta === "100" ? "neg" : ""}">${pctTexto(c)}</td><td class="num">${fmt(c.gasto)} de ${fmt(c.limite)}</td></tr>`).join("")}</tbody></table>`
+            : '<p class="muted">Todas as categorias abaixo de 80% do limite.</p>'}</div>
+      </div>`;
+    ligarChip(el);
+  };
+  el.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button[data-pagar]");
+    if (!b) return;
+    const k = b.dataset.pagar;
+    const feita = pagas.get(k);
+    const linha = feita ? feita.linha : d[b.dataset.lista].find((x) => chave(x) === k);
+    const corpo = feita ? { status: "a_pagar" } : { status: "pago", data_pagamento: hojeISO() }; // valor pago: o previsto
+    if (linha.cartao_id) Object.assign(corpo, { cartao_id: linha.cartao_id, ano: linha.ano, mes: linha.mes });
+    else corpo.id = linha.id;
+    b.disabled = true;
+    try {
+      await api(linha.cartao_id ? "/api/mes/cartao" : "/api/mes/conta", { json: corpo });
+      if (feita) pagas.delete(k);
+      else pagas.set(k, { lista: b.dataset.lista, linha });
+      d = await buscar();
+      const y = document.querySelector("main").scrollTop;
+      desenhar();
+      document.querySelector("main").scrollTop = y;
+    } catch (err) { b.disabled = false; avisar(err.message, true); }
+  });
+  d = await buscar();
+  desenhar();
 };

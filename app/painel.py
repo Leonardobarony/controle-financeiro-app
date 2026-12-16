@@ -114,7 +114,8 @@ def inicio(con: sqlite3.Connection, hoje: date | None = None, ano: int | None = 
     for c in atual["cartoes"]:
         if c["status"] != "a_pagar" or not c["vencimento"] or c["efetivo"] <= 0:
             continue
-        linha = {"nome": c["nome"], "grupo": "cartao", "vencimento": c["vencimento"], "valor_previsto_cents": c["efetivo"]}
+        linha = {"nome": c["nome"], "grupo": "cartao", "vencimento": c["vencimento"], "valor_previsto_cents": c["efetivo"],
+                 "cartao_id": c["cartao_id"], "ano": ano, "mes": mes}  # o que o botão Pagar precisa
         if h <= c["vencimento"] <= limite:
             proximas.append(linha)
         elif c["vencimento"] < h:

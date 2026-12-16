@@ -143,3 +143,22 @@ def test_inicio_lista_categorias_em_alerta(con, base):
     _compra(con, base, 3, 500)
     i = painel.inicio(con, date(2030, 3, 10), 2030, 3)
     assert [(c["categoria"], c["alerta"]) for c in i["estilo_categorias_acima"]] == [("Comida", "80")]
+
+
+def test_inicio_paga_e_desfaz_pelas_linhas_das_listas(con, base):
+    hoje = date(2030, 3, 8)
+    i = painel.inicio(con, hoje)
+    fatura = next(x for x in i["proximas"] if x["grupo"] == "cartao")
+    conta = next(x for x in i["proximas"] if x["grupo"] != "cartao")
+    onde = (fatura["cartao_id"], fatura["ano"], fatura["mes"])
+    assert onde[1:] == (2030, 3)
+
+    m.atualizar_linha(con, conta["id"], "pago", hoje.isoformat(), None)
+    m.atualizar_cartao(con, *onde, "pago", hoje.isoformat(), None, hoje=hoje)
+    pago = painel.inicio(con, hoje)
+    assert [p["nome"] for p in pago["proximas"]] == []
+    assert pago["total_em_aberto"] == i["total_em_aberto"] - conta["valor_previsto_cents"] - fatura["valor_previsto_cents"]
+
+    m.atualizar_linha(con, conta["id"], "a_pagar", None, None)
+    m.atualizar_cartao(con, *onde, "a_pagar", None, None)
+    assert painel.inicio(con, hoje)["proximas"] == i["proximas"]
