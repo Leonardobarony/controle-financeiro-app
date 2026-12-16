@@ -203,12 +203,21 @@
   <h2>Investimentos</h2>
   <p>Mostra quanto você terá no fim de um período, com juros compostos: <b>valor total final</b>, <b>valor total investido</b> e <b>total em juros</b>, com gráfico e tabela mês a mês.</p>
   <ul>
-    <li><b>Partir de: Simulação livre</b>: você digita o valor inicial, o valor mensal, a taxa (anual ou mensal) e o período (meses ou anos). Nada é guardado.</li>
+    <li><b>Partir de: Simulação livre</b>: você digita o valor inicial, o valor mensal, a taxa de juros (<b>ao ano</b> ou <b>ao mês</b>) e o período (meses ou anos). Nada é guardado.</li>
     <li><b>Partir de um item</b> (ou de <b>Todos os investimentos do orçamento</b>): o valor de cada mês vem do <a href="#orcamento">Orçamento anual</a>. Começa no mês atual, ou em janeiro do primeiro ano do orçamento se ele ainda não começou.</li>
     <li>Se o período passar do último ano do orçamento, o último valor preenchido se repete e a tela avisa.</li>
-    <li>O valor inicial (o que você já tem guardado) e a taxa de cada item ficam salvos ao calcular.</li>
-    <li>A taxa é digitada por você (por exemplo, a Selic ou o CDI do dia): o app não usa internet.</li>
+    <li>Ao escolher um item, o valor inicial vem com o <b>já guardado</b> dele. A taxa fica salva ao calcular; o saldo se informa em <b>Metas</b>.</li>
+    <li>A taxa é digitada por você (por exemplo, a Selic ou o CDI do dia, que são <b>ao ano</b>): o app não usa internet. Os aportes são sempre mensais; <b>ao ano</b> ou <b>ao mês</b> diz respeito só ao juro.</li>
     <li>O rendimento entra sobre o saldo do mês anterior e o aporte entra no fim do mês. Os valores são <b>brutos</b>: sem imposto de renda nem inflação.</li>
+  </ul>
+  <h3>Metas</h3>
+  <p>Em <b>Definir meta</b>, informe quanto quer juntar em cada item, o prazo (opcional), o que já tem guardado e a taxa.</p>
+  <ul>
+    <li><b>Já guardado</b>: o saldo informado mais os aportes do item marcados como <b>pagos</b> no <a href="#semanal">Controle Semanal</a> depois dele. Desfazer um pagamento também desconta. Para acertar com o extrato, informe o saldo de novo.</li>
+    <li><b>Previsão</b>: o mês em que a meta é alcançada com o que já está guardado, os aportes do Orçamento e a taxa. Sem taxa, a conta é feita sem juros.</li>
+    <li><b>Situação</b>: <i>No caminho</i>; <i>Faltam R$ X por mês</i> (quanto aportar <b>a mais</b> para cumprir o prazo); <i>Meta atingida</i>; <i>Prazo vencido</i>.</li>
+    <li>Item pago no cartão ou fora do Controle Semanal não soma sozinho: atualize o saldo à mão.</li>
+    <li>Meta vazia apaga a meta e o prazo.</li>
   </ul>
 </section>
 

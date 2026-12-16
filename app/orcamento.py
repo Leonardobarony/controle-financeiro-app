@@ -313,6 +313,8 @@ def excluir_item(con, item_id: int) -> None:
         con.execute("UPDATE contas_mes SET item_id = NULL, nome_item = ?, grupo_item = ?, forma_item = ? "
                     "WHERE item_id = ? AND status = 'pago'", (it["nome"], it["grupo"], forma, item_id))
         con.execute("DELETE FROM itens WHERE id = ?", (item_id,))  # o resto sai em cascata
+        # meta e saldo de investimento: o id pode ser reaproveitado por um item novo
+        con.execute("DELETE FROM config WHERE chave = ?", (f"simulacao:{item_id}",))
 
 
 def nome_grupo(g: str) -> str:

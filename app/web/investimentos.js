@@ -19,8 +19,40 @@ function graficoInvest(linhas) {
       <text x="${L - 10}" y="${A - 4}" text-anchor="end" font-size="11" fill="var(--suave)">${linhas.at(-1).rotulo}</text></svg></div>`;
 }
 
+const mesAnoBR = (s) => `${NOMES_MES[+s.slice(5) - 1].slice(0, 3).toLowerCase()}/${s.slice(0, 4)}`;
+
+function situacaoMeta(i) {
+  return { atingida: "Meta atingida", no_caminho: "No caminho", faltam: `Faltam ${fmt(i.extra)} por mês`,
+    vencido: "Prazo vencido", nao_alcanca: "Não alcança com estes aportes", sem_prazo: "Sem prazo" }[i.situacao] || "—";
+}
+
+// quadro Metas: uma linha por item; a linha em edição ganha o formulário embaixo
+function quadroMetas(itens, editando) {
+  if (!itens.length) return "";
+  const linha = (i) => {
+    const pct = i.meta ? Math.min(100, Math.floor((i.guardado * 100) / i.meta)) : null;
+    const previsao = i.situacao === "atingida" ? "atingida" : i.previsao ? mesAnoBR(i.previsao) : "—";
+    return `<tr><td>${esc(i.nome)}</td><td class="num">${i.meta ? fmt(i.meta) : "—"}</td>
+      <td class="num">${fmt(i.guardado)}</td><td>${pct === null ? "—" : `<progress max="100" value="${pct}"></progress> ${pct}%`}</td>
+      <td>${previsao}</td><td>${i.prazo ? mesAnoBR(i.prazo) : "—"}</td><td>${situacaoMeta(i)}${i.meta && !i.taxa ? ' <span class="muted">(sem juros)</span>' : ""}</td>
+      <td><button type="button" class="mini" data-meta="${i.id}">${i.meta ? "Editar" : "Definir meta"}</button></td></tr>
+      ${editando !== i.id ? "" : `<tr><td colspan="8"><form id="metaForm" data-id="${i.id}" novalidate><div class="linha-campos">
+        <label class="campo">Meta (R$)<input name="meta" value="${i.meta ? numBR(i.meta) : ""}" inputmode="decimal"></label>
+        <label class="campo">Prazo (opcional)<input type="month" name="prazo" value="${i.prazo || ""}"></label>
+        <label class="campo">Já guardado hoje (R$)<input name="saldo" value="${numBR(i.guardado)}" inputmode="decimal"></label>
+        <label class="campo">Taxa de juros (%)<input name="taxa" value="${esc(i.taxa || "")}" inputmode="decimal"></label>
+        <label class="campo">Juros<select name="tipo">${[["anual", "ao ano"], ["mensal", "ao mês"]].map(([v, t]) => `<option value="${v}" ${v === i.tipo ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <button class="primario">Salvar</button><button type="button" data-meta="">Cancelar</button></div></form></td></tr>`}`;
+  };
+  return `<div class="painel"><h2>Metas</h2>
+    <p class="muted">"Já guardado" é o saldo informado mais os aportes marcados como pagos no Controle Semanal depois dele.</p>
+    <div class="tabela rolagem"><table><thead><tr><th>Item</th><th class="num">Meta</th><th class="num">Já guardado</th><th>Progresso</th><th>Previsão</th><th>Prazo</th><th>Situação</th><th></th></tr></thead>
+    <tbody>${itens.map(linha).join("")}</tbody></table></div></div>`;
+}
+
 PAGINAS.investimentos = async (el) => {
-  const { itens } = await api("/api/investimentos");
+  let { itens } = await api("/api/investimentos");
+  let editando = null;
   if (!["livre", "todos"].includes(INVEST.origem) && !itens.some((i) => String(i.id) === INVEST.origem)) INVEST.origem = "livre";
   const opcoes = (lista, atual) => lista.map(([v, t]) => `<option value="${v}" ${v === atual ? "selected" : ""}>${esc(t)}</option>`).join("");
   const campo = (rotulo, nome, extra = "") => `<label class="campo">${rotulo}<input name="${nome}" value="${esc(INVEST[nome])}" inputmode="decimal" ${extra}></label>`;
@@ -50,7 +82,9 @@ PAGINAS.investimentos = async (el) => {
     const livre = INVEST.origem === "livre";
     el.innerHTML = `
       <div class="cabecalho"><div><h1>Investimentos</h1><p class="sub">Quanto você terá no fim do período, com juros compostos.</p></div></div>
+      ${quadroMetas(itens, editando)}
       <form class="painel" id="invForm" novalidate>
+        <h2>Simulação</h2>
         <div class="linha-campos">
           <label class="campo">Partir de<select name="origem">${opcoes([["livre", "Simulação livre"], ...(itens.length ? [["todos", "Todos os investimentos do orçamento"]] : []), ...itens.map((i) => [String(i.id), i.nome])], INVEST.origem)}</select></label>
           ${campo("Valor inicial (R$)", "inicial", 'placeholder="0,00"')}
@@ -58,12 +92,12 @@ PAGINAS.investimentos = async (el) => {
         </div>
         <div class="linha-campos">
           ${campo("Taxa de juros (%)", "taxa", 'placeholder="13,75"')}
-          <label class="campo">Taxa<select name="tipo">${opcoes([["anual", "anual"], ["mensal", "mensal"]], INVEST.tipo)}</select></label>
+          <label class="campo">Juros<select name="tipo">${opcoes([["anual", "ao ano"], ["mensal", "ao mês"]], INVEST.tipo)}</select></label>
           ${campo("Período", "periodo")}
           <label class="campo">Em<select name="unidade">${opcoes([["meses", "meses"], ["anos", "anos"]], INVEST.unidade)}</select></label>
         </div>
         <div class="linha-campos"><button class="primario">Calcular</button><button type="button" data-limpar>Limpar</button>
-          ${livre || INVEST.origem === "todos" ? "" : '<span class="muted">O valor inicial e a taxa deste item ficam guardados.</span>'}</div>
+          ${livre || INVEST.origem === "todos" ? "" : '<span class="muted">A taxa deste item fica guardada. O saldo se informa em Metas.</span>'}</div>
       </form>
       <div id="invSaida"></div>`;
     desenharResultado();
@@ -73,30 +107,42 @@ PAGINAS.investimentos = async (el) => {
   const escolher = (origem) => {
     INVEST.origem = origem;
     const item = itens.find((i) => String(i.id) === origem);
-    if (item) Object.assign(INVEST, { inicial: item.inicial === null ? "" : numBR(item.inicial), taxa: item.taxa || INVEST.taxa, tipo: item.taxa ? item.tipo : INVEST.tipo });
+    if (item) Object.assign(INVEST, { inicial: item.guardado ? numBR(item.guardado) : "", taxa: item.taxa || INVEST.taxa, tipo: item.taxa ? item.tipo : INVEST.tipo });
     if (origem === "todos") {
-      const soma = itens.reduce((t, i) => t + (i.inicial || 0), 0);
+      const soma = itens.reduce((t, i) => t + i.guardado, 0);
       INVEST.inicial = soma ? numBR(soma) : "";
     }
     resultado = null;
     desenhar();
   };
 
-  el.oninput = (e) => { if (e.target.name && e.target.name !== "origem") INVEST[e.target.name] = e.target.value; };
+  el.oninput = (e) => { if (e.target.closest("#invForm") && e.target.name !== "origem") INVEST[e.target.name] = e.target.value; };
   el.onchange = (e) => {
+    if (!e.target.closest("#invForm")) return;
     if (e.target.name === "origem") escolher(e.target.value);
     else if (e.target.name) INVEST[e.target.name] = e.target.value;
   };
   el.onsubmit = async (e) => {
     e.preventDefault();
+    if (e.target.id === "metaForm") {
+      try {
+        await api("/api/investimentos/meta", { json: { ...Object.fromEntries(new FormData(e.target)), id: +e.target.dataset.id } });
+        ({ itens } = await api("/api/investimentos"));
+        editando = null;
+        escolher(INVEST.origem);
+      } catch (err) { avisar(err.message, true); }
+      return;
+    }
     try {
       resultado = await api("/api/investimentos/simular", { json: { ...INVEST } });
       const item = itens.find((i) => String(i.id) === INVEST.origem);
-      if (item) Object.assign(item, { inicial: resultado.inicial, taxa: INVEST.taxa, tipo: INVEST.tipo });
+      if (item) Object.assign(item, { taxa: INVEST.taxa, tipo: INVEST.tipo });
       desenharResultado();
     } catch (err) { resultado = null; desenharResultado(); avisar(err.message, true); }
   };
   el.onclick = (e) => {
+    const botao = e.target.closest("[data-meta]");
+    if (botao) { editando = +botao.dataset.meta || null; desenhar(); return; }
     const aba = e.target.closest("[data-ver]");
     if (aba) { INVEST.aba = aba.dataset.ver; desenharResultado(); return; }
     if (e.target.closest("[data-limpar]")) {
@@ -104,5 +150,5 @@ PAGINAS.investimentos = async (el) => {
       escolher("livre");
     }
   };
-  desenhar();
+  escolher(INVEST.origem);
 };

@@ -1,6 +1,7 @@
 """Rotas de Estilo de Vida e Início."""
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from app import investimentos as inv
@@ -55,8 +56,23 @@ def simular_investimento(con, params, c):
     for linha, (ano, mes, _) in zip(r["linhas"], calendario):
         linha.update(ano=ano, mes=mes)
     if item_id is not None:
-        inv.guardar(con, item_id, inicial, taxa.strip(), tipo)
-    return {**r, "inicial": inicial, "repetido": repetido and {"ano": repetido[0], "mes": repetido[1]}}
+        inv.guardar_taxa(con, item_id, taxa.strip(), tipo)
+    return {**r, "repetido": repetido and {"ano": repetido[0], "mes": repetido[1]}}
+
+
+@rota("POST", "/api/investimentos/meta")
+def salvar_meta(con, params, c):
+    """{id, meta, prazo "AAAA-MM", saldo, taxa, tipo}. Meta vazia apaga a meta e o prazo."""
+    prazo = str(c.get("prazo") or "") or None
+    if prazo and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", prazo):
+        raise ErroUsuario("Prazo: informe mês e ano.")
+    try:
+        inv.salvar_meta(con, _int(c.get("id"), "Item"), _centavos(c.get("meta") or "0", "Meta"), prazo,
+                        _centavos(c.get("saldo") or "0", "Já guardado"), str(c.get("taxa") or "").strip(),
+                        c.get("tipo") or "anual")
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+    return {"ok": True}
 
 
 @rota("GET", "/api/parcelas")

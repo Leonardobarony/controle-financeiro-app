@@ -621,3 +621,6 @@ button.link { align-self: center; border: 0; background: transparent; color: var
 #resumoCategorias .grade-wrap { margin-bottom: 20px; }
 
 #pmtTexto { width: 100%; box-sizing: border-box; margin-top: 8px; font-size: 13px; line-height: 1.5; resize: vertical; }
+
+/* Investimentos: quadro Metas */
+progress { accent-color: var(--ouro); width: 90px; vertical-align: middle; }

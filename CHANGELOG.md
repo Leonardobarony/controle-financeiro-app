@@ -4,6 +4,13 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-16
 
+### Metas por investimento
+- Quadro **Metas** na página Investimentos: meta e prazo (opcional) por item, já guardado, progresso,
+  previsão de quando chega e quanto falta aportar por mês para cumprir o prazo.
+- O já guardado é o saldo informado mais os aportes marcados como pagos no Controle Semanal depois dele.
+- A simulação por item passa a começar no já guardado; o saldo se informa só em Metas.
+- O tipo da taxa agora aparece como **Juros: ao ano / ao mês**.
+
 ### Página Investimentos
 - Nova página no menu com juros compostos: total final, total investido, total em juros, gráfico e tabela
   mês a mês.

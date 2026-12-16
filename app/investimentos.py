@@ -46,20 +46,92 @@ def _itens(con) -> list:
     return sorted(rows, key=lambda i: orc.chave_item(i["nome"]))
 
 
-def listar(con: sqlite3.Connection) -> list[dict]:
-    """Itens de investimento com o valor inicial e a taxa guardados na última simulação de cada um."""
+def _salvo(con, item_id: int) -> dict:
+    """Taxa, saldo e meta guardados do item. "inicial" é o nome antigo do saldo."""
+    r = con.execute("SELECT valor FROM config WHERE chave = ?", (f"simulacao:{item_id}",)).fetchone()
+    d = json.loads(r[0]) if r else {}
+    if "inicial" in d:
+        d["saldo"] = d.pop("inicial")
+    return d
+
+
+def _gravar(con, item_id: int, dados: dict) -> None:
+    con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
+                (f"simulacao:{item_id}", json.dumps(dados)))
+
+
+def _pago(con, item_id: int) -> int:
+    """Total já marcado como pago no Controle Semanal para o item."""
+    return con.execute("SELECT COALESCE(SUM(COALESCE(valor_pago_cents, valor_previsto_cents)), 0) FROM contas_mes "
+                       "WHERE item_id = ? AND status = 'pago'", (item_id,)).fetchone()[0]
+
+
+def _guardado(con, item_id: int, salvo: dict) -> int:
+    """Saldo informado mais o que foi pago depois dele ("base" é o total pago quando o saldo foi informado)."""
+    return max(0, salvo.get("saldo", 0) + _pago(con, item_id) - salvo.get("base", 0))
+
+
+def guardar_taxa(con, item_id: int, taxa: str, tipo: str) -> None:
+    _gravar(con, item_id, {**_salvo(con, item_id), "taxa": taxa, "tipo": tipo})
+
+
+def salvar_meta(con, item_id: int, meta: int, prazo: str | None, saldo: int, taxa: str, tipo: str) -> None:
+    if not any(i["id"] == item_id for i in _itens(con)):
+        raise ValueError("Item de investimento não encontrado.")
+    if meta < 0 or saldo < 0:
+        raise ValueError("Os valores não podem ser negativos.")
+    if taxa:
+        _taxa_mensal(taxa, tipo)
+    _gravar(con, item_id, {"saldo": saldo, "base": _pago(con, item_id), "taxa": taxa or None, "tipo": tipo,
+                           "meta": meta or None, "prazo": prazo if meta else None})
+
+
+def _situacao(con, item_id: int, salvo: dict, guardado: int, hoje: date) -> dict:
+    """{situacao, previsao "AAAA-MM" ou None, extra = aporte a mais por mês para cumprir o prazo}."""
+    meta, prazo = salvo.get("meta"), salvo.get("prazo")
+    r = {"situacao": "sem_meta", "previsao": None, "extra": None}
+    if not meta:
+        return r
+    if guardado >= meta:
+        return {**r, "situacao": "atingida"}
+    try:
+        aportes = aportes_do_orcamento(con, item_id, MAX_MESES, hoje)[0]
+    except ValueError:  # orçamento sem nenhum valor
+        total = hoje.year * 12 + hoje.month - 1
+        aportes = [(n // 12, n % 12 + 1, 0) for n in range(total, total + MAX_MESES)]
+    j = _taxa_mensal(salvo["taxa"], salvo.get("tipo", "anual")) if salvo.get("taxa") else 0.0
+    saldo, ate_o_prazo, meses = float(guardado), float(guardado), 0
+    for ano, mes, aporte in aportes:
+        saldo += saldo * j + aporte
+        if prazo and f"{ano:04d}-{mes:02d}" <= prazo:
+            ate_o_prazo, meses = saldo, meses + 1
+        if round(saldo) >= meta:
+            r["previsao"] = f"{ano:04d}-{mes:02d}"
+            break
+    if not prazo:
+        r["situacao"] = "sem_prazo" if r["previsao"] else "nao_alcanca"
+    elif prazo < f"{hoje.year:04d}-{hoje.month:02d}":
+        r["situacao"] = "vencido"
+    elif r["previsao"] and r["previsao"] <= prazo:
+        r["situacao"] = "no_caminho"
+    else:
+        # o que cada R$ 1 a mais por mês vira até o prazo
+        fator = ((1 + j) ** meses - 1) / j if j and meses else meses
+        r.update(situacao="faltam", extra=math.ceil((meta - ate_o_prazo) / (fator or 1) - 1e-6))
+    return r
+
+
+def listar(con: sqlite3.Connection, hoje: date | None = None) -> list[dict]:
+    """Itens de investimento com taxa, já guardado, meta e a situação dela."""
+    hoje = hoje or date.today()
     saida = []
     for it in _itens(con):
-        r = con.execute("SELECT valor FROM config WHERE chave = ?", (f"simulacao:{it['id']}",)).fetchone()
-        salvo = json.loads(r[0]) if r else {}
-        saida.append({"id": it["id"], "nome": it["nome"], "inicial": salvo.get("inicial"),
-                      "taxa": salvo.get("taxa"), "tipo": salvo.get("tipo", "anual")})
+        salvo = _salvo(con, it["id"])
+        guardado = _guardado(con, it["id"], salvo)
+        saida.append({"id": it["id"], "nome": it["nome"], "taxa": salvo.get("taxa"), "tipo": salvo.get("tipo", "anual"),
+                      "guardado": guardado, "meta": salvo.get("meta"), "prazo": salvo.get("prazo"),
+                      **_situacao(con, it["id"], salvo, guardado, hoje)})
     return saida
-
-
-def guardar(con, item_id: int, inicial: int, taxa: str, tipo: str) -> None:
-    con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
-                (f"simulacao:{item_id}", json.dumps({"inicial": inicial, "taxa": taxa, "tipo": tipo})))
 
 
 def aportes_do_orcamento(con, item_id: int | None, meses: int,
@@ -80,13 +152,17 @@ def aportes_do_orcamento(con, item_id: int | None, meses: int,
     for it in itens:
         preenchidos = [v for v in orc.valores_do_ano(con, it, ultimo) if v]
         repetir[it["id"]] = preenchidos[-1] if preenchidos else 0
+    pagos = {(r[0], r[1], r[2]): r[3] for r in con.execute(
+        "SELECT ano, mes, item_id, SUM(valor_previsto_cents) FROM contas_mes WHERE status = 'pago' "
+        "AND item_id IS NOT NULL GROUP BY ano, mes, item_id")}
     saida, repetido = [], None
     for _ in range(meses):
         total = 0
         for it in itens:
             if not orc.soma_no_mes(it, ano, mes):
                 continue
-            total += repetir[it["id"]] if ano > ultimo else orc.valor(con, it["id"], ano, mes)
+            previsto = repetir[it["id"]] if ano > ultimo else orc.valor(con, it["id"], ano, mes)
+            total += max(0, previsto - pagos.get((ano, mes, it["id"]), 0))
         if ano > ultimo and repetido is None:
             repetido = (ano, mes)
         saida.append((ano, mes, total))
