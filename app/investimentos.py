@@ -134,6 +134,22 @@ def listar(con: sqlite3.Connection, hoje: date | None = None) -> list[dict]:
     return saida
 
 
+def comparar(con, meses: int, hoje: date | None = None) -> dict:
+    """Um investimento por linha, no mesmo período: já guardado, aportes do orçamento e a taxa de cada um."""
+    itens, repetido = [], None
+    for it in _itens(con):
+        salvo = _salvo(con, it["id"])
+        guardado = _guardado(con, it["id"], salvo)
+        calendario, rep = aportes_do_orcamento(con, it["id"], meses, hoje)
+        r = simular(guardado, [v for _, _, v in calendario], salvo.get("taxa") or "0", salvo.get("tipo", "anual"))
+        repetido = repetido or rep
+        itens.append({"id": it["id"], "nome": it["nome"], "guardado": guardado, "taxa": salvo.get("taxa"),
+                      "tipo": salvo.get("tipo", "anual"), "investido": r["investido"], "juros": r["juros"],
+                      "final": r["final"]})
+    total = {c: sum(i[c] for i in itens) for c in ("guardado", "investido", "juros", "final")}
+    return {"itens": itens, "total": total, "repetido": repetido}
+
+
 def aportes_do_orcamento(con, item_id: int | None, meses: int,
                          hoje: date | None = None) -> tuple[list[tuple[int, int, int]], tuple[int, int] | None]:
     """([(ano, mês, centavos)], primeiro mês repetido ou None). item_id None soma todos os investimentos.

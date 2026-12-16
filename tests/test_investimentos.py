@@ -132,3 +132,21 @@ def test_meta_invalida(con, extra):
 def test_entradas_invalidas(con, extra):
     with pytest.raises(ErroUsuario):
         ap.simular_investimento(con, {}, corpo(**extra))
+
+
+def test_comparativo_por_investimento_usa_guardado_taxa_e_aportes_de_cada_um(con):
+    a = novo_item(con, "Reserva", "investimentos", ["100"] * 12)
+    novo_item(con, "Previdencia", "investimentos", ["50"] * 12)
+    meta(con, a, saldo="1.000,00", taxa="1", tipo="mensal")
+    r = inv.comparar(con, 2, HOJE)
+    assert [(x["nome"], x["guardado"], x["taxa"], x["investido"], x["juros"], x["final"]) for x in r["itens"]] == [
+        ("Previdencia", 0, None, 10000, 0, 10000), ("Reserva", 100000, "1", 120000, 2110, 122110)]
+    assert r["total"] == {"guardado": 100000, "investido": 130000, "juros": 2110, "final": 132110}
+    assert r["repetido"] is None
+
+
+@pytest.mark.parametrize("periodo", ["0", "61", "abc"])
+def test_comparativo_periodo_invalido(con, periodo):
+    novo_item(con, "Reserva", "investimentos", ["100"] * 12)
+    with pytest.raises(ErroUsuario):
+        ap.comparar_investimentos(con, {"periodo": periodo, "unidade": "anos"}, None)

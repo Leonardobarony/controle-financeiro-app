@@ -30,13 +30,28 @@ def investimentos(con, params, c):
     return {"itens": inv.listar(con)}
 
 
+def _meses(periodo, unidade) -> int:
+    n = _int(periodo, "Período")
+    meses = n * 12 if unidade == "anos" else n
+    if not 1 <= meses <= inv.MAX_MESES:
+        raise ErroUsuario("O período vai de 1 mês a 50 anos.")
+    return meses
+
+
+@rota("GET", "/api/investimentos/comparar")
+def comparar_investimentos(con, params, c):
+    meses = _meses((params or {}).get("periodo"), (params or {}).get("unidade"))
+    try:
+        r = inv.comparar(con, meses)
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+    return {**r, "repetido": r["repetido"] and {"ano": r["repetido"][0], "mes": r["repetido"][1]}}
+
+
 @rota("POST", "/api/investimentos/simular")
 def simular_investimento(con, params, c):
     """{origem: "livre" | "todos" | id do item, inicial, mensal, taxa, tipo, periodo, unidade}."""
-    periodo = _int(c.get("periodo"), "Período")
-    meses = periodo * 12 if c.get("unidade") == "anos" else periodo
-    if not 1 <= meses <= inv.MAX_MESES:
-        raise ErroUsuario("O período vai de 1 mês a 50 anos.")
+    meses = _meses(c.get("periodo"), c.get("unidade"))
     inicial = _centavos(c.get("inicial") or "0", "Valor inicial")
     origem = str(c.get("origem") or "livre")
     item_id = None if origem in ("livre", "todos") else _int(origem, "Item")

@@ -50,6 +50,27 @@ function quadroMetas(itens, editando) {
     <tbody>${itens.map(linha).join("")}</tbody></table></div></div>`;
 }
 
+const COMPARAR = { periodo: "12", unidade: "meses" };
+
+// quadro "Por investimento": cada item no mesmo período, com o guardado e a taxa dele
+function quadroPorItem() {
+  return `<div class="painel"><h2>Por investimento</h2>
+    <form id="compForm" class="linha-campos" novalidate>
+      <label class="campo">Período<input name="periodo" value="${esc(COMPARAR.periodo)}" inputmode="numeric"></label>
+      <label class="campo">Em<select name="unidade">${["meses", "anos"].map((u) => `<option ${u === COMPARAR.unidade ? "selected" : ""}>${u}</option>`).join("")}</select></label>
+      <button>Atualizar</button></form>
+    <div id="compSaida"></div></div>`;
+}
+
+function tabelaPorItem(r) {
+  const taxa = (i) => (i.taxa ? `${esc(i.taxa)}% ${i.tipo === "mensal" ? "ao mês" : "ao ano"}` : "sem taxa");
+  const nums = (i) => `<td class="num">${fmt(i.investido)}</td><td class="num">${fmt(i.juros)}</td><td class="num"><b>${fmt(i.final)}</b></td>`;
+  return `${r.repetido ? `<p class="muted">De ${mesAnoBR(`${r.repetido.ano}-${String(r.repetido.mes).padStart(2, "0")}`)} em diante o último valor do orçamento se repete.</p>` : ""}
+    <div class="tabela rolagem"><table><thead><tr><th>Item</th><th class="num">Já guardado</th><th>Juros</th><th class="num">Total investido</th><th class="num">Total em juros</th><th class="num">Total final</th></tr></thead>
+    <tbody>${r.itens.map((i) => `<tr><td>${esc(i.nome)}</td><td class="num">${fmt(i.guardado)}</td><td>${taxa(i)}</td>${nums(i)}</tr>`).join("")}
+    <tr><th>Total</th><th class="num">${fmt(r.total.guardado)}</th><th></th>${nums(r.total)}</tr></tbody></table></div>`;
+}
+
 PAGINAS.investimentos = async (el) => {
   let { itens } = await api("/api/investimentos");
   let editando = null;
@@ -83,6 +104,7 @@ PAGINAS.investimentos = async (el) => {
     el.innerHTML = `
       <div class="cabecalho"><div><h1>Investimentos</h1><p class="sub">Quanto você terá no fim do período, com juros compostos.</p></div></div>
       ${quadroMetas(itens, editando)}
+      ${itens.length ? quadroPorItem() : ""}
       <form class="painel" id="invForm" novalidate>
         <h2>Simulação</h2>
         <div class="linha-campos">
@@ -101,6 +123,15 @@ PAGINAS.investimentos = async (el) => {
       </form>
       <div id="invSaida"></div>`;
     desenharResultado();
+    if (itens.length) comparar();
+  };
+
+  const comparar = async () => {
+    try {
+      const r = await api(`/api/investimentos/comparar?${new URLSearchParams(COMPARAR)}`);
+      const saida = $("#compSaida", el);
+      if (saida) saida.innerHTML = tabelaPorItem(r);
+    } catch (err) { const saida = $("#compSaida", el); if (saida) saida.innerHTML = ""; avisar(err.message, true); }
   };
 
   // ao escolher um item, vem o que foi guardado dele; em "todos", a soma dos valores iniciais
@@ -118,12 +149,14 @@ PAGINAS.investimentos = async (el) => {
 
   el.oninput = (e) => { if (e.target.closest("#invForm") && e.target.name !== "origem") INVEST[e.target.name] = e.target.value; };
   el.onchange = (e) => {
+    if (e.target.closest("#compForm")) { Object.assign(COMPARAR, Object.fromEntries(new FormData(e.target.form))); comparar(); return; }
     if (!e.target.closest("#invForm")) return;
     if (e.target.name === "origem") escolher(e.target.value);
     else if (e.target.name) INVEST[e.target.name] = e.target.value;
   };
   el.onsubmit = async (e) => {
     e.preventDefault();
+    if (e.target.id === "compForm") { Object.assign(COMPARAR, Object.fromEntries(new FormData(e.target))); comparar(); return; }
     if (e.target.id === "metaForm") {
       try {
         await api("/api/investimentos/meta", { json: { ...Object.fromEntries(new FormData(e.target)), id: +e.target.dataset.id } });

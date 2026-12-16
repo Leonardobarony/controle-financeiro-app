@@ -4,6 +4,10 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-16
 
+### Comparativo por investimento
+- Quadro **Por investimento** na página Investimentos: cada item do Orçamento no mesmo período, com já
+  guardado, taxa, total investido, juros, total final e a soma de todos.
+
 ### Metas por investimento
 - Quadro **Metas** na página Investimentos: meta e prazo (opcional) por item, já guardado, progresso,
   previsão de quando chega e quanto falta aportar por mês para cumprir o prazo.
