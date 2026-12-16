@@ -4,6 +4,11 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-16
 
+### Página Parcelas
+- Nova página no menu com o comprometido por mês (parcelas, despesas fixas e total) e uma linha por
+  parcelamento: parcela atual, valor, quanto falta pagar e quando termina.
+- Filtro por cartão, com "Todos" e "Limpar filtros". Faturas marcadas como pagas saem da conta.
+
 ### Categoria automática pela descrição
 - Uma compra com a mesma descrição de outra já categorizada recebe a mesma categoria (acentos, maiúsculas,
   pontuação e a marca de parcela não contam; vale a da compra mais recente).

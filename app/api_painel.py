@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from app import painel
+from app import painel, parcelas
 from app.api import rota
 from app.api_orcamento import _int, _mes
 
@@ -21,6 +21,12 @@ def ver_inicio(con, params, c):
     ano = _int(p["ano"], "Ano") if p.get("ano") else None
     mes = _mes(p["mes"]) if p.get("mes") else None
     return painel.inicio(con, ano=ano, mes=mes)
+
+
+@rota("GET", "/api/parcelas")
+def ver_parcelas(con, params, c):
+    cartao = (params or {}).get("cartao")
+    return parcelas.resumo(con, cartao_id=_int(cartao, "Cartão") if cartao else None)
 
 
 # ---------------------------------------------------------------- backup e exportação
