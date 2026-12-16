@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from datetime import date
 
+from app import investimentos as inv
 from app import painel, parcelas
-from app.api import rota
-from app.api_orcamento import _int, _mes
+from app.api import ErroUsuario, rota
+from app.api_orcamento import _centavos, _int, _mes
 
 
 @rota("GET", "/api/estilo")
@@ -21,6 +22,41 @@ def ver_inicio(con, params, c):
     ano = _int(p["ano"], "Ano") if p.get("ano") else None
     mes = _mes(p["mes"]) if p.get("mes") else None
     return painel.inicio(con, ano=ano, mes=mes)
+
+
+@rota("GET", "/api/investimentos")
+def investimentos(con, params, c):
+    return {"itens": inv.listar(con)}
+
+
+@rota("POST", "/api/investimentos/simular")
+def simular_investimento(con, params, c):
+    """{origem: "livre" | "todos" | id do item, inicial, mensal, taxa, tipo, periodo, unidade}."""
+    periodo = _int(c.get("periodo"), "Período")
+    meses = periodo * 12 if c.get("unidade") == "anos" else periodo
+    if not 1 <= meses <= inv.MAX_MESES:
+        raise ErroUsuario("O período vai de 1 mês a 50 anos.")
+    inicial = _centavos(c.get("inicial") or "0", "Valor inicial")
+    origem = str(c.get("origem") or "livre")
+    item_id = None if origem in ("livre", "todos") else _int(origem, "Item")
+    calendario, repetido = [], None
+    try:
+        if origem == "livre":
+            aportes = [_centavos(c.get("mensal") or "0", "Valor mensal")] * meses
+        else:
+            calendario, repetido = inv.aportes_do_orcamento(con, item_id, meses)
+            aportes = [v for _, _, v in calendario]
+        if inicial < 0 or min(aportes) < 0:
+            raise ValueError("Os valores não podem ser negativos.")
+        taxa, tipo = str(c.get("taxa") or ""), c.get("tipo") or "anual"
+        r = inv.simular(inicial, aportes, taxa, tipo)
+    except ValueError as e:
+        raise ErroUsuario(str(e))
+    for linha, (ano, mes, _) in zip(r["linhas"], calendario):
+        linha.update(ano=ano, mes=mes)
+    if item_id is not None:
+        inv.guardar(con, item_id, inicial, taxa.strip(), tipo)
+    return {**r, "inicial": inicial, "repetido": repetido and {"ano": repetido[0], "mes": repetido[1]}}
 
 
 @rota("GET", "/api/parcelas")

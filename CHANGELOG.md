@@ -4,6 +4,13 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-16
 
+### Página Investimentos
+- Nova página no menu com juros compostos: total final, total investido, total em juros, gráfico e tabela
+  mês a mês.
+- Simulação livre (valor inicial, valor mensal, taxa anual ou mensal, meses ou anos) ou a partir de um item
+  de investimento do Orçamento, ou de todos. Depois do último ano orçado, o último valor se repete, com aviso.
+- O valor inicial e a taxa de cada item ficam guardados. Valores brutos, sem imposto nem inflação.
+
 ### Página Parcelas
 - Nova página no menu com o comprometido por mês (parcelas, despesas fixas e total) e uma linha por
   parcelamento: parcela atual, valor, quanto falta pagar e quando termina.
