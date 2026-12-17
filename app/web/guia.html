@@ -36,7 +36,15 @@
   .passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--marinho-800); color: var(--superficie); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
   .tag { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 10px; background: var(--marinho-100); color: var(--marinho-800); }
   @media (max-width: 800px) { .corpo { grid-template-columns: 1fr; } nav { position: static; } }
+  /* tema escuro: o mesmo escolhido no app (o guia abre dentro dele); sozinho, fica claro */
+  [data-tema="escuro"] { color-scheme: dark; --marinho-800: #0a1424; --marinho-700: #a6cbf3; --marinho-100: #223759; --marinho-50: #1d304f;
+    --marfim: #0f1c31; --marfim-claro: #1d304f; --superficie: #172741; --linha: #2c4265; --texto: #e6ecf5; --suave: #a9b9d2;
+    --ouro: #d0a85e; --alerta: #f2b57a; --alerta-claro: #42301f; --sm-suave: #b6c6de; }
+  [data-tema="escuro"] .topo, [data-tema="escuro"] .passos li::before { color: #fff; }
+  [data-tema="escuro"] h2, [data-tema="escuro"] h3, [data-tema="escuro"] .tag { color: #f4f6fa; }
+  [data-tema="escuro"] .dica { border-left-color: #7fa8dc; }
 </style>
+<script>try { const t = parent.document.documentElement.dataset.tema; if (t) document.documentElement.dataset.tema = t; } catch (e) {}</script>
 </head>
 <body>
 <header class="topo">

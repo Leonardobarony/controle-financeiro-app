@@ -211,7 +211,7 @@ function relatorioHTML(r, quando) {
   const grupos = Object.entries(r.resumo || {}).map(([g, v]) =>
     `<div class="kpi"><div class="rot">${esc({ receitas: "Receitas", essencial: "Essencial", estilo_vida: "Estilo de Vida", investimentos: "Investimentos" }[g])} · ${plural(v.itens, "item", "itens")}</div><div class="val">${fmtKpi(v.total_ano_cents)}</div><div class="det">total em ${r.ano}</div></div>`).join("");
   return `<div class="painel">
-    <b>Última importação:</b> ${esc(r.arquivo)} · orçamento ${r.ano} <span class="muted">(${quando ? quandoBR(quando) : ""})</span>
+    <b>Última importação:</b> ${esc(r.arquivo)} · orçamento ${r.ano} <span class="muted">(${quando ? quandoBR(quando.replace(" ", "T")) : ""})</span>
     <div class="cartoes-resumo respiro-topo">${grupos}</div>
     <p>${plural(r.criados.length, "item novo", "itens novos")}, ${plural(r.atualizados.length, "atualizado", "atualizados")}.</p>
     ${lista("Fórmulas convertidas", r.formulas, true)}
