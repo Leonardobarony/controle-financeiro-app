@@ -457,6 +457,22 @@ tr.desativado th.rot a, tr.desativado td.num, tr.desativado td.cel input { color
 @keyframes piscar { 0%, 60% { background: var(--cor-acao-fundo); } }
 table.grade tbody tr.item.salvo > th.rot, table.grade tbody tr.item.salvo > td { animation: piscar 1.5s ease-out; }
 
+/* Orçamento compacto: os 12 meses e o Total cabem em 1360 px. O :where não soma especificidade,
+   então os recuos de item e de grupo continuam valendo. Valor comprido alarga a coluna. */
+:where(#conteudo[data-pag="orcamento"]) table.grade { font-size: 13px; }
+:where(#conteudo[data-pag="orcamento"]) table.grade th, :where(#conteudo[data-pag="orcamento"]) table.grade td { padding: 0 5px; }
+:where(#conteudo[data-pag="orcamento"]) table.grade th.rot { min-width: 200px; }
+:where(#conteudo[data-pag="orcamento"]) table.grade tbody tr.item th.rot { padding-left: 16px; }
+:where(#conteudo[data-pag="orcamento"]) table.grade tbody tr.grupo > th.rot { padding-left: 0; }
+:where(#conteudo[data-pag="orcamento"]) table.grade td.num { min-width: 0; }
+:where(#conteudo[data-pag="orcamento"]) td.cel input { width: 100%; min-width: 62px; field-sizing: content; padding: 0 5px; }
+:where(#conteudo[data-pag="orcamento"]) td.fora { padding-right: 5px !important; }
+/* nome e etiquetas encurtam com reticências; em janela larga sobra espaço para o texto inteiro */
+:where(#conteudo[data-pag="orcamento"]) .nome-item { max-width: max(184px, calc(100vw - 1180px)); }
+:where(#conteudo[data-pag="orcamento"]) tr.grupo .nome-item { max-width: none; white-space: nowrap; gap: 4px; padding-left: 8px; }
+:where(#conteudo[data-pag="orcamento"]) tr.grupo button.mini { padding-left: 6px; padding-right: 6px; }
+:where(#conteudo[data-pag="orcamento"]) .nome-item .etiqueta { min-width: 0; flex-shrink: 4; overflow: hidden; text-overflow: ellipsis; }
+
 dialog .importacao { width: 100%; }
 dialog:has(.importacao) { width: min(1040px, 96vw); }
 .importacao h3 { margin: 14px 0 6px; font-size: 15px; }

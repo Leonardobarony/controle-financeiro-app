@@ -4,6 +4,10 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-17
 
+### Orçamento anual: o ano inteiro na tela
+- A grade ficou compacta e mostra os 12 meses e o Total na janela de tamanho normal. Nome comprido de item
+  aparece com reticências, e o texto inteiro ao passar o mouse.
+
 ### Erros junto do campo
 - Em Cartões, Categorias, Pessoas, pastas de backup, Investimentos, compras digitadas, Controle Semanal e
   Importar planilha, o erro aparece embaixo do campo, que fica marcado e recebe o cursor.

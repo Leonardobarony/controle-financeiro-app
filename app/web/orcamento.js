@@ -80,8 +80,8 @@ function linhaItem(it) {
   const forma = formaTexto(it);
   return `<tr class="item ${cls}" data-id="${it.id}">
     <th class="rot"><div class="nome-item">
-      <a href="#" data-editar="${it.id}">${esc(it.nome)}</a>
-      ${forma ? `<span class="etiqueta">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
+      <a href="#" data-editar="${it.id}" title="${esc(it.nome)}">${esc(it.nome)}</a>
+      ${forma ? `<span class="etiqueta" title="${esc(forma)}">${esc(forma)}</span>` : it.grupo !== "receitas" ? '<span class="etiqueta sug">sem forma</span>' : ""}
       ${it.ativo ? "" : '<span class="etiqueta">desativado</span>'}
       ${!it.aparece_semanal && it.forma_pagamento !== "cartao" ? '<span class="etiqueta" title="Não aparece no Controle Semanal">fora do semanal</span>' : ""}
       ${it.valor_de_fatura_cartao_id ? `<span class="etiqueta org" title="Valor vem da fatura deste cartão">fatura ${esc(it.fatura_cartao_nome || "")}</span>` : ""}

@@ -213,7 +213,7 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 | Severidade | Antes | Resolvidos | Em parte | Pendentes |
 |---|---|---|---|---|
 | Crítico | 1 | 1 | 0 | 0 |
-| Alto | 8 | 5 | 3 | 0 |
+| Alto | 8 | 6 | 2 | 0 |
 | Médio | 14 | 5 | 5 | 4 |
 | Baixo | 8 | 4 | 1 | 3 |
 
@@ -224,15 +224,14 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 | Botões com menos de 24 px de altura | chave (20) e "+" (22) | 0 |
 | Menor texto medido nas telas | 11 px | 12 px |
 | Borda de campo sobre o fundo branco | 1,67:1 | cerca de 3,7:1 |
-| Grade do Orçamento em 1360×860 | ~6 linhas de item, Jan–Ago | 17 linhas na grade, Jan–Ago |
+| Grade do Orçamento em 1360×860 | ~6 linhas de item, Jan–Ago | 17 linhas na grade, Jan–Dez e Total |
 
 ## Situação por item
 
-**Resolvidos:** C1, A2, A4, A5, A8, A3, M1, M4, M8, M11, M14, B4, B5, B6, B8.
+**Resolvidos:** C1, A2, A4, A5, A6, A8, A3, M1, M4, M8, M11, M14, B4, B5, B6, B8.
 
 **Em parte:**
 - **A1** foco mantido no Controle Semanal e no Início; prévia da fatura e Investimentos não foram revistos.
-- **A6** a grade ganhou altura, mas em 1360 px ainda rola para ver Set–Dez e Total.
 - **A7** erro junto do campo nos formulários; importação de fatura por arquivo, revisão das formas de
   pagamento e restauração de backup seguem com o aviso no canto.
 - **M2** estados vazios das Análises; Início não foi revisto.
