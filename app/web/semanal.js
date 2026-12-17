@@ -33,14 +33,14 @@ function linhaPagavel(l, receita = false, classe = "") {
   const parc = l.n_parc > 1 ? ` <span class="muted">(${l.parcela + 1}/${l.n_parc})</span>` : "";
   const forma = receita ? (FORMAS_REC[l.forma_recebimento] || "") : (FORMAS[l.forma_pagamento] || '<span class="etiqueta sug">sem forma</span>');
   return `<tr data-linha="${l.id}" class="${classe} ${atrasada ? "atrasada" : ""} ${l.status !== "a_pagar" ? "fechada" : ""}">
-    <td><input type="date" name="vencimento" value="${l.vencimento || ""}" title="${l.vencimento_manual ? "Data alterada à mão" : "Data do orçamento"}">${l.vencimento_manual ? ' <span class="etiqueta">manual</span>' : ""}</td>
+    <td><input type="date" name="vencimento" aria-label="Vencimento de ${esc(l.nome)}" value="${l.vencimento || ""}" title="${l.vencimento_manual ? "Data alterada à mão" : "Data do orçamento"}">${l.vencimento_manual ? ' <span class="etiqueta">manual</span>' : ""}</td>
     ${receita ? "" : `<td class="muted">${esc(l.grupo_nome)}</td>`}
     <td>${esc(l.nome)}${parc}</td>
     <td class="muted">${forma}</td>
     <td class="num">${fmt(l.valor_previsto_cents)}</td>
     <td>${seletorStatus(receita ? STATUS_RECEITA : STATUS_CONTA, l.status, atrasada)}</td>
-    <td><input type="date" name="data_pagamento" value="${l.data_pagamento || ""}" ${l.status === "pago" ? "" : "disabled"}></td>
-    <td><input name="valor_pago" class="valor" value="${l.valor_pago_cents !== null ? numBR(l.valor_pago_cents) : ""}" ${l.status === "pago" ? "" : "disabled"}></td>
+    <td><input type="date" name="data_pagamento" aria-label="${receita ? "Recebido em" : "Pago em"}: ${esc(l.nome)}" value="${l.data_pagamento || ""}" ${l.status === "pago" ? "" : "disabled"}></td>
+    <td><input name="valor_pago" aria-label="${receita ? "Valor recebido" : "Valor pago"}: ${esc(l.nome)}" class="valor" value="${l.valor_pago_cents !== null ? numBR(l.valor_pago_cents) : ""}" ${l.status === "pago" ? "" : "disabled"}></td>
   </tr>`;
 }
 
@@ -75,8 +75,8 @@ function linhaCartao(c) {
       <button class="mini" data-importar="${c.cartao_id}" data-nome="${esc(c.nome)}" title="Importar o arquivo da fatura ou digitar as compras">lançar fatura</button></td>
     <td class="num">${fmt(c.orcado)}</td><td class="num">${real}${peloOrcado}</td><td class="num">${dif}</td><td class="num">${pct}</td>
     <td>${seletorStatus(STATUS_CONTA, c.status)}</td>
-    <td><input type="date" name="data_pagamento" value="${c.data_pagamento || ""}" ${c.status === "pago" ? "" : "disabled"}></td>
-    <td><input name="valor_pago" class="valor" value="${c.valor_pago_cents !== null ? numBR(c.valor_pago_cents) : ""}" ${c.status === "pago" ? "" : "disabled"}></td>
+    <td><input type="date" name="data_pagamento" aria-label="Pago em: ${esc(c.nome)}" value="${c.data_pagamento || ""}" ${c.status === "pago" ? "" : "disabled"}></td>
+    <td><input name="valor_pago" aria-label="Valor pago: ${esc(c.nome)}" class="valor" value="${c.valor_pago_cents !== null ? numBR(c.valor_pago_cents) : ""}" ${c.status === "pago" ? "" : "disabled"}></td>
   </tr>`;
 }
 
@@ -170,9 +170,11 @@ function desenharMes(el, d) {
         Object.assign(corpo, { cartao_id: +tr.dataset.cartao, ano: d.ano, mes: d.mes });
         novo = await api("/api/mes/cartao", { json: corpo });
       }
-      const y = document.querySelector("main").scrollTop;
-      desenharMes(el, novo);
-      document.querySelector("main").scrollTop = y;
+      redesenhar(() => desenharMes(el, novo), (a) => {
+        const l = a.closest("tr[data-linha],tr[data-cartao]");
+        if (!l || !a.name) return null;
+        return `#conteudo tr[data-${l.dataset.linha ? `linha="${l.dataset.linha}"` : `cartao="${l.dataset.cartao}"`}] [name="${a.name}"]`;
+      });
     } catch (err) { avisar(err.message, true); }
   };
 }

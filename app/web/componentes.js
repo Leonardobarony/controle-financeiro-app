@@ -51,6 +51,16 @@ function mostrarFiltro() {
   };
 }
 
+// Redesenha uma parte da tela sem perder o lugar: a rolagem e o foco voltam para onde estavam.
+// seletor(el) devolve um seletor CSS que reencontra o elemento focado depois do redesenho.
+function redesenhar(desenhar, seletor) {
+  const main = document.querySelector("main"), y = main.scrollTop, ativo = document.activeElement;
+  const volta = ativo && main.contains(ativo) ? seletor(ativo) : null;
+  desenhar();
+  main.scrollTop = y;
+  if (volta) document.querySelector(volta)?.focus({ preventScroll: true });
+}
+
 // ---------------------------------------------------------------- faixa de fecho
 // A conta da tela feita à vista: termos, operadores e resultado, em uma faixa só. Ao lado, o que não
 // entra na conta. Termo: { rot, val (HTML), det, neg, grupo }. ops tem um sinal entre cada par de termos.

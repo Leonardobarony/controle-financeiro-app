@@ -138,9 +138,7 @@ PAGINAS.inicio = async (el) => {
       if (feita) pagas.delete(k);
       else pagas.set(k, { lista: b.dataset.lista, linha });
       d = await buscar();
-      const y = document.querySelector("main").scrollTop;
-      desenhar();
-      document.querySelector("main").scrollTop = y;
+      redesenhar(desenhar, (a) => (a.dataset.pagar ? `#conteudo [data-pagar="${a.dataset.pagar}"]` : null));
     } catch (err) { b.disabled = false; avisar(err.message, true); }
   });
   d = await buscar();
