@@ -192,12 +192,16 @@ window.CF_SESSAO = (async () => {
   if (s.usuario) {
     USUARIO = s.usuario;
     mostrarContaLateral();
+    try { aplicarTema((await api("/api/tema")).tema); } catch { /* fica no claro */ }
     if (USUARIO.trocar_senha) dialogoNovaSenha();
     return s.usuario;
   }
   telaEntrada(s);
   return null;
 })();
+
+// o tema é da conta: aplicado ao entrar (a tela de entrada é sempre clara)
+function aplicarTema(tema) { document.documentElement.dataset.tema = tema; }
 
 function mostrarContaLateral() {
   const c = $("#contaLateral");

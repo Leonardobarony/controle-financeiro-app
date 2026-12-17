@@ -8,12 +8,33 @@ function quandoBR(iso) {
 }
 
 // ---------- Configurações
+function ligarTema(el) {
+  const botoes = [...el.querySelectorAll("[data-tema-op]")];
+  const marcar = () => botoes.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.temaOp === (document.documentElement.dataset.tema || "claro"))));
+  botoes.forEach((b) => b.onclick = async () => {
+    const antes = document.documentElement.dataset.tema || "claro";
+    aplicarTema(b.dataset.temaOp); // na hora; volta se não der para salvar
+    marcar();
+    try { await api("/api/tema", { json: { tema: b.dataset.temaOp } }); }
+    catch (e) { aplicarTema(antes); marcar(); avisar(e.message, true); }
+  });
+  marcar();
+}
+
 PAGINAS.config = async (el) => {
   el.innerHTML = `<h1>Configurações</h1>
     <p class="sub">Categorias, pessoas que usam este computador, backup e exportação.</p>
+    <div class="painel" id="painelAparencia">
+      <h2>Aparência</h2>
+      <p class="muted">A escolha vale para a sua conta neste computador.</p>
+      <div class="seg" role="group" aria-label="Tema">
+        <button type="button" data-tema-op="claro">Claro</button><button type="button" data-tema-op="escuro">Escuro</button>
+      </div>
+    </div>
     <div class="painel" id="painelCategorias"></div>
     <div class="painel" id="painelPessoas"></div>
     <div class="painel" id="painelDados"></div>`;
+  ligarTema(el);
   painelPessoas(el).catch((er) => avisar(er.message, true));
   painelCategorias(el).catch((er) => avisar(er.message, true));
   api("/api/dados_info").then((d) => {

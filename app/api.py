@@ -133,6 +133,26 @@ def excluir_cartao(con, params, c):
     return listar_cartoes(con, None, None)
 
 
+# ---------------------------------------------------------------- aparência
+TEMAS = ("claro", "escuro")
+
+
+@rota("GET", "/api/tema")
+def ler_tema(con, params, c):
+    r = con.execute("SELECT valor FROM config WHERE chave = 'tema'").fetchone()
+    return {"tema": r["valor"] if r and r["valor"] in TEMAS else "claro"}
+
+
+@rota("POST", "/api/tema")
+def gravar_tema(con, params, c):
+    tema = c.get("tema")
+    if tema not in TEMAS:
+        raise ErroUsuario("Tema desconhecido.")
+    con.execute("INSERT INTO config (chave, valor) VALUES ('tema', ?) "
+                "ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor", (tema,))
+    return {"tema": tema}
+
+
 # ---------------------------------------------------------------- importação da planilha
 @rota("POST", "/api/importar/planilha")
 def importar_planilha(con, params, corpo):
