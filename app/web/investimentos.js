@@ -10,13 +10,13 @@ function graficoInvest(linhas) {
   const x = (i) => E + (linhas.length === 1 ? 0 : (i * (L - E - 10)) / (linhas.length - 1));
   const y = (v) => T + (A - T - B) * (1 - v / max);
   const curva = (campo, cor) => `<polyline fill="none" stroke="${cor}" stroke-width="2.5" points="${linhas.map((l, i) => `${x(i)},${y(l[campo])}`).join(" ")}"/>`;
-  const marcas = [0, 0.25, 0.5, 0.75, 1].map((f) => `<line x1="${E}" x2="${L - 10}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="var(--linha)"/>
-    <text x="${E - 8}" y="${y(max * f) + 4}" text-anchor="end" font-size="11" fill="var(--suave)">${f ? fmt(Math.round(max * f)) : "R$ 0"}</text>`).join("");
-  return `<div class="painel"><p class="sub"><span style="color:var(--ouro)">■</span> Total acumulado &nbsp; <span style="color:var(--marinho-800)">■</span> Valor investido</p>
+  const marcas = [0, 0.25, 0.5, 0.75, 1].map((f) => `<line x1="${E}" x2="${L - 10}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="var(--cor-linha)"/>
+    <text x="${E - 8}" y="${y(max * f) + 4}" text-anchor="end" font-size="11" fill="var(--cor-texto-suave)">${f ? fmt(Math.round(max * f)) : "R$ 0"}</text>`).join("");
+  return `<div class="painel"><p class="sub"><span style="color:var(--cor-serie-2)">■</span> Total acumulado &nbsp; <span style="color:var(--cor-serie-1)">■</span> Valor investido</p>
     <svg viewBox="0 0 ${L} ${A}" width="100%" role="img" aria-label="Evolução do valor investido e do total acumulado">${marcas}
-      ${curva("investido", "var(--marinho-800)")}${curva("acumulado", "var(--ouro)")}
-      <text x="${E}" y="${A - 4}" font-size="11" fill="var(--suave)">${linhas[0].rotulo}</text>
-      <text x="${L - 10}" y="${A - 4}" text-anchor="end" font-size="11" fill="var(--suave)">${linhas.at(-1).rotulo}</text></svg></div>`;
+      ${curva("investido", "var(--cor-serie-1)")}${curva("acumulado", "var(--cor-serie-2)")}
+      <text x="${E}" y="${A - 4}" font-size="11" fill="var(--cor-texto-suave)">${linhas[0].rotulo}</text>
+      <text x="${L - 10}" y="${A - 4}" text-anchor="end" font-size="11" fill="var(--cor-texto-suave)">${linhas.at(-1).rotulo}</text></svg></div>`;
 }
 
 const mesAnoBR = (s) => `${NOMES_MES[+s.slice(5) - 1].slice(0, 3).toLowerCase()}/${s.slice(0, 4)}`;
