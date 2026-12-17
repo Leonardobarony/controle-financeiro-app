@@ -28,3 +28,7 @@ docs/exemplos/
 
 # Ponto de pausa local (/pausar)
 .claude/pausa.md
+
+# Skills de terceiros (ui-ux-pro-max-cli): instaladas localmente, fora do Git
+.claude/skills/ui-ux-pro-max/
+.claude/skills/design-system/
