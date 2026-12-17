@@ -46,12 +46,11 @@ PAGINAS.estilo = async (el) => {
       <div><h1>Estilo de Vida</h1><p class="sub">O limite vem do orçamento do mês. O gasto soma sozinho as faturas que vencem no mês e as contas pagas, por categoria.</p></div>
       <div class="acoes">${navMes(ano, mes, { id: "estilo" })}</div>
     </div>
-    <div class="cartoes-resumo">
-      <div class="kpi"><div class="rot">Limite do mês</div><div class="val">${fmtKpi(e.total_limite)}</div></div>
-      <div class="kpi"><div class="rot">Gasto do mês</div><div class="val">${fmtKpi(e.total_gasto)}</div></div>
-      <div class="kpi principal"><div class="rot">Saldo</div><div class="val ${s < 0 ? "neg" : ""}">${fmtKpi(s)}</div></div>
-      <div class="kpi"><div class="rot">Categorias acima de 80%</div><div class="val">${e.categorias.filter((c) => c.alerta).length}</div></div>
-    </div>
+    ${fecho([
+      { rot: "Limite do mês", val: fmtKpi(e.total_limite) },
+      { rot: "Gasto do mês", val: fmtKpi(e.total_gasto) },
+      { rot: "Saldo", val: fmtKpi(s), neg: s < 0 },
+    ], ["−", "="], [{ rot: "Categorias acima de 80%", val: e.categorias.filter((c) => c.alerta).length }])}
     ${tabelaCategorias(e.categorias)}
     ${e.sem_categoria_cartao ? `<p class="muted">${fmt(e.sem_categoria_cartao)} em compras sem categoria nas faturas deste mês não entram aqui.</p>` : ""}
     <p class="muted">Use o + para ver os itens de cada categoria, com o limite de cada um. O gasto é somado só na categoria.</p>`;
@@ -101,12 +100,15 @@ PAGINAS.inicio = async (el) => {
     const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
     el.innerHTML = `
       <div class="cabecalho"><div><h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p></div>${chipUsuario()}</div>
-      <div class="cartoes-resumo">
-        <div class="kpi principal"><div class="rot">Sobra prevista do mês</div><div class="val ${d.sobra_prevista < 0 ? "neg" : ""}">${fmtKpi(d.sobra_prevista)}</div></div>
-        <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${d.sobra_realizada < 0 ? "neg" : ""}">${fmtKpi(d.sobra_realizada)}</div><div class="det">recebido ${fmt(d.receitas_recebidas)} de ${fmt(d.receitas_previstas)}</div></div>
-        <div class="kpi"><div class="rot">Em aberto no mês</div><div class="val">${fmtKpi(d.total_em_aberto)}</div></div>
-        <div class="kpi" data-grupo="investimentos"><div class="rot">Investido em ${d.ano}</div><div class="val">${fmtKpi(d.investido_ano)}</div><div class="det">${pctInv === null ? "" : `${pctInv.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% de ${fmt(d.investimentos_orcados_ano)} orçados`}</div></div>
-      </div>
+      ${fecho([
+        { rot: "Receitas previstas", val: fmtKpi(d.receitas_previstas), det: `recebido ${fmt(d.receitas_recebidas)}` },
+        { rot: "Pagamentos previstos", val: fmtKpi(d.receitas_previstas - d.sobra_prevista) },
+        { rot: "Sobra prevista do mês", val: fmtKpi(d.sobra_prevista), neg: d.sobra_prevista < 0, det: `até agora ${fmt(d.sobra_realizada)}` },
+      ], ["−", "="], [
+        { rot: "Em aberto no mês", val: fmtKpi(d.total_em_aberto) },
+        { rot: `Investido em ${d.ano}`, grupo: "investimentos", val: fmtKpi(d.investido_ano),
+          det: pctInv === null ? "" : `${pctInv.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% de ${fmt(d.investimentos_orcados_ano)} orçados` },
+      ])}
       <div class="grade-inicio">
         <div class="painel ${d.atrasadas.length ? "alerta" : ""}"><h2>Atrasadas</h2>${lista("atrasadas", "Nenhuma conta atrasada.")}</div>
         <div class="painel"><h2>Próximos 7 dias</h2>${lista("proximas", "Nada vence nos próximos 7 dias.")}</div>

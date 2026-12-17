@@ -105,7 +105,9 @@ function desenharOrcamento(el) {
     </tbody>`).join("");
   el.innerHTML = `
     <div class="cabecalho">
-      <div><h1>Orçamento anual</h1><p class="sub">Clique no nome do item para editar. Valores: digite e tecle Enter. Células em azul vêm das faturas.</p></div>
+      <div class="titulo-ajuda"><h1>Orçamento anual</h1>
+        <button type="button" class="ajuda-q" popovertarget="ajudaOrc" aria-label="Como usar esta tela">?</button>
+        <div id="ajudaOrc" class="balao" popover>Clique no nome do item para editar. Valores: digite e tecle Enter. Células em azul vêm das faturas.</div></div>
       <div class="acoes">
         ${navMes(ano, 1, { id: "orcAno", soAno: true })}
         <a class="botao" href="#exportar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Exportar</a>
@@ -113,7 +115,7 @@ function desenharOrcamento(el) {
         <button type="button" class="primario" id="btNovo" title="Ctrl+N"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo item</button>
       </div>
     </div>
-    <div class="cartoes-resumo" id="kpis">${kpis(ORC.totais)}</div>
+    <div id="kpis">${kpis(ORC.totais)}</div>
     <div class="filtros">
       <div class="filtro-grupos chips unico" role="group" aria-label="Mostrar grupo">
         ${[{ codigo: "todos", nome: "Todos" }, ...grupos].map((g) => `<button type="button" class="chip" data-filtro="${g.codigo}">${g.codigo === "todos" ? "" : `<i class="g" data-grupo="${g.codigo}"></i>`}${esc(g.nome)}</button>`).join("")}
@@ -151,14 +153,12 @@ function kpis(t) {
   const parte = (v) => (s.receita ? Math.round(v * 1000 / s.receita) / 10 : null);
   const daReceita = (v) => (s.receita ? `${pctTxt(parte(v))} da receita` : "Sem receita no ano");
   const vermelhos = t.sobra.filter((v) => v < 0).length;
-  const cartao = (grupo, rot, valor, det) => `<div class="kpi" data-grupo="${grupo}"><div class="rot">${rot}</div><div class="val">${fmtKpi(valor)}</div><div class="det">${det}</div></div>`;
-  return `
-    ${cartao("receitas", "Receita do ano", s.receita, `Média de ${fmt(Math.round(s.receita / 12))} por mês`)}
-    ${cartao("essencial", "Gastos do ano", s.gastos, `${daReceita(s.gastos)}, com investimentos`)}
-    ${cartao("investimentos", "Investimentos", s.investimentos, daReceita(s.investimentos))}
-    <div class="kpi principal"><div class="rot">Sobra do ano</div><div class="val ${s.sobra < 0 ? "neg" : ""}">${fmtKpi(s.sobra)}</div>
-      <div class="det">${daReceita(s.sobra)}; ${vermelhos ? `${vermelhos} ${vermelhos === 1 ? "mês" : "meses"} no vermelho` : "nenhum mês no vermelho"}</div>
-      <div class="barra" aria-hidden="true"><div class="barra-in" style="width:${Math.min(100, Math.max(0, parte(s.sobra) || 0))}%"></div></div></div>`;
+  return fecho([
+    { rot: "Receita do ano", val: fmtKpi(s.receita), det: `média de ${fmt(Math.round(s.receita / 12))} por mês` },
+    { rot: "Gastos do ano", val: fmtKpi(s.gastos), det: `${daReceita(s.gastos)}, com investimentos` },
+    { rot: "Sobra do ano", val: fmtKpi(s.sobra), neg: s.sobra < 0,
+      det: `${daReceita(s.sobra)}; ${vermelhos ? `${vermelhos} ${vermelhos === 1 ? "mês" : "meses"} no vermelho` : "nenhum mês no vermelho"}` },
+  ], ["−", "="], [{ rot: "Investimentos", grupo: "investimentos", val: fmtKpi(s.investimentos), det: daReceita(s.investimentos) }]);
 }
 
 // Atualiza só os totais, sem redesenhar as células (não perde o foco de digitação).

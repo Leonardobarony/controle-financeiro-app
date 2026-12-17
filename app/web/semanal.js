@@ -98,13 +98,11 @@ function desenharMes(el, d) {
       </div>
     </div>
     ${r.sem_forma ? `<div class="painel alerta">${plural(r.sem_forma, "conta", "contas")} sem forma de pagamento. Defina em <a href="#importar">Importar planilha</a> ou no <a href="#orcamento">Orçamento</a>: itens de cartão não devem aparecer aqui.</div>` : ""}
-    <div class="cartoes-resumo">
-      <div class="kpi"><div class="rot">Receitas previstas</div><div class="val">${fmtKpi(r.receitas_previstas)}</div><div class="det">recebido ${fmt(r.receitas_recebidas)}</div></div>
-      <div class="kpi"><div class="rot">Total a pagar</div><div class="val">${fmtKpi(r.total_a_pagar)}</div><div class="det">pago ${fmt(r.total_pago)}</div></div>
-      <div class="kpi"><div class="rot">Em aberto</div><div class="val">${fmtKpi(r.total_em_aberto)}</div></div>
-      <div class="kpi principal"><div class="rot">Sobra prevista</div><div class="val ${r.sobra_prevista < 0 ? "neg" : ""}">${fmtKpi(r.sobra_prevista)}</div></div>
-      <div class="kpi"><div class="rot">Sobra realizada (até agora)</div><div class="val ${r.sobra_realizada < 0 ? "neg" : ""}">${fmtKpi(r.sobra_realizada)}</div></div>
-    </div>
+    ${fecho([
+      { rot: "Receitas previstas", val: fmtKpi(r.receitas_previstas), det: `recebido ${fmt(r.receitas_recebidas)}` },
+      { rot: "Pagamentos previstos", val: fmtKpi(r.total_a_pagar), det: `pago ${fmt(r.total_pago)}` },
+      { rot: "Sobra prevista", val: fmtKpi(r.sobra_prevista), neg: r.sobra_prevista < 0, det: `até agora ${fmt(r.sobra_realizada)}` },
+    ], ["−", "="], [{ rot: "Em aberto", val: fmtKpi(r.total_em_aberto) }])}
 
     <h2>Quinzenas</h2>
     <div class="tabela"><table>

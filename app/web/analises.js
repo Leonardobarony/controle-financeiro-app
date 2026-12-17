@@ -257,12 +257,12 @@ function abaGeral(D) {
   const rec = T("receita"), desp = T("despesa"), cons = T("consumo") + T("faturas"), inv = T("investimentos"), res = rec - desp;
   const nNeg = rows.filter((r) => r.resultado < 0).length;
   const real = D.base === "realizado";
-  const kpis = `<div class="cartoes-resumo">
-    <div class="kpi"><div class="rot">Receita</div><div class="val">${fmtKpi(rec)}</div><div class="det">média ${fmt(n ? Math.round(rec / n) : 0)}/mês</div></div>
-    <div class="kpi"><div class="rot">Despesa</div><div class="val">${fmtKpi(desp)}</div><div class="det">consumo e faturas ${fmt(cons)}; investimentos ${fmt(inv)}</div></div>
-    <div class="kpi principal"><div class="rot">Resultado</div><div class="val ${res < 0 ? "neg" : ""}">${fmtSinal(res).replace(/R\$\s?/, "<small>R$</small>")}</div><div class="det">média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? `${plural(nNeg, "mês negativo", "meses negativos")}` : "nenhum mês negativo"}</div></div>
-    <div class="kpi"><div class="rot">Taxa de poupança</div><div class="val">${pctBR(rec ? (rec - cons) * 100 / rec : null)}</div><div class="det">(receita − consumo − faturas) ÷ receita</div></div>
-  </div>
+  const kpis = `${fecho([
+    { rot: "Receita", val: fmtKpi(rec), det: `média ${fmt(n ? Math.round(rec / n) : 0)}/mês` },
+    { rot: "Despesa", val: fmtKpi(desp), det: `consumo e faturas ${fmt(cons)}; investimentos ${fmt(inv)}` },
+    { rot: "Resultado", val: fmtSinal(res).replace(/R\$\s?/, "<small>R$</small>"), neg: res < 0,
+      det: `média ${fmtSinal(n ? Math.round(res / n) : 0)}/mês; ${nNeg ? plural(nNeg, "mês negativo", "meses negativos") : "nenhum mês negativo"}` },
+  ], ["−", "="], [{ rot: "Taxa de poupança", val: pctBR(rec ? (rec - cons) * 100 / rec : null), det: "(receita − consumo − faturas) ÷ receita" }])}
   <p class="muted">${real ? "Realizado = receitas recebidas e contas pagas no Controle Semanal (item fora dele e fora do cartão só tem os lançamentos semanais antigos) mais as faturas dos cartões. Só aparece o que foi marcado como pago."
     : "Previsto = o seu orçamento, cada item onde é pago: no cartão entra em Faturas; fora do cartão, em Consumo ou Investimentos."}</p>`;
 

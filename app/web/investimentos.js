@@ -86,11 +86,11 @@ PAGINAS.investimentos = async (el) => {
     const r = resultado;
     const linhas = r.linhas.map((l) => ({ ...l, rotulo: mesAno(l) }));
     saida.innerHTML = `
-      <div class="cartoes-resumo">
-        <div class="kpi principal"><div class="rot">Valor total final</div><div class="val">${fmtKpi(r.final)}</div></div>
-        <div class="kpi"><div class="rot">Valor total investido</div><div class="val">${fmtKpi(r.investido)}</div></div>
-        <div class="kpi"><div class="rot">Total em juros</div><div class="val">${fmtKpi(r.juros)}</div></div>
-      </div>
+      ${fecho([
+        { rot: "Valor total investido", val: fmtKpi(r.investido) },
+        { rot: "Total em juros", val: fmtKpi(r.juros) },
+        { rot: "Valor total final", val: fmtKpi(r.final) },
+      ], ["+", "="])}
       ${r.repetido ? `<p class="painel alerta">O orçamento não vai até o fim do período: de ${mesAno(r.repetido)} em diante repeti o último valor preenchido.</p>` : ""}
       <p class="muted">Valores brutos: sem imposto de renda nem inflação.</p>
       <nav class="abas" role="tablist">${[["grafico", "Gráfico"], ["tabela", "Tabela mês a mês"]].map(([v, t]) => `<button type="button" role="tab" data-ver="${v}" aria-selected="${INVEST.aba === v}">${t}</button>`).join("")}</nav>

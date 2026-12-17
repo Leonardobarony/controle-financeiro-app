@@ -51,6 +51,16 @@ function mostrarFiltro() {
   };
 }
 
+// ---------------------------------------------------------------- faixa de fecho
+// A conta da tela feita à vista: termos, operadores e resultado, em uma faixa só. Ao lado, o que não
+// entra na conta. Termo: { rot, val (HTML), det, neg, grupo }. ops tem um sinal entre cada par de termos.
+function fecho(termos, ops, lados = []) {
+  const bloco = (t, classe = "") => `<div class="t ${classe}" ${t.grupo ? `data-grupo="${t.grupo}"` : ""}>
+    <span class="rot">${t.rot}</span><span class="val ${t.neg ? "neg" : ""}">${t.val}</span>${t.det ? `<span class="det">${t.det}</span>` : ""}</div>`;
+  const conta = termos.map((t, i) => (i ? `<span class="op" aria-hidden="true">${ops[i - 1]}</span>` : "") + bloco(t, i === termos.length - 1 ? "res" : "")).join("");
+  return `<div class="fecho">${conta}${lados.map((l, i) => bloco(l, i ? "lado" : "lado primeiro")).join("")}</div>`;
+}
+
 // Componente único de mês/ano, igual ao do Controle Semanal: ◀ [mês] [ano] ▶
 //
 // navMes(ano, mes, { id, opcional, soAno, nome }) devolve o HTML.

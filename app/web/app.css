@@ -191,6 +191,21 @@ details > summary { cursor: pointer; font-weight: 600; }
 .kpi.principal .barra { background: var(--cor-sobre-marca-linha); height: 4px; margin-top: 10px; }
 .kpi.principal .barra-in { background: var(--cor-sobre-marca-positivo); }
 
+/* ---------- faixa de fecho: a conta da tela (termos, operadores, resultado) */
+.fecho { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--e2) var(--e5); margin-bottom: var(--e4); padding: 10px 20px;
+  background: var(--cor-fecho); color: var(--cor-sobre-marca); border-radius: var(--raio-g); font-variant-numeric: tabular-nums; }
+.fecho .t { display: flex; flex-direction: column; min-width: 0; }
+.fecho .rot, .fecho .det, .fecho .op, .fecho .val small { color: var(--cor-sobre-marca-suave); }
+.fecho .rot { font-size: 12px; font-weight: 500; }
+.fecho .det { font-size: 12px; }
+.fecho .val { font: 600 26px/1.2 var(--fonte-titulo); }
+.fecho .val small { font-size: .62em; font-weight: 500; margin-right: 4px; }
+.fecho .val.neg { color: var(--cor-sobre-marca-negativo); }
+.fecho .op { font-size: 22px; line-height: 31px; margin-top: 18px; }
+.fecho .lado .val { font-size: 20px; }
+.fecho .lado.primeiro { margin-left: auto; border-left: 1px solid var(--cor-sobre-marca-linha); padding-left: var(--e5); }
+.fecho .lado[data-grupo] .rot::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--cor-grupo); }
+
 /* ---------- tabelas */
 
 table { border-collapse: collapse; width: 100%; background: var(--cor-superficie); font-size: 13px; }
@@ -704,6 +719,11 @@ main[data-pag="ajuda"] { padding-bottom: 26px; }
 .pular { position: absolute; left: 8px; top: -60px; z-index: 60; }
 .pular:focus { top: 8px; }
 .erro-carga .acoes { justify-content: center; }
+.titulo-ajuda { display: flex; align-items: center; gap: var(--e2); margin-bottom: var(--e3); }
+.titulo-ajuda h1 { margin: 0; }
+.ajuda-q { width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; color: var(--cor-texto-suave); anchor-name: --ajuda; }
+.balao { position: fixed; inset: auto; position-anchor: --ajuda; position-area: bottom span-right; margin: 6px 0; max-width: 320px; padding: var(--e3);
+  border: 1px solid var(--cor-linha); border-radius: var(--raio); background: var(--cor-superficie); color: var(--cor-texto); box-shadow: var(--sombra-flutua); }
 .empurra { margin-left: auto; }
 .busca { width: min(380px, 100%); }
 .larg-p { width: 110px; }
@@ -714,18 +734,14 @@ main[data-pag="ajuda"] { padding-bottom: 26px; }
 .respiro-topo { margin-top: 12px; }
 .painel.acoes { margin: 0 0 16px; }
 
-/* Orçamento: os quatro cartões numa linha só */
-#conteudo[data-pag="orcamento"] .cartoes-resumo { flex-wrap: nowrap; }
-#conteudo[data-pag="orcamento"] .cartoes-resumo > .kpi { flex-basis: 0; }
 /* janela baixa (zoom do Windows em 125% ou 150%): moldura compacta para a grade aparecer */
 @media (max-height: 760px) {
   main { --pad-topo: 16px; }
-  #conteudo[data-pag="orcamento"] .sub, #conteudo[data-pag="orcamento"] .kpi .det, #conteudo[data-pag="orcamento"] .kpi .barra { display: none; }
+  .fecho .det { display: none; }
   #conteudo[data-pag="orcamento"] .cabecalho .acoes { margin-bottom: 10px; }
-  #conteudo[data-pag="orcamento"] .cartoes-resumo { margin-bottom: 10px; gap: 8px; }
-  #conteudo[data-pag="orcamento"] .kpi { padding: 8px 10px; }
-  #conteudo[data-pag="orcamento"] .kpi .rot { letter-spacing: .04em; }
-  #conteudo[data-pag="orcamento"] .kpi .val { font-size: 17px; margin-top: 0; }
+  .fecho { padding: 6px 14px; margin-bottom: 10px; }
+  .fecho .val { font-size: 19px; }
+  .fecho .lado .val { font-size: 16px; }
   #conteudo[data-pag="orcamento"] > .grade-wrap { min-height: 260px; }
   .lateral { padding-top: 12px; }
   .lateral nav a, .lateral nav .sec a { min-height: 28px; padding-top: 3px; padding-bottom: 3px; }
