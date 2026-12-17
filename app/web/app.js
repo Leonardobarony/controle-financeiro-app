@@ -113,15 +113,16 @@ const emBreve = (titulo, etapa) => async (el) => {
 // ---------- Cartões
 PAGINAS.cartoes = async (el) => {
   const cartoes = await api("/api/cartoes");
+  const rotulo = (c, campo) => `${campo} ${c.id ? `do cartão ${esc(c.nome)}` : "do cartão novo"}`;
   // cada cartão é um <tbody> de uma linha só; as ações ficam numa coluna presa à direita
   const linha = (c) => `
     <tbody data-id="${c.id ?? ""}"><tr${c.id ? "" : ' class="cartao-novo"'}>
       <td><input name="ativo" type="checkbox" role="switch" class="chave" aria-label="${c.id ? `Cartão ${esc(c.nome)} ativo` : "Cartão novo ativo"}" ${c.ativo !== 0 ? "checked" : ""}></td>
-      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão"></td>
-      <td><input name="dia_fechamento" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
-      <td><input name="dia_vencimento" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
-      <td><input name="limite" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="digite" title="Limite do cartão, em reais"></td>
-      <td class="col-acoes"><div class="botoes-cartao"><button class="primario" data-salvar>${c.id ? "Salvar" : "Cadastrar cartão"}</button>${c.id ? `
+      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" aria-label="${rotulo(c, "Nome")}"></td>
+      <td><input name="dia_fechamento" aria-label="${rotulo(c, "Dia de fechamento")}" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
+      <td><input name="dia_vencimento" aria-label="${rotulo(c, "Dia de vencimento")}" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
+      <td><input name="limite" aria-label="${rotulo(c, "Limite em reais")}" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="digite" title="Limite do cartão, em reais"></td>
+      <td class="col-acoes"><div class="botoes-cartao"><button data-salvar disabled>${c.id ? "Salvar" : "Cadastrar cartão"}</button>${c.id ? `
         <button data-importar="${c.id}" data-nome="${esc(c.nome)}" title="Importar o arquivo da fatura ou digitar as compras">Lançar fatura</button>
         <button type="button" class="mais" popovertarget="menuCartao${c.id}" style="anchor-name: --cartao${c.id}" aria-label="Mais ações do cartão ${esc(c.nome)}" title="Mais ações">⋯</button>
         <div id="menuCartao${c.id}" class="menu-cartao" popover style="position-anchor: --cartao${c.id}">
@@ -136,6 +137,15 @@ PAGINAS.cartoes = async (el) => {
     </table></div>
     <p class="muted">A última linha em branco serve para cadastrar um cartão novo. As faturas vêm do arquivo do banco
       (ou das compras digitadas) em Lançar fatura. Para só esconder um cartão sem perder o histórico, desligue "Ativo" e salve, em vez de excluir.</p>`;
+  // "Salvar" só vale (e só fica dourado) na linha que mudou
+  const campos = (tb) => [...tb.querySelectorAll("input[name]")];
+  const mudou = (tb) => campos(tb).some((i) => (i.type === "checkbox" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue));
+  const marcar = (tb) => {
+    const b = $("[data-salvar]", tb), sim = mudou(tb);
+    b.disabled = !sim;
+    b.classList.toggle("primario", sim);
+  };
+  el.oninput = el.onchange = (ev) => { const tb = ev.target.closest("tbody[data-id]"); if (tb) marcar(tb); };
   el.addEventListener("click", async (ev) => {
     if (ev.target.matches("[data-importar]")) return abrirImportacao(+ev.target.dataset.importar, ev.target.dataset.nome);
     if (ev.target.matches("[data-excluir]")) return confirmarExclusaoCartao(+ev.target.dataset.excluir);
@@ -146,8 +156,17 @@ PAGINAS.cartoes = async (el) => {
       await api("/api/cartoes/salvar", { json: {
         id: cartao.dataset.id || null, nome: v("nome").value, dia_fechamento: v("dia_fechamento").value,
         dia_vencimento: v("dia_vencimento").value, ativo: v("ativo").checked, limite: v("limite").value } });
+      // redesenha sem perder o que foi digitado nas outras linhas
+      const outras = [...el.querySelectorAll("tbody[data-id]")].filter((tb) => tb !== cartao && mudou(tb))
+        .map((tb) => [tb.dataset.id, campos(tb).map((i) => [i.name, i.type === "checkbox" ? i.checked : i.value])]);
+      await abrir();
+      for (const [id, valores] of outras) {
+        const tb = document.querySelector(`#conteudo tbody[data-id="${id}"]`);
+        if (!tb) continue;
+        for (const [nome, v] of valores) { const i = tb.querySelector(`[name=${nome}]`); if (i.type === "checkbox") i.checked = v; else i.value = v; }
+        tb.dispatchEvent(new Event("input", { bubbles: true }));
+      }
       avisar("Cartão salvo.");
-      abrir();
     } catch (e) { avisar(e.message, true); }
   });
 };
