@@ -214,7 +214,7 @@ function abaCartoes(D) {
     <section class="painel"><h2>Cartão × mês</h2><div class="rolagem">${tabCM}</div>
       <p class="muted">"≠ compras": a soma das compras difere da fatura em mais de R$ 1,00. Limite: em Cartões.</p></section>
     <section class="painel"><h2>Por cartão e categoria</h2><div class="rolagem">${tabCat}</div></section>
-    <section class="painel"><h2>Compras</h2><input type="search" id="anBusca" placeholder="Buscar descrição ou categoria…" value="${esc(AN.busca)}" class="busca">
+    <section class="painel"><h2>Compras</h2><input type="search" id="anBusca" aria-label="Buscar compras por descrição ou categoria" placeholder="Buscar descrição ou categoria…" value="${esc(AN.busca)}" class="busca">
       <div class="rolagem" id="anCompras">${tabelaCompras(D)}</div></section>
     <section class="painel"><h2>Alertas de cartões</h2>${alertas.length ? `<ul class="lista">${alertas.map((a) => `<li>${esc(a.texto)}</li>`).join("")}</ul>` : '<p class="muted">Nenhum alerta no filtro.</p>'}</section>`;
 }

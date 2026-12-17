@@ -200,3 +200,53 @@ na fatura); o `<nav class="abas">` perde a semântica de navegação.
 
 C1 → componentes base e diálogo de confirmação (A7, A8, M8, M12, M13) → foco e redesenho (A1, A2) →
 tabelas fixas (A3, A4) → telas, na ordem que você pediu.
+
+---
+
+# Depois da implementação (Fase 4) — 17/12/2026
+
+Medido de novo no navegador, em 1360×860, com dados fictícios; itens não mensuráveis foram conferidos no
+código. A janela pywebview e o leitor de tela continuam sem teste.
+
+## Antes e depois
+
+| Severidade | Antes | Resolvidos | Em parte | Pendentes |
+|---|---|---|---|---|
+| Crítico | 1 | 1 | 0 | 0 |
+| Alto | 8 | 5 | 3 | 0 |
+| Médio | 14 | 4 | 5 | 5 |
+| Baixo | 8 | 4 | 1 | 3 |
+
+| Medida | Antes | Depois |
+|---|---|---|
+| `pytest` | 513 | 516 |
+| Campos visíveis sem nome acessível nas 13 telas | vários | 0 |
+| Botões com menos de 24 px de altura | chave (20) e "+" (22) | 0 |
+| Menor texto medido nas telas | 11 px | 12 px |
+| Borda de campo sobre o fundo branco | 1,67:1 | cerca de 3,7:1 |
+| Grade do Orçamento em 1360×860 | ~6 linhas de item, Jan–Ago | 17 linhas na grade, Jan–Ago |
+
+## Situação por item
+
+**Resolvidos:** C1, A2, A4, A5, A8, A3, M1, M4, M8, M11, B4, B5, B6, B8.
+
+**Em parte:**
+- **A1** foco mantido no Controle Semanal e no Início; prévia da fatura e Investimentos não foram revistos.
+- **A6** a grade ganhou altura, mas em 1360 px ainda rola para ver Set–Dez e Total.
+- **A7** erro junto do campo só no item do Orçamento; os outros formulários seguem com o aviso no canto.
+- **M2** estados vazios das Análises; Início não foi revisto.
+- **M3** há "Tentar de novo" e mensagem em português; não foi simulado em todas as telas.
+- **M9** Cartões não mostra botão dourado parado; Configurações ainda tem 3.
+- **M10** dá para ver a linha alterada; uso do limite e próxima fatura não aparecem.
+- **M12** setas trocam de aba; faltam `aria-controls` e `tabpanel`.
+- **B7** cores e medidas em variáveis; ainda há estilos inline (Análises, principalmente).
+
+**Pendentes:**
+- **M5** filtros das Análises ainda ocupam duas linhas.
+- **M6** Análises longa e sem índice.
+- **M7** gráficos: contraste das barras não revisto, Investimentos sem valor ao passar o mouse.
+- **M13** diálogo de fatura sem × no topo e sem título ligado.
+- **M14** categoria com gasto e sem orçamento segue sem alerta.
+- **B1** sobretítulos das telas não revistos.
+- **B2** itens de Dados e Sistema do menu sem ícone.
+- **B3** conta repetida no Início e no menu.

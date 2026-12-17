@@ -344,7 +344,7 @@ PAGINAS.importar = async (el) => {
     const cartao = salvo ? it.cartao_id : it.sugestao_cartao_id;
     return cab + `<tr data-id="${it.id}" data-salvo="${salvo ? 1 : 0}">
       <td>${esc(it.nome)}</td><td>${vencimentoTexto(it)}</td><td class="num">${fmt(it.total_ano_cents)}</td>
-      <td><select name="forma">${opcoesForma(rv.cartoes, forma, cartao)}</select></td>
+      <td><select name="forma" aria-label="Forma de pagamento de ${esc(it.nome)}">${opcoesForma(rv.cartoes, forma, cartao)}</select></td>
       <td>${salvo ? '<span class="etiqueta ok">salvo</span>' : '<span class="etiqueta sug">sugestão</span>'}</td></tr>`;
   }).join("");
 
@@ -352,7 +352,7 @@ PAGINAS.importar = async (el) => {
     <p class="sub">Lê as abas Orçamento_AAAA e Controle Semanal (planilha original) ou o modelo padrão de <a href="#exportar">Exportar planilha</a> (com cartões e formas de pagamento). Pode importar de novo: itens já existentes são atualizados, não duplicados; as formas de pagamento salvas só mudam se a planilha trouxer outra.</p>
     ${semCartao ? '<div class="painel">Cadastre os cartões antes (menu <a href="#cartoes">Cartões</a>) para poder escolhê-los como forma de pagamento.</div>' : ""}
     <div class="painel acoes">
-      <input type="file" id="arq" accept=".xlsx,.xlsm">
+      <input type="file" id="arq" aria-label="Arquivo da planilha" accept=".xlsx,.xlsm">
       <button class="${aRevisar ? "" : "primario"}" id="btImportar">Importar</button>
     </div>
     <div id="previaImp" hidden></div>
@@ -418,7 +418,7 @@ async function abrir() {
     const aqui = a.dataset.pag === pag;
     a.classList.toggle("ativo", aqui);
     if (aqui) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-    if (aqui) document.title = `${a.firstChild.nextSibling?.textContent.trim() || a.textContent.trim()} · Controle Financeiro`;
+    if (aqui) document.title = `${[...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()} · Controle Financeiro`;
   });
   const antigo = $("#conteudo");
   const el = antigo.cloneNode(false); // descarta listeners da página anterior

@@ -2,6 +2,24 @@
 
 Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a cada entrega aprovada.
 
+## 2026-12-17
+
+### Visual novo e tema escuro
+- **Tema claro ou escuro** em Configurações > Aparência, salvo na conta. A Ajuda acompanha.
+- As telas de resumo trocaram os cartões de totais por uma **faixa** que mostra a conta (receitas − pagamentos
+  = sobra). No Orçamento anual, a grade ganhou altura e a explicação foi para o botão **?**.
+- Tabelas, botões, foco do teclado e transições padronizados. Botões ficam ocupados enquanto a ação roda.
+
+### Telas mais fáceis de usar
+- Confirmações em uma janela do próprio app, no lugar do aviso do navegador.
+- Cartões: **Salvar** só na linha alterada, sem apagar o que foi digitado nas outras.
+- O foco não se perde ao marcar pagamentos; as abas trocam pelas setas; em Parcelas, a primeira coluna
+  fica fixa.
+- O erro do item aparece junto do campo, e Análises sem dados diz o que preencher.
+
+### Correção
+- Clicar no nome do cartão no Controle Semanal voltou a abrir as compras.
+
 ## 2026-12-16
 
 ### Comparativo por investimento

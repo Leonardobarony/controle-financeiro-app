@@ -45,7 +45,7 @@ PAGINAS.config = async (el) => {
         <button id="btPastaBk">Abrir pasta de backups</button><span id="resExport" class="muted"></span></div>
       <h3>Backup extra (ex.: pasta do OneDrive)</h3>
       <p class="muted">Cópia do banco numa pasta que você escolher, com os ${d.extra.manter} últimos dias. O banco em si continua neste computador; só a cópia pronta vai para a pasta, sem risco de o OneDrive corromper.</p>
-      <div class="acoes"><input id="pastaExtra" type="text" placeholder="Caminho completo da pasta" value="${esc(d.extra.pasta || "")}">
+      <div class="acoes"><input id="pastaExtra" aria-label="Pasta de backup extra" type="text" placeholder="Caminho completo da pasta" value="${esc(d.extra.pasta || "")}">
         <button id="btEscolherExtra">Escolher pasta…</button>
         <button class="primario" id="btSalvarExtra">Salvar</button>
         <button id="btAgoraExtra" ${d.extra.pasta ? "" : "disabled"}>Fazer backup agora</button></div>
@@ -54,7 +54,7 @@ PAGINAS.config = async (el) => {
         : `<p class="neg">A pasta não está acessível agora. O backup local continua normal.</p>`) : ""}
       <h3>Restaurar de um backup</h3>
       <p class="muted">Use depois de formatar o computador: instale o app, escolha a pasta do backup (já sincronizada) e o dia. Antes de restaurar, o app guarda uma cópia dos dados atuais na pasta de backups.</p>
-      <div class="acoes"><input id="pastaRest" type="text" placeholder="Pasta com os backups" value="${esc(d.extra.pasta || "")}">
+      <div class="acoes"><input id="pastaRest" aria-label="Pasta dos backups para restaurar" type="text" placeholder="Pasta com os backups" value="${esc(d.extra.pasta || "")}">
         <button id="btEscolherRest">Escolher pasta…</button><button id="btListarRest">Listar backups</button></div>
       <div id="listaRest"></div>`;
     const escolher = async (campo) => {

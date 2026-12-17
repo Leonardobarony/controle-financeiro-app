@@ -90,7 +90,7 @@
 
 <section id="inicio">
   <h2>Início</h2>
-  <p class="pra">O resumo do mês escolhido.</p>
+  <p class="pra">O resumo do mês escolhido. A faixa do topo mostra a conta do mês: <b>Receitas previstas − Pagamentos previstos = Sobra prevista</b>, com o que está em aberto e o investido no ano ao lado.</p>
   <ul>
     <li><b>Sobra prevista</b>: receitas do mês menos contas e cartões (pelo orçamento).</li>
     <li><b>Sobra realizada</b>: o que já foi recebido menos o que já foi pago.</li>
@@ -102,13 +102,13 @@
 
 <section id="orcamento">
   <h2>Orçamento anual</h2>
-  <p class="pra">A grade igual à planilha: uma linha por item, colunas de janeiro a dezembro. No ano atual, a coluna do mês de hoje fica realçada, com um traço dourado no nome do mês; ao rolar a grade para baixo, os meses e a linha <b>Sobra Mensal</b> ficam presos no topo. As linhas dos grupos ficam em azul-marinho, e a Sobra Mensal em um azul mais claro. Acima da grade há quatro resumos do ano: Receita, Gastos (com investimentos), Investimentos e <b>Sobra do ano</b>, no bloco escuro, com o número de meses no vermelho.</p>
+  <p class="pra">A grade igual à planilha: uma linha por item, colunas de janeiro a dezembro. No ano atual, a coluna do mês de hoje fica realçada, com um traço dourado no nome do mês; ao rolar a grade para baixo, os meses e a linha <b>Sobra Mensal</b> ficam presos no topo. As linhas dos grupos ficam em azul-marinho, e a Sobra Mensal em um azul mais claro. Acima da grade, a faixa azul-marinho mostra a conta do ano, <b>Receita − Gastos</b> (com investimentos) <b>= Sobra do ano</b>, com o número de meses no vermelho, e ao lado o total de Investimentos. O botão <b>?</b> ao lado do título explica como usar a tela.</p>
   <ul>
     <li>Clique numa célula, digite o valor e tecle <b>Enter</b> (desce para a linha de baixo). Pode digitar <code>1.234,56</code> ou <code>1234.56</code>. Sem vírgula, o ponto seguido de três dígitos é de milhar: <code>3.000</code> é três mil. Zero aparece como <b>—</b>.</li>
     <li>No topo: Receita, Gastos Total, <b>Sobra Mensal</b> (vermelha quando negativa) e o % de cada grupo sobre a receita.</li>
     <li><b>Novo item</b> (ou <code>+ item</code> em cada grupo) cria um item; clicar no nome abre o <a href="#item">Editar item</a>. <b>Exportar</b> leva para a tela de exportação.</li>
     <li>Em cada grupo os itens ficam em <b>ordem alfabética</b> (sem diferenciar acentos e maiúsculas). O item chamado exatamente <b>Outros</b> fica sempre por último. A exportação para Excel usa a mesma ordem.</li>
-    <li>Acima da grade, os botões <b>Todos, Receitas, Essencial, Estilo de Vida e Investimentos</b> mostram um grupo por vez. A Sobra Mensal continua visível, e os blocos do topo continuam com o ano inteiro.</li>
+    <li>Acima da grade, os botões <b>Todos, Receitas, Essencial, Estilo de Vida e Investimentos</b> mostram um grupo por vez. A Sobra Mensal continua visível, e a faixa do topo continua com o ano inteiro.</li>
     <li>Clique no nome do grupo (▾) para <b>recolher</b> os itens; a linha com os totais por mês continua. Clique de novo (▸) para abrir.</li>
     <li>Ao sair da tela e voltar, tudo aparece aberto, em <i>Todos</i>.</li>
     <li>Cada ano mostra <b>só os itens do seu período</b>: um item que termina em out/2027 não aparece em 2028. Quem decide é o <b>Início</b> e o <b>Fim</b> do item; sem Fim, ele segue para os anos seguintes.</li>
@@ -149,7 +149,7 @@
 
 <section id="semanal">
   <h2>Controle Semanal</h2>
-  <p class="pra">O mês montado a partir do orçamento, para marcar o que pagou e recebeu.</p>
+  <p class="pra">O mês montado a partir do orçamento, para marcar o que pagou e recebeu. A faixa do topo mostra <b>Receitas − Pagamentos = Sobra prevista</b> e o total em aberto. Ao mudar um status, a tela continua no mesmo ponto.</p>
   <ul>
     <li><b>Receitas</b>: data, valor e status (A receber / Recebido / Não se aplica), em ordem de data e, no mesmo dia, pelo nome.</li>
     <li><b>Contas</b>: os itens pagos fora do cartão, uma linha por data, em ordem de vencimento e, no mesmo dia, pelo nome. Ao marcar <b>Pago</b>, entra a data de hoje e o valor previsto (pode mudar). Conta vencida mostra o status <span class="tag">Atrasada</span>.</li>
@@ -184,7 +184,7 @@
   <p>O período vai de janeiro do ano passado até dezembro de daqui a dois anos. <b>Meses sem nenhum dado não aparecem</b>. Filtros: <b>Ano</b>, <b>Mês</b>, <b>Categoria</b> e <b>Limpar filtros</b> (só desta tela). O <b>Ano</b> abre no ano atual; se ele não tem dados, no próximo ano que tem. Escolher <i>Todos</i> mostra todos os anos até fechar o app, e <b>Limpar filtros</b> volta ao ano de abertura. A barra de filtros fica fixa ao rolar e inclui o seletor <b>Previsto / Realizado</b>, que mantém você no mesmo ponto da página. Clicar num mês da régua ou do gráfico também filtra. A régua só aparece quando há valores no período, e o mês com cartão a partir de 90% do limite mostra <b>≥ 90%</b>.</p>
   <h3>Análise geral</h3>
   <ul>
-    <li>Cards: Receita, Despesa, Resultado e Taxa de poupança = (receita − consumo − faturas) ÷ receita.</li>
+    <li>Faixa do topo: <b>Receita − Despesa = Resultado</b>, e ao lado a Taxa de poupança = (receita − consumo − faturas) ÷ receita. Sem dados no filtro, a tela diz o que preencher.</li>
     <li>Gráfico <b>Receita × despesa</b> com a linha do resultado do mês (ponto vermelho = negativo).</li>
     <li><b>Maiores categorias de consumo</b> (as suas categorias, sem investimentos): passe o mouse para ver o total, o % do consumo, as origens (conta e cartões) e os principais lançamentos; clique para listar. Nas barras, a conta corrente é listrada e os três primeiros cartões usam tons de azul-marinho. Cartão desativado, ou gasto sem cartão identificado, aparece só com o contorno.</li>
     <li><b>Orçamento × realizado</b>: orçado de cada categoria (soma dos itens ligados a ela, inclusive Investimentos) × o que foi pago ou lançado nela: contas pagas, investimentos, Estilo de Vida e compras de cartão. As compras entram pela categoria que têm (um nome do app); sem categoria, vão para &quot;Sem categoria&quot;. Categoria com compras e nenhum item no orçamento fica sem Orçado.</li>
@@ -237,7 +237,7 @@
 
 <section id="cartoes">
   <h2>Cartões</h2>
-  <p>Cada cartão ocupa uma linha. Mude o que precisar e clique em <b>Salvar</b>. A última linha, em branco, cadastra um cartão novo com <b>Cadastrar cartão</b>. Em janela estreita, os botões ficam fixos à direita e os campos rolam para o lado.</p>
+  <p>Cada cartão ocupa uma linha. Mude o que precisar e clique em <b>Salvar</b>, que só fica ativo na linha alterada. Salvar uma linha não apaga o que você digitou nas outras. A última linha, em branco, cadastra um cartão novo com <b>Cadastrar cartão</b>. Em janela estreita, os botões ficam fixos à direita e os campos rolam para o lado.</p>
   <table><tr><th>Campo</th><th>Exemplo</th></tr>
     <tr><td>Ativo</td><td>Chave antes do nome. Desligada, esconde o cartão sem perder o histórico (vale depois de Salvar)</td></tr>
     <tr><td>Nome</td><td>Cartão X</td></tr>
@@ -360,6 +360,7 @@
 <section id="config">
   <h2>Configurações</h2>
   <ul>
+    <li><b>Aparência</b>: tema <b>Claro</b> ou <b>Escuro</b>. A escolha vale para a sua conta neste computador e continua depois de fechar o app.</li>
     <li><b>Categorias</b>: crie os temas dos seus gastos (Mercado, Lazer, Transporte…), renomeie ou exclua. Passe o mouse no número de itens para ver quais são. As compras dos cartões usam estes mesmos nomes: renomear uma categoria atualiza as compras, e excluir deixa as compras dela sem categoria. Excluir também solta os itens (eles passam a &quot;Sem categoria&quot;) e não mexe no orçamento. Para ligar um item a uma categoria, use o campo <b>Categoria</b> ao editar o item no Orçamento anual. A planilha modelo também tem a coluna Categoria (categoria nova na planilha é criada na importação).</li>
     <li><b>Pessoas</b>: quem usa o app neste computador (veja <a href="#contas">Contas e entrada</a>).</li>
     <li><b>Dados e backup</b>: exportar tudo para Excel, abrir a pasta de backups, escolher uma <b>pasta de backup extra</b> (por exemplo no OneDrive) e <b>restaurar de um backup</b>. Veja &quot;Dados, backup e instalação&quot;.</li>
@@ -389,7 +390,8 @@
     <tr><td><code>Ctrl+←</code> / <code>Ctrl+→</code></td><td>Mês (ou ano) anterior e seguinte, fora dos campos de digitação</td></tr>
     <tr><td><code>Ctrl+N</code></td><td>Novo item, no Orçamento anual</td></tr>
     <tr><td><code>Ctrl+S</code></td><td>Salva o item aberto</td></tr>
-    <tr><td><code>Esc</code></td><td>Fecha o painel (pergunta antes se houver alteração)</td></tr></table>
+    <tr><td><code>Esc</code></td><td>Fecha o painel (pergunta antes se houver alteração)</td></tr>
+    <tr><td><code>←</code> <code>→</code> <code>Home</code> <code>End</code></td><td>Trocam de aba, quando uma aba está selecionada</td></tr></table>
 </section>
 
 <section id="regras">
