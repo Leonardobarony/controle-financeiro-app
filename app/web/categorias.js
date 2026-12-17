@@ -28,7 +28,8 @@ async function painelCategorias(el) {
     };
     $("[data-excluir]", tr).onclick = async () => {
       const c = d.categorias.find((x) => x.id === id);
-      if (!confirm(`Excluir a categoria “${c.nome}”?${c.itens ? ` ${plural(c.itens, "item fica", "itens ficam")} sem categoria.` : ""}`)) return;
+      if (!(await confirmar({ titulo: `Excluir a categoria “${c.nome}”?`, acao: "Excluir categoria", perigo: true,
+        texto: c.itens ? `${plural(c.itens, "item fica", "itens ficam")} sem categoria.` : "Nenhum item usa esta categoria." }))) return;
       try { await api("/api/categorias/excluir", { json: { id } }); avisar("Categoria excluída."); recarregar(); }
       catch (e) { avisar(e.message, true); }
     };

@@ -120,8 +120,8 @@ Onde a skill divergir deste arquivo, vale este arquivo:
   `app.js`/`componentes.js` usam ao carregar não pode ser declarado nos scripts das telas.
 - Cada navegação troca o `#conteudo` por um clone vazio para descartar listeners: registre os da tela
   no `el` recebido, não no `document`. Texto vindo dos dados passa por `esc()` antes do `innerHTML`.
-- Algumas ações usam `confirm()` nativo (desfazer importação, criar ano, restaurar backup, remover
-  token): ao testar por automação do navegador, ele trava a sessão.
+- Confirmações usam `confirmar({titulo, texto, acao, perigo})` (`app.js`, diálogo `#dlgConfirma`). Não use
+  `confirm()` nativo: ele trava a automação do navegador e não segue o tema.
 - Duas importações de planilha: a original e o modelo padrão (`modelo_planilha.py`).
 - Dados em `%LOCALAPPDATA%\ControleFinanceiro` (ou `CF_DADOS`).
 - No JS, a data de hoje é `hojeISO()` (`semanal.js`), não `toISOString()`: é UTC e depois das 21h já

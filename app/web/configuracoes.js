@@ -81,7 +81,8 @@ PAGINAS.config = async (el) => {
                <td><button class="mini" data-nome="${esc(b.nome)}">Restaurar</button></td></tr>`).join("")}</tbody></table>`
           : '<p class="muted">Nenhum backup nessa pasta.</p>';
         $("#listaRest", el).querySelectorAll("button[data-nome]").forEach((bt) => bt.onclick = async () => {
-          if (!confirm("Substituir TODOS os dados atuais pelos desse backup? Uma cópia dos dados atuais fica guardada na pasta de backups.")) return;
+          if (!(await confirmar({ titulo: "Restaurar este backup?", acao: "Restaurar backup", perigo: true,
+            texto: "TODOS os dados atuais são substituídos pelos do backup. Uma cópia dos dados atuais fica guardada na pasta de backups." }))) return;
           try {
             await api("/api/restaurar", { json: { pasta, nome: bt.dataset.nome } });
             avisar("Backup restaurado.");

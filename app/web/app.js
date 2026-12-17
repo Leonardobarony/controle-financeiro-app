@@ -61,6 +61,22 @@ function avisar(msg, erro = false, tipo = "sucesso") {
   if (!erro) tempoAviso = setTimeout(() => el.hidePopover(), Math.max(4000, msg.length * 70));  // aviso longo fica mais tempo
 }
 
+// Pergunta antes de agir. Resolve true só no botão da ação; Esc e "Cancelar" respondem false.
+// O foco começa em "Cancelar": Enter sem ler não apaga nada.
+function confirmar({ titulo, texto, acao, perigo = false }) {
+  const dlg = $("#dlgConfirma");
+  dlg.innerHTML = `<div class="dlg-corpo">
+      <h2 id="cfTitulo">${esc(titulo)}</h2>
+      <p id="cfTexto">${esc(texto)}</p>
+      <div class="acoes fim"><button type="button" data-r="nao">Cancelar</button>
+        <button type="button" data-r="sim" class="${perigo ? "perigo cheio" : "primario"}">${esc(acao)}</button></div></div>`;
+  dlg.returnValue = "";
+  dlg.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => dlg.close(b.dataset.r));
+  dlg.showModal();
+  $('[data-r="nao"]', dlg).focus();
+  return new Promise((ok) => dlg.addEventListener("close", () => ok(dlg.returnValue === "sim"), { once: true }));
+}
+
 async function atualizarSelo() {
   try {
     const e = await api("/api/estado");
@@ -191,12 +207,16 @@ function recentesHTML(lista) {
 }
 
 async function voltarImportacao(acao, r) {
-  const pergunta = acao === "desfazer"
-    ? `O app volta ao estado de ${quandoBR(r.feito_em)}, antes de importar "${r.arquivo}".\n\n` +
-      "Orçamento, Controle Semanal, cartões, faturas e compras voltam juntos. QUALQUER alteração feita depois da importação também será desfeita.\n\nDesfazer?"
-    : `O app volta ao estado de ${quandoBR(r.desfeita_em)}, antes de você desfazer "${r.arquivo}".\n\n` +
-      "Alterações feitas depois disso serão perdidas.\n\nRefazer?";
-  if (!confirm(pergunta)) return;
+  const desfazer = acao === "desfazer";
+  const ok = await confirmar(desfazer ? {
+    titulo: "Desfazer a importação?", acao: "Desfazer importação", perigo: true,
+    texto: `O app volta ao estado de ${quandoBR(r.feito_em)}, antes de importar "${r.arquivo}".\n\n` +
+      "Orçamento, Controle Semanal, cartões, faturas e compras voltam juntos. QUALQUER alteração feita depois da importação também será desfeita.",
+  } : {
+    titulo: "Refazer a importação?", acao: "Refazer importação", perigo: true,
+    texto: `O app volta ao estado de ${quandoBR(r.desfeita_em)}, antes de você desfazer "${r.arquivo}".\n\nAlterações feitas depois disso serão perdidas.`,
+  });
+  if (!ok) return;
   try {
     await api(`/api/importacoes/${acao}`, { json: { id: r.id } });
     await atualizarAnoMin();

@@ -210,7 +210,8 @@ function ligarGrade(el) {
   }
   $("#btNovo", el).onclick = () => abrirEditor(el, null, VISTA.filtro === "todos" ? "essencial" : VISTA.filtro);
   $("#btNovoAno", el).onclick = async () => {
-    if (!confirm(`Criar o orçamento de ${ORC.ano + 1} copiando os valores de ${ORC.ano}?`)) return;
+    if (!(await confirmar({ titulo: `Criar o orçamento de ${ORC.ano + 1}?`, acao: `Criar ${ORC.ano + 1}`,
+      texto: `Os valores de ${ORC.ano} são copiados para ${ORC.ano + 1}.` }))) return;
     try {
       const r = await api("/api/orcamento/novo_ano", { json: { ano: ORC.ano } });
       avisar(`${plural(r.copiados, "item copiado", "itens copiados")} para ${ORC.ano + 1}.`);
