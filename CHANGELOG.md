@@ -4,6 +4,16 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-17
 
+### Ajustes finais da auditoria de telas
+- A conta fica só no rodapé do menu, com trocar senha e sair. Todos os itens do menu têm ícone.
+- Cartões mostra a próxima fatura em aberto e quanto ela usa do limite.
+- Janelas ganharam um × (menos as obrigatórias), e a de fatura não muda de tamanho ao trocar de aba.
+- Análises: filtros em uma linha, "Ir para" uma seção e exportação ao lado do título.
+- Investimentos mostra os valores do mês ao passar o mouse no gráfico.
+- Erros de fatura por arquivo, revisão de pagamentos e restauração de backup aparecem perto de onde ocorreram.
+- O foco do teclado se mantém na prévia da fatura e em Investimentos; telas que falham ao carregar
+  oferecem "Tentar de novo".
+
 ### Orçamento anual: o ano inteiro na tela
 - A grade ficou compacta e mostra os 12 meses e o Total na janela de tamanho normal. Nome comprido de item
   aparece com reticências, e o texto inteiro ao passar o mouse.

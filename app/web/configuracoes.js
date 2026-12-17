@@ -47,7 +47,7 @@ PAGINAS.config = async (el) => {
       <p class="muted">Cópia do banco numa pasta que você escolher, com os ${d.extra.manter} últimos dias. O banco em si continua neste computador; só a cópia pronta vai para a pasta, sem risco de o OneDrive corromper.</p>
       <div class="acoes"><input id="pastaExtra" aria-label="Pasta de backup extra" type="text" placeholder="Caminho completo da pasta" value="${esc(d.extra.pasta || "")}">
         <button id="btEscolherExtra">Escolher pasta…</button>
-        <button class="primario" id="btSalvarExtra">Salvar</button>
+        <button id="btSalvarExtra">Salvar</button>
         <button id="btAgoraExtra" ${d.extra.pasta ? "" : "disabled"}>Fazer backup agora</button></div>
       ${d.extra.pasta ? (d.extra.existe
         ? `<p>${plural(d.extra.qtd, "arquivo", "arquivos")} na pasta${d.extra.ultimo ? `, último backup ${quandoBR(d.extra.ultimo)}` : ""}.</p>`
@@ -87,7 +87,7 @@ PAGINAS.config = async (el) => {
             await api("/api/restaurar", { json: { pasta, nome: bt.dataset.nome } });
             avisar("Backup restaurado.");
             setTimeout(() => location.reload(), 800);
-          } catch (e) { avisar(e.message, true); }
+          } catch (e) { erroNoCampo(el, e.message, [[/./, bt]]); }
         });
       } catch (e) { erroNoCampo(el, e.message, [[/pasta/i, "#pastaRest"]]); }
     };
@@ -99,7 +99,7 @@ PAGINAS.config = async (el) => {
         $("#btPastaExp", el).onclick = () => api("/api/abrir_pasta", { json: { qual: "exportacao" } });
       } catch (e) { avisar(e.message, true); }
     };
-  }).catch((er) => avisar(er.message, true));
+  }).catch((er) => falhaDeQuadro($("#painelDados", el), er.message, abrir));
 };
 
 // ---------- Compras da fatura (clique no cartão do Controle Semanal)

@@ -70,14 +70,13 @@ PAGINAS.inicio = async (el) => {
   const e = await api("/api/estado");
   if (!e.itens) {
     el.innerHTML = `<div class="cabecalho"><div><h1>Bem-vindo ao Controle Financeiro</h1>
-      <p class="sub">Tudo fica guardado só neste computador. Para começar:</p></div>${chipUsuario()}</div>
+      <p class="sub">Tudo fica guardado só neste computador. Para começar:</p></div></div>
       <div class="painel"><ol class="passos">
         <li><b>Cadastre seus cartões</b> de crédito (nome, dia de fechamento e de vencimento). <a href="#cartoes">Ir para Cartões</a></li>
         <li><b>Monte o orçamento:</b> importe a sua planilha "Controle Financeiro" (abas Orçamento_AAAA e Controle Semanal)
           <a href="#importar">Importar planilha</a>, ou crie os itens do zero com "Novo item". <a href="#orcamento">Abrir Orçamento</a></li>
         <li><b>Faturas dos cartões:</b> importe o arquivo da fatura (CSV ou XLSX) ou digite as compras, em cada cartão.</li>
       </ol></div>`;
-    ligarChip(el);
     return;
   }
   const pm = mesPadrao();
@@ -99,7 +98,7 @@ PAGINAS.inicio = async (el) => {
     };
     const pctInv = d.investimentos_orcados_ano ? Math.round(d.investido_ano * 1000 / d.investimentos_orcados_ano) / 10 : null;
     el.innerHTML = `
-      <div class="cabecalho"><div><h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p></div>${chipUsuario()}</div>
+      <div class="cabecalho"><div><h1>Início</h1><p class="sub">${NOMES_MES[d.mes - 1]} de ${d.ano}${e.formas_pendentes ? ` · <a href="#importar">${plural(e.formas_pendentes, "item", "itens")} sem forma de pagamento</a>` : ""}</p></div></div>
       ${fecho([
         { rot: "Receitas previstas", val: fmtKpi(d.receitas_previstas), det: `recebido ${fmt(d.receitas_recebidas)}` },
         { rot: "Pagamentos previstos", val: fmtKpi(d.receitas_previstas - d.sobra_prevista) },
@@ -113,15 +112,14 @@ PAGINAS.inicio = async (el) => {
         <div class="painel ${d.atrasadas.length ? "alerta" : ""}"><h2>Atrasadas</h2>${lista("atrasadas", "Nenhuma conta atrasada.")}</div>
         <div class="painel"><h2>Próximos 7 dias</h2>${lista("proximas", "Nada vence nos próximos 7 dias.")}</div>
         <div class="painel"><h2>Faturas dos cartões</h2>
-          <table><thead><tr><th>Cartão</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th></tr></thead><tbody>
+          ${!d.cartoes.length ? '<p class="muted">Nenhum cartão. <a href="#cartoes">Cadastrar um cartão</a></p>' : `<table><thead><tr><th>Cartão</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th></tr></thead><tbody>
           ${d.cartoes.map((c) => `<tr><td>${esc(c.nome)}${c.previa ? ' <span class="etiqueta sug">prévia</span>' : ""}</td><td class="num">${fmt(c.orcado)}</td>
             <td class="num">${c.realizado === null ? '<span class="muted">sem dados</span>' : fmt(c.realizado)}</td>
-            <td class="num ${c.diferenca > 0 ? "neg" : ""}">${c.diferenca === null ? "" : fmt(c.diferenca)}</td></tr>`).join("")}</tbody></table></div>
+            <td class="num ${c.diferenca > 0 ? "neg" : ""}">${c.diferenca === null ? "" : fmt(c.diferenca)}</td></tr>`).join("")}</tbody></table>`}</div>
         <div class="painel"><h2>Estilo de Vida acima de 80%</h2>
           ${d.estilo_categorias_acima.length ? `<table><tbody>${d.estilo_categorias_acima.map((c) => `<tr><td>${esc(c.categoria)}</td><td class="col-barra">${barra(c.pct === null ? 100 : c.pct, c.alerta)}</td><td class="num ${c.alerta === "100" ? "neg" : ""}">${pctTexto(c)}</td><td class="num">${fmt(c.gasto)} de ${fmt(c.limite)}</td></tr>`).join("")}</tbody></table>`
             : '<p class="muted">Todas as categorias abaixo de 80% do limite.</p>'}</div>
       </div>`;
-    ligarChip(el);
   };
   el.addEventListener("click", async (ev) => {
     const b = ev.target.closest("button[data-pagar]");

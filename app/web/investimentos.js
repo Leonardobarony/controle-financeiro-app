@@ -12,9 +12,10 @@ function graficoInvest(linhas) {
   const curva = (campo, cor) => `<polyline fill="none" stroke="${cor}" stroke-width="2.5" points="${linhas.map((l, i) => `${x(i)},${y(l[campo])}`).join(" ")}"/>`;
   const marcas = [0, 0.25, 0.5, 0.75, 1].map((f) => `<line x1="${E}" x2="${L - 10}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="var(--cor-linha)"/>
     <text x="${E - 8}" y="${y(max * f) + 4}" text-anchor="end" font-size="11" fill="var(--cor-texto-suave)">${f ? fmt(Math.round(max * f)) : "R$ 0"}</text>`).join("");
-  return `<div class="painel"><p class="sub"><span style="color:var(--cor-serie-2)">■</span> Total acumulado &nbsp; <span style="color:var(--cor-serie-1)">■</span> Valor investido</p>
+  return `<div class="painel"><p class="sub"><span class="cor-s2">■</span> Total acumulado &nbsp; <span class="cor-s1">■</span> Valor investido. Passe o mouse no gráfico para ver o mês.</p>
     <svg viewBox="0 0 ${L} ${A}" width="100%" role="img" aria-label="Evolução do valor investido e do total acumulado">${marcas}
       ${curva("investido", "var(--cor-serie-1)")}${curva("acumulado", "var(--cor-serie-2)")}
+      ${linhas.map((l, i) => `<rect class="inv-hit" x="${x(i) - (L - E - 10) / linhas.length / 2}" y="${T}" width="${(L - E - 10) / linhas.length}" height="${A - T - B}"><title>${esc(l.rotulo)}&#10;Total acumulado: ${esc(fmt(l.acumulado))}&#10;Valor investido: ${esc(fmt(l.investido))}</title></rect>`).join("")}
       <text x="${E}" y="${A - 4}" font-size="11" fill="var(--cor-texto-suave)">${linhas[0].rotulo}</text>
       <text x="${L - 10}" y="${A - 4}" text-anchor="end" font-size="11" fill="var(--cor-texto-suave)">${linhas.at(-1).rotulo}</text></svg></div>`;
 }
@@ -93,10 +94,11 @@ PAGINAS.investimentos = async (el) => {
       ], ["+", "="])}
       ${r.repetido ? `<p class="painel alerta">O orçamento não vai até o fim do período: de ${mesAno(r.repetido)} em diante repeti o último valor preenchido.</p>` : ""}
       <p class="muted">Valores brutos: sem imposto de renda nem inflação.</p>
-      <nav class="abas" role="tablist">${[["grafico", "Gráfico"], ["tabela", "Tabela mês a mês"]].map(([v, t]) => `<button type="button" role="tab" data-ver="${v}" aria-selected="${INVEST.aba === v}">${t}</button>`).join("")}</nav>
+      <div class="abas" role="tablist">${[["grafico", "Gráfico"], ["tabela", "Tabela mês a mês"]].map(([v, t]) => `<button type="button" role="tab" id="invAba-${v}" aria-controls="invPainel" data-ver="${v}" aria-selected="${INVEST.aba === v}">${t}</button>`).join("")}</div>
+      <div id="invPainel" role="tabpanel" aria-labelledby="invAba-${INVEST.aba}">
       ${INVEST.aba === "grafico" ? graficoInvest(linhas) : `<div class="tabela rolagem"><table>
         <thead><tr><th>Mês</th><th class="num">Aporte</th><th class="num">Juros</th><th class="num">Total investido</th><th class="num">Total de juros</th><th class="num">Total acumulado</th></tr></thead>
-        <tbody>${linhas.map((l) => `<tr><td>${l.rotulo}</td><td class="num">${fmt(l.aporte)}</td><td class="num">${fmt(l.juros)}</td><td class="num">${fmt(l.investido)}</td><td class="num">${fmt(l.juros_total)}</td><td class="num">${fmt(l.acumulado)}</td></tr>`).join("")}</tbody></table></div>`}`;
+        <tbody>${linhas.map((l) => `<tr><td>${l.rotulo}</td><td class="num">${fmt(l.aporte)}</td><td class="num">${fmt(l.juros)}</td><td class="num">${fmt(l.investido)}</td><td class="num">${fmt(l.juros_total)}</td><td class="num">${fmt(l.acumulado)}</td></tr>`).join("")}</tbody></table></div>`}</div>`;
   };
 
   const desenhar = () => {
@@ -151,7 +153,7 @@ PAGINAS.investimentos = async (el) => {
   el.onchange = (e) => {
     if (e.target.closest("#compForm")) { Object.assign(COMPARAR, Object.fromEntries(new FormData(e.target.form))); comparar(); return; }
     if (!e.target.closest("#invForm")) return;
-    if (e.target.name === "origem") escolher(e.target.value);
+    if (e.target.name === "origem") redesenhar(() => escolher(e.target.value), () => '#invForm [name="origem"]');
     else if (e.target.name) INVEST[e.target.name] = e.target.value;
   };
   el.onsubmit = async (e) => {
@@ -161,8 +163,10 @@ PAGINAS.investimentos = async (el) => {
       try {
         await api("/api/investimentos/meta", { json: { ...Object.fromEntries(new FormData(e.target)), id: +e.target.dataset.id } });
         ({ itens } = await api("/api/investimentos"));
+        const salvo = editando;
         editando = null;
-        escolher(INVEST.origem);
+        redesenhar(() => escolher(INVEST.origem), () => null);
+        $(`[data-meta="${salvo}"]`, el)?.focus({ preventScroll: true });
       } catch (err) {
         erroNoCampo($("#metaForm", el), err.message, [[/^meta/i, "[name=meta]"], [/já guardado/i, "[name=saldo]"],
           [/prazo/i, "[name^=prazo]"], [/taxa anual ou mensal/i, "[name=tipo]"], [/taxa/i, "[name=taxa]"]]);
@@ -182,9 +186,16 @@ PAGINAS.investimentos = async (el) => {
   };
   el.onclick = (e) => {
     const botao = e.target.closest("[data-meta]");
-    if (botao) { editando = +botao.dataset.meta || null; desenhar(); return; }
+    if (botao) {
+      const antes = editando;
+      editando = +botao.dataset.meta || null;
+      redesenhar(desenhar, () => null);
+      // abre: vai para o campo da meta; fecha: volta ao botão que abriu
+      $(editando ? "#metaForm [name=meta]" : `[data-meta="${antes}"]`, el)?.focus({ preventScroll: true });
+      return;
+    }
     const aba = e.target.closest("[data-ver]");
-    if (aba) { INVEST.aba = aba.dataset.ver; desenharResultado(); return; }
+    if (aba) { INVEST.aba = aba.dataset.ver; desenharResultado(); $(`[data-ver="${INVEST.aba}"]`, el).focus({ preventScroll: true }); return; }
     if (e.target.closest("[data-limpar]")) {
       Object.assign(INVEST, { inicial: "", mensal: "", taxa: "", tipo: "anual", periodo: "12", unidade: "meses" });
       escolher("livre");

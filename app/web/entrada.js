@@ -74,7 +74,7 @@ function telaCodigo(codigo, continuar, titulo = "Guarde o código de recuperaç�
 }
 function dialogoCodigo(codigo, titulo) {
   const dlg = $("#dlgGlobal");
-  dlg.innerHTML = `<div class="dlg-conta">${htmlCodigo(codigo, titulo)}
+  dlg.innerHTML = `<div class="dlg-conta" data-obrigatorio>${htmlCodigo(codigo, titulo)}
       <div class="acoes fim"><button class="primario" id="btFecharCodigo" disabled>Fechar</button></div></div>`;
   ligarCodigo(dlg, codigo);
   $("#guardei", dlg).onchange = (e) => { $("#btFecharCodigo", dlg).disabled = !e.target.checked; };
@@ -207,16 +207,21 @@ function mostrarContaLateral() {
   const c = $("#contaLateral");
   if (!c || !USUARIO) return;
   c.hidden = false;
-  c.innerHTML = `<span class="avatar" aria-hidden="true">${esc(INICIAL(USUARIO.nome))}</span>
-    <span class="quem"><b>${esc(USUARIO.nome)}</b></span>
-    <button type="button" class="mini" id="btSairLateral">Sair</button>`;
-  $("#btSairLateral").onclick = sair;
+  c.innerHTML = `<button type="button" class="chip-btn" id="btChip" popovertarget="menuChip" style="anchor-name: --chip" aria-label="Conta de ${esc(USUARIO.nome)}">
+      <span class="avatar" aria-hidden="true">${esc(INICIAL(USUARIO.nome))}</span>
+      <span class="quem"><b>${esc(USUARIO.nome)}</b><small>${esc(USUARIO.email)}</small></span>
+    </button>
+    <div id="menuChip" class="menu-chip" popover style="position-anchor: --chip">
+      <button type="button" data-chip="senha" popovertarget="menuChip" popovertargetaction="hide">Trocar a minha senha</button>
+      <button type="button" data-chip="sair" popovertarget="menuChip" popovertargetaction="hide">Sair</button>
+    </div>`;
+  c.querySelectorAll("[data-chip]").forEach((b) => b.onclick = () => (b.dataset.chip === "sair" ? sair() : dialogoSenha()));
 }
 
 /** Depois de o dono redefinir a senha: a pessoa escolhe a dela antes de usar o app (não dá para fechar). */
 function dialogoNovaSenha() {
   const dlg = $("#dlgGlobal");
-  dlg.innerHTML = `<form method="dialog" class="dlg-conta" id="formNova" novalidate>
+  dlg.innerHTML = `<form method="dialog" class="dlg-conta" id="formNova" data-obrigatorio novalidate>
       <h2>Escolha a sua senha</h2>
       <p>O dono do app definiu uma senha provisória para você. Escolha agora a sua, que só você conhece.</p>
       ${campoSenha("nvSenha", "Nova senha", "new-password")}
@@ -246,23 +251,6 @@ async function sair() {
   sessionStorage.clear();
   USUARIO = null; // a página recarrega já na tela de entrada
   location.reload();
-}
-
-/** Canto superior direito do Início: nome e e-mail de quem está logado, com menu. */
-function chipUsuario() {
-  if (!USUARIO) return "";
-  return `<div class="chip-usuario">
-    <button type="button" class="chip-btn" id="btChip" popovertarget="menuChip" style="anchor-name: --chip" aria-label="Conta de ${esc(USUARIO.nome)}">
-      <span class="avatar" aria-hidden="true">${esc(INICIAL(USUARIO.nome))}</span>
-      <span class="quem"><b>${esc(USUARIO.nome)}</b><small>${esc(USUARIO.email)}</small></span>
-    </button>
-    <div id="menuChip" class="menu-chip" popover style="position-anchor: --chip">
-      <button type="button" data-chip="senha" popovertarget="menuChip" popovertargetaction="hide">Trocar a minha senha</button>
-      <button type="button" data-chip="sair" popovertarget="menuChip" popovertargetaction="hide">Sair</button>
-    </div></div>`;
-}
-function ligarChip(el) {
-  el.querySelectorAll("[data-chip]").forEach((b) => b.onclick = () => (b.dataset.chip === "sair" ? sair() : dialogoSenha()));
 }
 
 function dialogoSenha() {
@@ -399,7 +387,7 @@ async function painelPessoas(el) {
       <label class="campo">Nome<input id="pnNome" maxlength="60" autocomplete="off"></label>
       <label class="campo">E-mail<input id="pnEmail" type="email" autocomplete="off"></label>
       ${campoSenha("pnSenha", "Senha inicial", "new-password")}
-      <button class="primario" type="submit">Cadastrar</button>
+      <button type="submit">Cadastrar</button>
     </form>
     <p class="muted">Cada pessoa vê só os próprios dados e pode trocar a senha depois de entrar.</p>`;
   ligarVerSenha(caixa);

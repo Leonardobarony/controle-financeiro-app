@@ -20,8 +20,8 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
   dlg.innerHTML = `<div class="dlg-corpo importacao">
     <h2>Fatura · ${esc(nomeCartao)}</h2>
     <div class="abas" role="tablist">
-      <button type="button" role="tab" data-aba="arquivo" aria-selected="true">Importar arquivo</button>
-      <button type="button" role="tab" data-aba="manual" aria-selected="false">Digitar à mão</button>
+      <button type="button" role="tab" data-aba="arquivo" aria-controls="abaArquivo" aria-selected="true">Importar arquivo</button>
+      <button type="button" role="tab" data-aba="manual" aria-controls="abaManual" aria-selected="false">Digitar à mão</button>
     </div>
     <div id="abaArquivo" role="tabpanel">
     <p class="muted">Arquivo CSV ou Excel baixado do banco. Se o banco não gera, preencha o nosso modelo (aceita vários meses de uma vez) ou use "Digitar à mão".</p>
@@ -141,8 +141,26 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       st.leitura = null;
       $("#impMapa", dlg).innerHTML = $("#impPrevia", dlg).innerHTML = "";
       $("#impVer", dlg).disabled = $("#impOk", dlg).disabled = true;
-      avisar(e.message, true);
+      erroNoCampo(dlg, e.message, [[/./, "#impArq"]]);
     }
+  }
+
+  // a prévia é redesenhada a cada marcação: devolve o foco ao mesmo controle
+  function focoDaPrevia() {
+    const a = document.activeElement;
+    if (!a || !$("#impPrevia", dlg).contains(a)) return null;
+    if (a.dataset.idx !== undefined) return `[data-idx="${a.dataset.idx}"]`;
+    if (a.dataset.cat !== undefined) return `[data-cat="${a.dataset.cat}"]`;
+    return a.name === "modoFatura" ? `[name=modoFatura][value="${a.value}"]` : null;
+  }
+  const voltarFoco = (seletor) => seletor && $(seletor, $("#impPrevia", dlg))?.focus({ preventScroll: true });
+  function erroNaPrevia(msg) {
+    const alvo = $("#impPrevia", dlg);
+    $(".erro-previa", alvo)?.remove();
+    const p = Object.assign(document.createElement("p"), { className: "painel alerta erro-previa", textContent: msg });
+    p.setAttribute("role", "alert");
+    alvo.append(p);
+    p.scrollIntoView({ block: "nearest" });
   }
 
   const mesCurto = (f) => `${String(f.mes).padStart(2, "0")}/${f.ano}`;
@@ -233,7 +251,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
 
   async function verModelo() {
     try {
-      const y = rolagem();
+      const y = rolagem(), foco = focoDaPrevia();
       const p = await api("/api/fatura_import/previa", { json: corpo() });
       if (p.erros.length) { // um erro que seja bloqueia a carga inteira
         $("#impOk", dlg).disabled = true;
@@ -263,8 +281,9 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       };
       rolarPara(y);
       conferirTotal();
+      voltarFoco(foco);
       $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras && !p.fixas_futuras;
-    } catch (e) { avisar(e.message, true); }
+    } catch (e) { erroNaPrevia(e.message); }
   }
 
   function escolherModo(e) {
@@ -287,7 +306,7 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
 
   async function verPrevia() {
     try {
-      const y = rolagem();
+      const y = rolagem(), foco = focoDaPrevia();
       const p = await api("/api/fatura_import/previa", { json: corpo() });
       if (st.primeiraPrevia) { p.linhas.filter((l) => l.status === "excluida").forEach((l) => st.excluir.add(l.idx)); st.primeiraPrevia = false; }
       $("#impPrevia", dlg).innerHTML = `
@@ -311,8 +330,9 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
       };
       rolarPara(y);
       conferirTotal();
+      voltarFoco(foco);
       $("#impOk", dlg).disabled = !p.novas && !p.parcelas_futuras;
-    } catch (e) { avisar(e.message, true); }
+    } catch (e) { erroNaPrevia(e.message); }
   }
   $("#impVer", dlg).onclick = verPrevia;
   $("#impOk", dlg).onclick = async () => {
@@ -323,6 +343,6 @@ async function abrirImportacao(cartaoId, nomeCartao, aoTerminar) {
         : `${r.novas} compras importadas${r.parcelas_futuras ? ` e ${r.parcelas_futuras} parcelas nos meses seguintes` : ""}. Fatura: ${fmt(r.total_fatura_depois)}.`);
       gravou = true;
       dlg.close();
-    } catch (e) { avisar(e.message, true); }
+    } catch (e) { erroNaPrevia(e.message); }
   };
 }

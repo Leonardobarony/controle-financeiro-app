@@ -182,7 +182,7 @@
   <table><tr><th>Base</th><th>De onde vêm os números</th></tr>
     <tr><td><b>Previsto</b></td><td>O seu orçamento. Cada item entra onde é pago: no cartão vai para <i>Faturas</i> daquele cartão; fora do cartão, para <i>Consumo (conta)</i> ou <i>Investimentos</i>.</td></tr>
     <tr><td><b>Realizado</b></td><td>O que o app sabe que aconteceu: receitas marcadas como recebidas e contas pagas no Controle Semanal (item fora do Controle Semanal e fora do cartão só tem os lançamentos semanais antigos), mais as faturas dos cartões pelo mês de vencimento. <b>Só aparece o que foi marcado como pago</b>; item pago no cartão não soma por item, porque já está na fatura.</td></tr></table>
-  <p>O período vai de janeiro do ano passado até dezembro de daqui a dois anos. <b>Meses sem nenhum dado não aparecem</b>. Filtros: <b>Ano</b>, <b>Mês</b>, <b>Categoria</b> e <b>Limpar filtros</b> (só desta tela). O <b>Ano</b> abre no ano atual; se ele não tem dados, no próximo ano que tem. Escolher <i>Todos</i> mostra todos os anos até fechar o app, e <b>Limpar filtros</b> volta ao ano de abertura. A barra de filtros fica fixa ao rolar e inclui o seletor <b>Previsto / Realizado</b>, que mantém você no mesmo ponto da página. Clicar num mês da régua ou do gráfico também filtra. A régua só aparece quando há valores no período, e o mês com cartão a partir de 90% do limite mostra <b>≥ 90%</b>.</p>
+  <p>O período vai de janeiro do ano passado até dezembro de daqui a dois anos. <b>Meses sem nenhum dado não aparecem</b>. Filtros: <b>Ano</b>, <b>Mês</b>, <b>Categoria</b> e <b>Limpar filtros</b> (só desta tela). <b>Ir para</b> leva direto a uma seção da tela, e <b>Exportar para Excel</b> fica ao lado do título. O <b>Ano</b> abre no ano atual; se ele não tem dados, no próximo ano que tem. Escolher <i>Todos</i> mostra todos os anos até fechar o app, e <b>Limpar filtros</b> volta ao ano de abertura. A barra de filtros fica fixa ao rolar e inclui o seletor <b>Previsto / Realizado</b>, que mantém você no mesmo ponto da página. Clicar num mês da régua ou do gráfico também filtra. A régua só aparece quando há valores no período, e o mês com cartão a partir de 90% do limite mostra <b>≥ 90%</b>.</p>
   <h3>Análise geral</h3>
   <ul>
     <li>Faixa do topo: <b>Receita − Despesa = Resultado</b>, e ao lado a Taxa de poupança = (receita − consumo − faturas) ÷ receita. Sem dados no filtro, a tela diz o que preencher.</li>
@@ -210,7 +210,7 @@
 
 <section id="investimentos">
   <h2>Investimentos</h2>
-  <p>Mostra quanto você terá no fim de um período, com juros compostos: <b>valor total final</b>, <b>valor total investido</b> e <b>total em juros</b>, com gráfico e tabela mês a mês.</p>
+  <p>Mostra quanto você terá no fim de um período, com juros compostos: <b>valor total final</b>, <b>valor total investido</b> e <b>total em juros</b>, com gráfico e tabela mês a mês. Passe o mouse no gráfico para ver os valores de cada mês.</p>
   <ul>
     <li><b>Partir de: Simulação livre</b>: você digita o valor inicial, o valor mensal, a taxa de juros (<b>ao ano</b> ou <b>ao mês</b>) e o período (meses ou anos). Nada é guardado.</li>
     <li><b>Partir de um item</b> (ou de <b>Todos os investimentos do orçamento</b>): o valor de cada mês vem do <a href="#orcamento">Orçamento anual</a>. Começa no mês atual, ou em janeiro do primeiro ano do orçamento se ele ainda não começou.</li>
@@ -245,6 +245,7 @@
     <tr><td>Fech. / Venc. (dia de fechamento e de vencimento)</td><td>3 / 10 (compras até o dia 3 entram na fatura que vence no dia 10)</td></tr>
 
     <tr><td>Limite</td><td>Em reais, digitado por você (opcional)</td></tr></table>
+  <p>Na tela Cartões, abaixo de cada nome aparece a próxima fatura em aberto e quanto ela usa do limite.</p>
   <p>Clique em <b>Lançar fatura</b> no cartão. Há três jeitos, e eles podem ser misturados.</p>
 
   <h3>1. Importar o arquivo do banco (CSV ou XLSX)</h3>
@@ -374,7 +375,7 @@
   <ul>
     <li><b>Primeira abertura</b>: informe o <b>nome</b>, o <b>e-mail</b> e uma <b>senha</b> (pelo menos 8 caracteres). Você vira o <b>dono</b> do app, e os dados que já estavam nele passam para a sua conta. O app continua funcionando sem internet, e o e-mail só identifica você (não é verificado).</li>
     <li><b>Entrar</b>: com uma só conta, o app já mostra o seu nome e pede só a senha. Com mais de uma, aparece <i>Quem está usando?</i>: escolha a sua conta e digite a senha. Quem entrou por último vem primeiro. O link <i>Entrar como outra pessoa</i> volta à lista.</li>
-    <li><b>Quem está logado</b> aparece no canto superior direito do Início (nome e e-mail) e no rodapé do menu. Clique nele para <i>Trocar a minha senha</i> ou <i>Sair</i>.</li>
+    <li><b>Quem está logado</b> aparece no rodapé do menu (nome e e-mail). Clique ali para <i>Trocar a minha senha</i> ou <i>Sair</i>.</li>
     <li><b>Cadastrar outra pessoa</b> (só o dono): em Configurações &gt; Pessoas, informe nome, e-mail e uma senha inicial, que a pessoa pode trocar depois de entrar. Cada pessoa vê só o próprio orçamento, faturas e backups.</li>
     <li><b>Excluir uma conta</b>: o dono exclui a de outra pessoa (botão <i>Excluir</i> em Pessoas), e cada pessoa pode excluir a própria (Configurações &gt; Sua conta). O app pede a sua senha e o e-mail da conta digitado. Os dados não são apagados na hora: a pasta vai para <code>usuarios_excluidos</code>, dentro da pasta de dados do app, e o dono pode recuperá-la ou apagá-la por lá. A conta do dono não pode ser excluída.</li>
     <li><b>Senha errada</b>: depois de 5 erros seguidos, a conta espera 30 segundos, e cada erro a mais dobra a espera (até 15 minutos). As outras contas não são afetadas, e fechar o app não zera a contagem.</li>

@@ -184,3 +184,25 @@ function erroNoCampo(raiz, msg, regras) {
   ["input", "change"].forEach((e) => campo.addEventListener(e, campo.limparErro));
   campo.focus();
 }
+
+// Todo diálogo de #dlgGlobal ganha o título ligado e um × no canto (menos o que é obrigatório responder).
+new MutationObserver(() => {
+  const dlg = $("#dlgGlobal"), titulo = $("h1, h2", dlg);
+  if (!titulo) return;
+  titulo.id ||= "dlgTitulo";
+  dlg.setAttribute("aria-labelledby", titulo.id);
+  const obrigatorio = $("[data-obrigatorio]", dlg), x = $(".dlg-x", dlg);
+  if (obrigatorio) x?.remove();
+  else if (!x) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "dlg-x", textContent: "×", onclick: () => dlg.close() });
+    b.setAttribute("aria-label", "Fechar");
+    dlg.append(b);
+  }
+}).observe($("#dlgGlobal"), { childList: true, subtree: true });
+
+// Um quadro da tela não carregou: diz o motivo no lugar dele e oferece tentar de novo.
+function falhaDeQuadro(alvo, msg, tentar) {
+  if (!alvo) return;
+  alvo.innerHTML = `<p class="neg" role="alert">${esc(msg)}</p><button type="button">Tentar de novo</button>`;
+  alvo.querySelector("button").onclick = tentar;
+}

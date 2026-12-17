@@ -118,7 +118,7 @@ PAGINAS.cartoes = async (el) => {
   const linha = (c) => `
     <tbody data-id="${c.id ?? ""}"><tr${c.id ? "" : ' class="cartao-novo"'}>
       <td><input name="ativo" type="checkbox" role="switch" class="chave" aria-label="${c.id ? `Cartão ${esc(c.nome)} ativo` : "Cartão novo ativo"}" ${c.ativo !== 0 ? "checked" : ""}></td>
-      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" aria-label="${rotulo(c, "Nome")}"></td>
+      <td><input name="nome" value="${esc(c.nome)}" placeholder="Nome do cartão" aria-label="${rotulo(c, "Nome")}">${c.id && c.ativo ? `<small class="uso-cartao" data-uso="${c.id}" data-limite="${c.limite_cents || 0}"></small>` : ""}</td>
       <td><input name="dia_fechamento" aria-label="${rotulo(c, "Dia de fechamento")}" type="number" min="1" max="31" value="${c.dia_fechamento ?? ""}"></td>
       <td><input name="dia_vencimento" aria-label="${rotulo(c, "Dia de vencimento")}" type="number" min="1" max="31" value="${c.dia_vencimento ?? ""}"></td>
       <td><input name="limite" aria-label="${rotulo(c, "Limite em reais")}" value="${c.limite_cents ? (c.limite_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : ""}" placeholder="digite" title="Limite do cartão, em reais"></td>
@@ -137,6 +137,15 @@ PAGINAS.cartoes = async (el) => {
     </table></div>
     <p class="muted">A última linha em branco serve para cadastrar um cartão novo. As faturas vêm do arquivo do banco
       (ou das compras digitadas) em Lançar fatura. Para só esconder um cartão sem perder o histórico, desligue "Ativo" e salve, em vez de excluir.</p>`;
+  // fatura sugerida (a próxima em aberto) e quanto ela usa do limite; chega depois da tela
+  el.querySelectorAll("[data-uso]").forEach(async (alvo) => {
+    try {
+      const f = await api(`/api/compras/manual?cartao_id=${alvo.dataset.uso}`);
+      const total = f.compras.reduce((t, c) => t + c.valor_cents, 0), limite = +alvo.dataset.limite;
+      alvo.textContent = `Fatura de ${NOMES_MES[f.mes - 1].slice(0, 3).toLowerCase()}/${f.ano}: ${total ? fmt(total) : "sem compras"}`
+        + (limite && total ? ` · ${Math.round(total * 100 / limite)}% do limite` : "");
+    } catch { /* a linha continua sem o resumo */ }
+  });
   // "Salvar" só vale (e só fica dourado) na linha que mudou
   const campos = (tb) => [...tb.querySelectorAll("input[name]")];
   const mudou = (tb) => campos(tb).some((i) => (i.type === "checkbox" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue));
@@ -408,7 +417,12 @@ PAGINAS.importar = async (el) => {
       const r = await api("/api/revisao/salvar", { json: { itens } });
       avisar(`${plural(r.salvos, "item salvo", "itens salvos")}.`);
       abrir();
-    } catch (e) { avisar(e.message, true); }
+    } catch (e) {
+      // o item citado na mensagem; sem nome, o primeiro que está sem escolha
+      const linhas = [...el.querySelectorAll("tr[data-id]")];
+      const citado = linhas.find((tr) => e.message.includes(`"${tr.cells[0].textContent}"`)) || linhas.find((tr) => !tr.querySelector("select").value);
+      erroNoCampo(el, e.message, [[/./, citado?.querySelector("select")]]);
+    }
   };
 };
 

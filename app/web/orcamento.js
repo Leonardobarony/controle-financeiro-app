@@ -469,6 +469,8 @@ function abrirEditor(el, it, grupoNovo) {
     dlg.querySelectorAll("[data-painel]").forEach((s) => (s.hidden = s.dataset.painel !== aba));
   };
   dlg.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => mostrarAba(b.dataset.aba)));
+  dlg.querySelectorAll("[data-painel]").forEach((p) => { p.id = `aba-${p.dataset.painel}`; p.setAttribute("role", "tabpanel"); });
+  dlg.querySelectorAll('[role="tab"]').forEach((b) => b.setAttribute("aria-controls", `aba-${b.dataset.aba}`));
 
   // o erro fica no rodapé e o campo a que ele se refere é marcado e recebe o foco
   const limparErro = () => {

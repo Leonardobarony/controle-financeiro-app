@@ -699,7 +699,6 @@ body.sem-entrada .lateral, body.sem-entrada main { visibility: hidden; }
 .quem { display: flex; flex-direction: column; min-width: 0; text-align: left; line-height: 1.25; }
 .quem b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quem small { color: var(--cor-texto-suave); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cabecalho > .chip-usuario { align-self: flex-start; flex: none; }
 .chip-btn { display: flex; align-items: center; gap: 10px; min-height: 44px; max-width: 280px; padding: 4px 12px 4px 6px;
   background: var(--cor-superficie); border: 1px solid var(--cor-linha); border-radius: 999px; color: var(--cor-texto); }
 .chip-btn:hover { background: var(--cor-superficie-2); border-color: var(--cor-linha-forte); }
@@ -773,3 +772,24 @@ main[data-pag="ajuda"] { padding-bottom: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; } }
+
+/* diálogo: × no canto e, na fatura, tamanho fixo ao trocar de aba */
+#dlgGlobal h2 { padding-right: 40px; }
+.dlg-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; font-size: 20px; line-height: 1; color: var(--cor-texto-suave); }
+#dlgGlobal:has(#abaManual) { width: min(1040px, 96vw); height: min(680px, 92vh); }
+.uso-cartao { display: block; margin-top: 4px; font-size: 12px; color: var(--cor-texto-suave); white-space: nowrap; }
+.sync:has(> #filtroGlobal[hidden]) { display: none; }
+.lateral .conta .chip-btn { width: 100%; max-width: none; background: transparent; border-color: transparent; color: var(--cor-sobre-marca); text-align: left; }
+.lateral .conta .chip-btn:hover { background: var(--cor-sobre-marca-hover); border-color: var(--cor-sobre-marca-linha); }
+.lateral .conta .quem small { color: var(--cor-sobre-marca-suave); }
+.lateral .conta .menu-chip { position-area: top span-right; }
+.grade-inicio { align-items: start; }
+.cor-s1 { color: var(--cor-serie-1); }
+.cor-s2 { color: var(--cor-serie-2); }
+.inv-hit { fill: transparent; }
+.inv-hit:hover { fill: var(--cor-texto); opacity: .08; }
+#anCorpo h2 { scroll-margin-top: 70px; }
+.filtros-an { gap: 8px 10px; }
+#anChips { margin-bottom: 10px; }
+#anChips:empty { display: none; }
+#anIr { max-width: 150px; }

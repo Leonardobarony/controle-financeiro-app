@@ -12,7 +12,7 @@ async function painelCategorias(el) {
     </tbody></table></div>` : '<p class="muted">Nenhuma categoria ainda.</p>'}
     <form class="linha-campos" id="formCategoria" novalidate>
       <label class="campo">Nova categoria<input id="catNome" maxlength="40" autocomplete="off"></label>
-      <button class="primario" type="submit">Criar</button>
+      <button type="submit">Criar</button>
     </form>`;
   const recarregar = () => painelCategorias(el).catch((er) => avisar(er.message, true));
   $("#formCategoria", caixa).onsubmit = async (ev) => {

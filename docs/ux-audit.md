@@ -213,9 +213,9 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 | Severidade | Antes | Resolvidos | Em parte | Pendentes |
 |---|---|---|---|---|
 | Crítico | 1 | 1 | 0 | 0 |
-| Alto | 8 | 6 | 2 | 0 |
-| Médio | 14 | 5 | 5 | 4 |
-| Baixo | 8 | 4 | 1 | 3 |
+| Alto | 8 | 8 | 0 | 0 |
+| Médio | 14 | 14 | 0 | 0 |
+| Baixo | 8 | 8 | 0 | 0 |
 
 | Medida | Antes | Depois |
 |---|---|---|
@@ -228,24 +228,16 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 
 ## Situação por item
 
-**Resolvidos:** C1, A2, A4, A5, A6, A8, A3, M1, M4, M8, M11, M14, B4, B5, B6, B8.
+**Resolvidos:** todos (C1, A1–A8, M1–M14, B1–B8).
 
-**Em parte:**
-- **A1** foco mantido no Controle Semanal e no Início; prévia da fatura e Investimentos não foram revistos.
-- **A7** erro junto do campo nos formulários; importação de fatura por arquivo, revisão das formas de
-  pagamento e restauração de backup seguem com o aviso no canto.
-- **M2** estados vazios das Análises; Início não foi revisto.
-- **M3** há "Tentar de novo" e mensagem em português; não foi simulado em todas as telas.
-- **M9** Cartões não mostra botão dourado parado; Configurações ainda tem 3.
-- **M10** dá para ver a linha alterada; uso do limite e próxima fatura não aparecem.
-- **M12** setas trocam de aba; faltam `aria-controls` e `tabpanel`.
-- **B7** cores e medidas em variáveis; ainda há estilos inline (Análises, principalmente).
-
-**Pendentes:**
-- **M5** filtros das Análises ainda ocupam duas linhas.
-- **M6** Análises longa e sem índice.
-- **M7** gráficos: contraste das barras não revisto, Investimentos sem valor ao passar o mouse.
-- **M13** diálogo de fatura sem × no topo e sem título ligado.
-- **B1** sobretítulos das telas não revistos.
-- **B2** itens de Dados e Sistema do menu sem ícone.
-- **B3** conta repetida no Início e no menu.
+Fechados na última rodada:
+- **A1** foco mantido também na prévia da fatura e em Investimentos.
+- **A7** erro perto do campo na fatura por arquivo, na revisão de pagamentos e na restauração. Na revisão,
+  quando a mensagem não permite identificar o item, continua o aviso no canto.
+- **M2** Início sem cartão mostra o caminho para cadastrar.
+- **M3** falha de carga simulada nas telas que buscam dados; Assistente e Configurações ganharam "Tentar de novo".
+- **M5, M6** filtros das Análises em uma linha e "Ir para" uma seção.
+- **M7** contraste das barras já atendia (3:1 ou mais); Investimentos mostra valores ao passar o mouse.
+- **M9, M10, M12, M13** sem botão dourado parado, uso do limite em Cartões, abas ligadas aos painéis, × e título nos diálogos.
+- **B1, B7** sobretítulos já não existiam; os estilos inline que restam dependem dos dados.
+- **B2, B3** ícones no menu e conta só no rodapé.

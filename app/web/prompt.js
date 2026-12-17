@@ -33,7 +33,7 @@ PAGINAS.prompt = async (el) => {
       $("#pmtTexto", el).value = atual.texto;
       $("#pmtAviso", el).hidden = !atual.mudou;
       $("#pmtInfo", el).textContent = `${plural(atual.categorias.length, "categoria", "categorias")} no texto.`;
-    } catch (e) { avisar(e.message, true); }
+    } catch (e) { falhaDeQuadro($("#pmtInfo", el), e.message, carregar); }
   }
   sel.onchange = carregar;
   await carregar();

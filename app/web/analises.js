@@ -83,25 +83,26 @@ PAGINAS.analises = async (el) => {
   el.innerHTML = `
     <div class="cabecalho">
       <div><h1>Análises</h1><p class="sub">De ${rotML(AN.dados.periodo.inicio)} a ${rotML(AN.dados.periodo.fim)} · base <b>${base === "previsto" ? "Previsto (orçamento)" : "Realizado"}</b></p></div>
+      <div class="acoes"><button id="anExportar">Exportar para Excel</button></div>
     </div>
-    <nav class="abas" role="tablist">
-      <button role="tab" data-aba="geral" aria-selected="${AN.aba === "geral"}">Análise geral</button>
-      <button role="tab" data-aba="cartoes" aria-selected="${AN.aba === "cartoes"}">Cartões</button>
-    </nav>
+    <div class="abas" role="tablist">
+      <button role="tab" id="anAba-geral" aria-controls="anCorpo" data-aba="geral" aria-selected="${AN.aba === "geral"}">Análise geral</button>
+      <button role="tab" id="anAba-cartoes" aria-controls="anCorpo" data-aba="cartoes" aria-selected="${AN.aba === "cartoes"}">Cartões</button>
+    </div>
     <div class="filtros-an">
       <label>Ano <select id="anAno"></select></label>
       <label>Mês <select id="anMesN"></select></label>
       <label>Categoria <select id="anCat"></select></label>
-      <div class="chips" id="anChips"></div>
       <button id="anLimpar">Limpar filtros</button>
       <div class="seg empurra" role="group" aria-label="Base dos números">
         <button data-base="previsto" aria-pressed="${base === "previsto"}" title="O seu orçamento">Previsto</button>
         <button data-base="realizado" aria-pressed="${base === "realizado"}" title="O que foi recebido e pago no app, mais as faturas">Realizado</button>
       </div>
-      <button id="anExportar">Exportar para Excel</button>
+      <label>Ir para <select id="anIr"></select></label>
     </div>
+    <div class="chips" id="anChips"></div>
     <section class="regua-box"><div class="regua-cab"><b id="reguaTit"></b> <span class="muted" id="reguaSub"></span></div><div class="regua" id="anRegua"></div></section>
-    <div id="anCorpo"></div>`;
+    <div id="anCorpo" role="tabpanel" aria-labelledby="anAba-${AN.aba}"></div>`;
   // trocar a base redesenha a tela inteira: guarda onde a página estava para voltar ao mesmo ponto
   el.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => { AN.rolagem = document.querySelector("main").scrollTop; ir({ base: b.dataset.base }); }));
   el.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => { AN.aba = b.dataset.aba; ir({ aba: AN.aba }); }));
@@ -125,6 +126,11 @@ PAGINAS.analises = async (el) => {
     const r = e.target.closest("[data-mes]");
     if (r && r.closest("svg")) { fixarMes(AN.mes === r.dataset.mes ? "" : r.dataset.mes); desenharAN(el); }
   });
+  $("#anIr", el).onchange = (e) => {
+    const h = el.querySelectorAll("#anCorpo h2")[e.target.value];
+    if (h) { h.tabIndex = -1; h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); }
+    e.target.value = "";
+  };
   desenharAN(el);
   if (AN.rolagem != null) { document.querySelector("main").scrollTop = AN.rolagem; AN.rolagem = null; }
 };
@@ -150,6 +156,9 @@ function desenharAN(el) {
   const corpo = $("#anCorpo", el);
   if (AN.aba === "cartoes") corpo.innerHTML = abaCartoes(D);
   else corpo.innerHTML = abaGeral(D);
+  const secoes = [...corpo.querySelectorAll("h2")];
+  $("#anIr", el).innerHTML = '<option value="">seção…</option>' + secoes.map((h, i) => `<option value="${i}">${esc(h.textContent)}</option>`).join("");
+  $("#anIr", el).closest("label").hidden = secoes.length < 2;
   if (AN.aba === "geral") {
     corpo.querySelectorAll("[data-item]").forEach((r) => {
       r.onclick = () => detalheItem(corpo, r.dataset.item);
