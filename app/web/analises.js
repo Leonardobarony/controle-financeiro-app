@@ -430,9 +430,12 @@ function tabelaOrcCategorias(D) {
   if (!l.length) return '<p class="muted">Nada orçado nem pago por categoria neste período. Ligue os itens a categorias ao editá-los no Orçamento anual.</p>';
   const icone = (u) => (u === null ? "" : u > 100 ? '<span class="neg">✗</span>' : u > 80 ? '<span class="alerta-txt">!</span>' : '<span class="ok-txt">✓</span>');
   const to = somaA(l, (k) => k.o), tp = somaA(l, (k) => k.p);
-  return `<table><thead><tr><th>Categoria</th><th class="num">Orçado</th><th class="num">Realizado</th><th>Uso</th><th class="num">%</th></tr></thead>
+  const fora = l.filter((k) => !k.o && k.p > 0);
+  const aviso = fora.length ? `<p class="alerta-txt" role="status">! ${plural(fora.length, "categoria com gasto e sem orçamento", "categorias com gasto e sem orçamento")}: ${fmt(somaA(fora, (k) => k.p))}. Clique na linha para ver os lançamentos.</p>` : "";
+  const uso = (k) => (!k.o && k.p > 0 ? '<span class="etiqueta sug">sem orçamento</span>' : `${icone(k.u)} ${pctBR(k.u)}`);
+  return `${aviso}<table><thead><tr><th>Categoria</th><th class="num">Orçado</th><th class="num">Realizado</th><th>Uso</th><th class="num">%</th></tr></thead>
     <tbody>${l.map((k) => `<tr data-cat="${esc(k.c)}" class="clicavel"><td>${esc(k.c)}</td><td class="num">${fmt(k.o)}</td><td class="num">${fmt(k.p)}</td>
-      <td class="col-barra">${barra(k.u, k.u > 100 ? "100" : k.u > 80 ? "80" : null)}</td><td class="num ${k.u > 100 ? "neg" : ""}">${icone(k.u)} ${pctBR(k.u)}</td></tr>`).join("")}</tbody>
+      <td class="col-barra">${barra(k.u, k.u > 100 ? "100" : k.u > 80 ? "80" : null)}</td><td class="num ${k.u > 100 ? "neg" : ""}">${uso(k)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td><b>Total</b></td><td class="num"><b>${fmt(to)}</b></td><td class="num"><b>${fmt(tp)}</b></td><td></td><td class="num"><b>${pctBR(to ? tp * 100 / to : null)}</b></td></tr></tfoot></table>`;
 }
 

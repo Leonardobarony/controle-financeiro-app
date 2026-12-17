@@ -4,6 +4,10 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-17
 
+### Análises: gasto sem orçamento
+- Em **Orçamento × realizado**, categoria com gasto e nada orçado ganha a etiqueta **sem orçamento**, e um
+  aviso acima da tabela mostra quantas são e quanto somam.
+
 ### Visual novo e tema escuro
 - **Tema claro ou escuro** em Configurações > Aparência, salvo na conta. A Ajuda acompanha.
 - As telas de resumo trocaram os cartões de totais por uma **faixa** que mostra a conta (receitas − pagamentos

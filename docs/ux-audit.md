@@ -214,7 +214,7 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 |---|---|---|---|---|
 | Crítico | 1 | 1 | 0 | 0 |
 | Alto | 8 | 5 | 3 | 0 |
-| Médio | 14 | 4 | 5 | 5 |
+| Médio | 14 | 5 | 5 | 4 |
 | Baixo | 8 | 4 | 1 | 3 |
 
 | Medida | Antes | Depois |
@@ -228,7 +228,7 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 
 ## Situação por item
 
-**Resolvidos:** C1, A2, A4, A5, A8, A3, M1, M4, M8, M11, B4, B5, B6, B8.
+**Resolvidos:** C1, A2, A4, A5, A8, A3, M1, M4, M8, M11, M14, B4, B5, B6, B8.
 
 **Em parte:**
 - **A1** foco mantido no Controle Semanal e no Início; prévia da fatura e Investimentos não foram revistos.
@@ -246,7 +246,6 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 - **M6** Análises longa e sem índice.
 - **M7** gráficos: contraste das barras não revisto, Investimentos sem valor ao passar o mouse.
 - **M13** diálogo de fatura sem × no topo e sem título ligado.
-- **M14** categoria com gasto e sem orçamento segue sem alerta.
 - **B1** sobretítulos das telas não revistos.
 - **B2** itens de Dados e Sistema do menu sem ícone.
 - **B3** conta repetida no Início e no menu.
