@@ -3,7 +3,9 @@ from datetime import date
 
 import pytest
 
+from app import api_importar_fatura  # noqa: F401  (registra as rotas)
 from app import faturas, mes as m
+from app.api import ROTAS, ErroUsuario
 from tests.test_orcamento import novo_item
 
 
@@ -77,3 +79,13 @@ def test_migracao_tira_o_organizze_dos_cartoes_e_faturas(tmp_path):
     assert con.execute("SELECT fonte, organizze_id FROM cartoes").fetchone()[:] == ("importacao", None)
     assert con.execute("SELECT fonte, total_cents FROM faturas").fetchone()[:] == ("importacao", 100)
     assert con.execute("SELECT COUNT(*) FROM config WHERE chave = 'organizze_ultima'").fetchone()[0] == 0
+
+
+def test_rota_das_compras_da_fatura(con, cartoes):
+    """O clique no nome do cartão, no Controle Semanal, chama GET /api/fatura."""
+    ver = ROTAS[("GET", "/api/fatura")]
+    det = ver(con, {"cartao_id": str(cartoes["alfa"]), "ano": "2030", "mes": "3"}, None)
+    assert det["fatura"]["total_cents"] == 35000
+    assert [g["categoria"] for g in det["categorias"]] == ["Mercado", "Compras"]
+    with pytest.raises(ErroUsuario):
+        ver(con, {"cartao_id": str(cartoes["alfa"]), "ano": "2030", "mes": "13"}, None)

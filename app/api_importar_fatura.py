@@ -134,6 +134,13 @@ def baixar_modelo(con, params, c):
     return {"arquivo": str(destino)}
 
 
+@rota("GET", "/api/fatura")
+def ver_fatura(con, params, c):
+    """Compras de uma fatura, por categoria: o clique no cartão do Controle Semanal."""
+    p = params or {}
+    return faturas.compras_da_fatura(con, _cartao(con, p)["id"], _int(p.get("ano"), "Ano"), _mes(p.get("mes")))
+
+
 @rota("GET", "/api/compras/manual")
 def manual(con, params, c):
     p = params or {}
