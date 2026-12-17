@@ -413,6 +413,8 @@ async function painelPessoas(el) {
       await api("/api/usuarios/cadastrar", { json: { nome: $("#pnNome", caixa).value, email: $("#pnEmail", caixa).value, senha: $("#pnSenha", caixa).value } });
       avisar("Pessoa cadastrada.");
       painelPessoas(el);
-    } catch (e) { avisar(e.message, true); }
+    } catch (e) {
+      erroNoCampo(caixa, e.message, [[/nome da pessoa/i, "#pnNome"], [/e-mail/i, "#pnEmail"], [/senha/i, "#pnSenha"]]);
+    }
   };
 }

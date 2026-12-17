@@ -4,6 +4,10 @@ Resumo das mudanças do Controle Financeiro, mais recente no topo. Atualizado a 
 
 ## 2026-12-17
 
+### Erros junto do campo
+- Em Cartões, Categorias, Pessoas, pastas de backup, Investimentos, compras digitadas, Controle Semanal e
+  Importar planilha, o erro aparece embaixo do campo, que fica marcado e recebe o cursor.
+
 ### Análises: gasto sem orçamento
 - Em **Orçamento × realizado**, categoria com gasto e nada orçado ganha a etiqueta **sem orçamento**, e um
   aviso acima da tabela mostra quantas são e quanto somam.

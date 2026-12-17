@@ -65,11 +65,11 @@ PAGINAS.config = async (el) => {
     $("#btEscolherRest", el).onclick = () => escolher("#pastaRest");
     $("#btSalvarExtra", el).onclick = async () => {
       try { await api("/api/backup_extra/pasta", { json: { caminho: $("#pastaExtra", el).value } }); avisar("Pasta de backup extra salva."); abrir(); }
-      catch (e) { avisar(e.message, true); }
+      catch (e) { erroNoCampo(el, e.message, [[/pasta/i, "#pastaExtra"]]); }
     };
     $("#btAgoraExtra", el).onclick = async () => {
       try { await api("/api/backup_extra/agora", { json: {} }); avisar("Backup feito."); abrir(); }
-      catch (e) { avisar(e.message, true); }
+      catch (e) { erroNoCampo(el, e.message, [[/pasta/i, "#pastaExtra"]]); }
     };
     $("#btListarRest", el).onclick = async () => {
       try {
@@ -89,7 +89,7 @@ PAGINAS.config = async (el) => {
             setTimeout(() => location.reload(), 800);
           } catch (e) { avisar(e.message, true); }
         });
-      } catch (e) { avisar(e.message, true); }
+      } catch (e) { erroNoCampo(el, e.message, [[/pasta/i, "#pastaRest"]]); }
     };
     $("#btPastaBk", el).onclick = () => api("/api/abrir_pasta", { json: { qual: "backups" } }).catch((e) => avisar(e.message, true));
     $("#btExportar", el).onclick = async () => {

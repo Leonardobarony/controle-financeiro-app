@@ -233,7 +233,8 @@ código. A janela pywebview e o leitor de tela continuam sem teste.
 **Em parte:**
 - **A1** foco mantido no Controle Semanal e no Início; prévia da fatura e Investimentos não foram revistos.
 - **A6** a grade ganhou altura, mas em 1360 px ainda rola para ver Set–Dez e Total.
-- **A7** erro junto do campo só no item do Orçamento; os outros formulários seguem com o aviso no canto.
+- **A7** erro junto do campo nos formulários; importação de fatura por arquivo, revisão das formas de
+  pagamento e restauração de backup seguem com o aviso no canto.
 - **M2** estados vazios das Análises; Início não foi revisto.
 - **M3** há "Tentar de novo" e mensagem em português; não foi simulado em todas as telas.
 - **M9** Cartões não mostra botão dourado parado; Configurações ainda tem 3.

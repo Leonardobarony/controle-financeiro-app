@@ -123,7 +123,14 @@ function montarManual(box, dlg, cartaoId, aoGravar) {
       aoGravar();
       avisar(mensagem(r));
       return true;
-    } catch (e) { avisar(e.message, true); return false; }
+    } catch (e) {
+      // "Linha N: ..." aponta a linha nova; sem isso, é a compra em edição
+      const n = /^Linha (\d+)/.exec(e.message);
+      erroNoCampo($(n ? `tr[data-nova="${n[1] - 1}"]` : "tr.m-editando", box), e.message,
+        [[/(^|: )categoria/i, "[name=categoria]"], [/(^|: )data/i, "[name=data]"], [/descrição/i, "[name=descricao]"],
+          [/(^|: )valor/i, "[name=valor]"], [/(^|: )parcelas/i, "[name=parcela]"]]);
+      return false;
+    }
     finally { gravando = false; }
   }
 

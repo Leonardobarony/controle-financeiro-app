@@ -163,7 +163,10 @@ PAGINAS.investimentos = async (el) => {
         ({ itens } = await api("/api/investimentos"));
         editando = null;
         escolher(INVEST.origem);
-      } catch (err) { avisar(err.message, true); }
+      } catch (err) {
+        erroNoCampo($("#metaForm", el), err.message, [[/^meta/i, "[name=meta]"], [/já guardado/i, "[name=saldo]"],
+          [/prazo/i, "[name^=prazo]"], [/taxa anual ou mensal/i, "[name=tipo]"], [/taxa/i, "[name=taxa]"]]);
+      }
       return;
     }
     try {
@@ -171,7 +174,11 @@ PAGINAS.investimentos = async (el) => {
       const item = itens.find((i) => String(i.id) === INVEST.origem);
       if (item) Object.assign(item, { taxa: INVEST.taxa, tipo: INVEST.tipo });
       desenharResultado();
-    } catch (err) { resultado = null; desenharResultado(); avisar(err.message, true); }
+    } catch (err) {
+      resultado = null; desenharResultado();
+      erroNoCampo($("#invForm", el), err.message, [[/valor inicial/i, "[name=inicial]"], [/valor mensal/i, "[name=mensal]"],
+        [/taxa anual ou mensal/i, "[name=tipo]"], [/período|grande demais/i, "[name=periodo]"], [/taxa/i, "[name=taxa]"]]);
+    }
   };
   el.onclick = (e) => {
     const botao = e.target.closest("[data-meta]");

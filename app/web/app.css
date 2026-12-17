@@ -527,6 +527,7 @@ dialog.gaveta[open] { display: flex; animation-name: entrar-lado; }
 .g-rod .acoes { margin: 0; }
 .g-rod .g-erro { margin: 0 0 var(--e2); color: var(--cor-negativo); font-weight: 600; }
 [aria-invalid="true"] { border-color: var(--cor-negativo); }
+.erro-campo { display: block; max-width: 34ch; white-space: normal; text-align: left; font-size: 12px; font-weight: 600; color: var(--cor-negativo); }
 .g-rod .dica { font-size: 12px; color: var(--cor-texto-suave); text-align: right; margin-top: 8px; }
 .g-pergunta p { margin: 0 0 8px; }
 .parcela { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 6px; }

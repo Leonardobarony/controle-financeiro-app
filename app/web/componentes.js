@@ -157,3 +157,30 @@ document.addEventListener("change", (e) => {
   }
   _definirNav(box, +selA.value, selM ? +selM.value : 1);
 }, true);
+
+// Erro de formulário junto do campo: marca, escreve logo abaixo e leva o foco; some ao mexer nele.
+// `regras`: [[expressão na mensagem, seletor ou elemento]]. Sem campo que combine, cai no aviso.
+let seqErro = 0;
+function erroNoCampo(raiz, msg, regras) {
+  const regra = regras.find(([re]) => re.test(msg));
+  const campo = regra && (typeof regra[1] === "string" ? raiz?.querySelector(regra[1]) : regra[1]);
+  raiz?.querySelectorAll("[aria-invalid]").forEach((c) => c.limparErro?.());
+  if (!campo) return avisar(msg, true);
+  campo.limparErro?.();
+  const p = Object.assign(document.createElement("span"), { className: "erro-campo", id: `erroCampo${++seqErro}`, textContent: msg });
+  p.setAttribute("role", "alert");
+  // o texto do erro entra dentro do <label>: fixa o nome do campo antes, para não mudar
+  const rotulo = !campo.getAttribute("aria-label") && campo.labels?.[0];
+  if (rotulo) campo.setAttribute("aria-label", rotulo.firstChild.textContent.trim());
+  (campo.closest(".senha-box") || campo).after(p);
+  campo.setAttribute("aria-invalid", "true");
+  campo.setAttribute("aria-describedby", p.id);
+  campo.limparErro = () => {
+    p.remove();
+    ["aria-invalid", "aria-describedby", ...(rotulo ? ["aria-label"] : [])].forEach((a) => campo.removeAttribute(a));
+    ["input", "change"].forEach((e) => campo.removeEventListener(e, campo.limparErro));
+    campo.limparErro = null;
+  };
+  ["input", "change"].forEach((e) => campo.addEventListener(e, campo.limparErro));
+  campo.focus();
+}

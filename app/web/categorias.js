@@ -18,13 +18,13 @@ async function painelCategorias(el) {
   $("#formCategoria", caixa).onsubmit = async (ev) => {
     ev.preventDefault();
     try { await api("/api/categorias/salvar", { json: { nome: $("#catNome", caixa).value } }); avisar("Categoria criada."); recarregar(); }
-    catch (e) { avisar(e.message, true); }
+    catch (e) { erroNoCampo(caixa, e.message, [[/nome|chamada|aparece/i, "#catNome"]]); }
   };
   caixa.querySelectorAll("tr[data-id]").forEach((tr) => {
     const id = +tr.dataset.id;
     $("[data-salvar]", tr).onclick = async () => {
       try { await api("/api/categorias/salvar", { json: { id, nome: $("[name=nome]", tr).value } }); avisar("Categoria renomeada."); recarregar(); }
-      catch (e) { avisar(e.message, true); }
+      catch (e) { erroNoCampo(tr, e.message, [[/nome|chamada|aparece/i, "[name=nome]"]]); }
     };
     $("[data-excluir]", tr).onclick = async () => {
       const c = d.categorias.find((x) => x.id === id);

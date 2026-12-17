@@ -175,6 +175,6 @@ function desenharMes(el, d) {
         if (!l || !a.name) return null;
         return `#conteudo tr[data-${l.dataset.linha ? `linha="${l.dataset.linha}"` : `cartao="${l.dataset.cartao}"`}] [name="${a.name}"]`;
       });
-    } catch (err) { avisar(err.message, true); }
+    } catch (err) { erroNoCampo(tr, err.message, [[/./, e.target]]); }
   };
 }

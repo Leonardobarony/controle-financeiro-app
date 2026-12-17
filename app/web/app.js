@@ -167,7 +167,10 @@ PAGINAS.cartoes = async (el) => {
         tb.dispatchEvent(new Event("input", { bubbles: true }));
       }
       avisar("Cartão salvo.");
-    } catch (e) { avisar(e.message, true); }
+    } catch (e) {
+      erroNoCampo(cartao, e.message, [[/nome|chamado/i, "[name=nome]"], [/fechamento/i, "[name=dia_fechamento]"],
+        [/vencimento/i, "[name=dia_vencimento]"], [/limite/i, "[name=limite]"]]);
+    }
   });
 };
 
@@ -382,7 +385,7 @@ PAGINAS.importar = async (el) => {
   // Importar só lê a planilha e mostra a prévia; quem grava é o botão Confirmar.
   $("#btImportar", el).onclick = async () => {
     const f = $("#arq", el).files[0];
-    if (!f) return avisar("Escolha o arquivo .xlsx.", true);
+    if (!f) return erroNoCampo(el, "Escolha o arquivo .xlsx.", [[/./, "#arq"]]);
     try {
       const pv = await api("/api/importar/planilha/previa", { arquivo: f });
       const caixa = $("#previaImp", el);
