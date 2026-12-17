@@ -6,7 +6,7 @@ const numBR = (c) => (c === null || c === undefined ? "" : (c / 100).toLocaleStr
 // célula só de leitura: zero vira "—" e negativo leva "−" (campos de digitação continuam com numBR)
 const celBR = (c) => (c === null || c === undefined ? "" : !c ? "—" : (c < 0 ? "−" : "") + numBR(Math.abs(c)));
 const clsNum = (c) => (c === 0 ? "zero" : c < 0 ? "neg" : "");
-const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
+const pctTxt = (p) => (p === null || p === undefined ? "—" : `${p.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace("-", "−")}%`);
 
 let ORC = null; // último estado carregado
 // Filtro e grupos recolhidos valem só enquanto se está na tela (nada é guardado): trocar de ano ou
@@ -412,6 +412,7 @@ function abrirEditor(el, it, grupoNovo) {
       </div>
     </div>`}
     <div class="g-rod">
+      <p class="g-erro" role="alert" id="erroItem" hidden></p>
       <div class="g-pergunta" data-descartar hidden>
         <p><b>Descartar alterações?</b> O que você mudou neste item não foi salvo.</p>
         <div class="acoes fim">
@@ -468,6 +469,28 @@ function abrirEditor(el, it, grupoNovo) {
     dlg.querySelectorAll("[data-painel]").forEach((s) => (s.hidden = s.dataset.painel !== aba));
   };
   dlg.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => mostrarAba(b.dataset.aba)));
+
+  // o erro fica no rodapé e o campo a que ele se refere é marcado e recebe o foco
+  const limparErro = () => {
+    $("#erroItem", dlg).hidden = true;
+    dlg.querySelectorAll("[aria-invalid]").forEach((c) => { c.removeAttribute("aria-invalid"); c.removeAttribute("aria-describedby"); });
+  };
+  const mostrarErro = (msg) => {
+    limparErro();
+    const p = $("#erroItem", dlg);
+    p.textContent = msg;
+    p.hidden = false;
+    const alvo = [[/nome/i, "[name=nome]"], [/parcela|restante|100%/i, "#parcelas input"], [/cartão da fatura|fatura/i, "[name=valor_fatura]"],
+      [/cartão|forma de pagamento/i, "[name=forma]"], [/recebimento/i, "[name=forma_recebimento]"], [/categoria/i, "[name=categoria_id]"],
+      [/dia do vencimento|dia do recebimento/i, "[name=dia_vencimento]"]].find(([re]) => re.test(msg));
+    const campo = alvo && $(alvo[1], dlg);
+    if (!campo) return;
+    mostrarAba(campo.closest("[data-painel]").dataset.painel);
+    campo.setAttribute("aria-invalid", "true");
+    campo.setAttribute("aria-describedby", "erroItem");
+    campo.focus();
+  };
+  f.addEventListener("input", limparErro);
 
   // ---------------- campos que dependem uns dos outros
   const ajustarGrupo = () => {
@@ -621,6 +644,7 @@ function abrirEditor(el, it, grupoNovo) {
   $("#btSalvarItem", dlg).onclick = async (ev) => {
     const botao = ev.currentTarget;
     const dados = corpo();
+    limparErro();
     botao.disabled = true;
     try {
       const r = await api("/api/itens/salvar", { json: dados });
@@ -632,7 +656,7 @@ function abrirEditor(el, it, grupoNovo) {
       await recarregar();
       const linha = $(`#grade tr.item[data-id="${r.id}"]`, el);
       if (linha) { linha.scrollIntoView({ block: "nearest" }); linha.classList.add("salvo"); }
-    } catch (e) { botao.disabled = false; avisar(e.message, true); }
+    } catch (e) { botao.disabled = false; mostrarErro(e.message); }
   };
 
   inicial = JSON.stringify(corpo());

@@ -191,6 +191,11 @@ details > summary { cursor: pointer; font-weight: 600; }
 .kpi.principal .barra { background: var(--cor-sobre-marca-linha); height: 4px; margin-top: 10px; }
 .kpi.principal .barra-in { background: var(--cor-sobre-marca-positivo); }
 
+/* tabela que rola na horizontal: o nome da linha fica preso à esquerda */
+.tabela.rola-x { overflow-x: auto; }
+.rola-x tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--cor-superficie); }
+.rola-x thead tr > :first-child { background: var(--cor-superficie-2); }
+
 /* ---------- faixa de fecho: a conta da tela (termos, operadores, resultado) */
 .fecho { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--e2) var(--e5); margin-bottom: var(--e4); padding: 10px 20px;
   background: var(--cor-fecho); color: var(--cor-sobre-marca); border-radius: var(--raio-g); font-variant-numeric: tabular-nums; }
@@ -520,6 +525,8 @@ dialog.gaveta[open] { display: flex; animation-name: entrar-lado; }
 .meses .campo input:disabled { background: var(--cor-hachura-b); color: var(--cor-texto-suave); }
 .g-rod { border-top: 1px solid var(--cor-linha); padding: 10px 24px 12px; background: var(--cor-superficie-2); }
 .g-rod .acoes { margin: 0; }
+.g-rod .g-erro { margin: 0 0 var(--e2); color: var(--cor-negativo); font-weight: 600; }
+[aria-invalid="true"] { border-color: var(--cor-negativo); }
 .g-rod .dica { font-size: 12px; color: var(--cor-texto-suave); text-align: right; margin-top: 8px; }
 .g-pergunta p { margin: 0 0 8px; }
 .parcela { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 6px; }

@@ -8,7 +8,7 @@ const rotM = (k) => `${MES3[+k.slice(5) - 1]}/${k.slice(2, 4)}`;
 const rotML = (k) => `${NOMES_MES[+k.slice(5) - 1]}/${k.slice(0, 4)}`;
 const somaA = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const curtoBR = (c) => { const v = c / 100, a = Math.abs(v); return (v < 0 ? "−" : "") + "R$ " + (a >= 1000 ? (a / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : a.toFixed(0)); };
-const pctBR = (p) => (p === null || p === undefined || !isFinite(p) ? "—" : `${p.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
+const pctBR = (p) => (p === null || p === undefined || !isFinite(p) ? "—" : `${p.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace("-", "−")}%`);
 // Ano que a tela abre filtrado: o atual, se tiver dados no período; senão o próximo com dados (ou o último).
 function anoPadrao(D, hoje = new Date()) {
   const anos = [...new Set(D.periodo.meses.map((m) => m.slice(0, 4)))];
@@ -257,6 +257,11 @@ function abaGeral(D) {
   const rec = T("receita"), desp = T("despesa"), cons = T("consumo") + T("faturas"), inv = T("investimentos"), res = rec - desp;
   const nNeg = rows.filter((r) => r.resultado < 0).length;
   const real = D.base === "realizado";
+  if (!rec && !desp) {
+    return `<div class="painel vazio">${real
+      ? 'Nada pago ou lançado neste filtro. Marque as contas no <a href="#semanal">Controle Semanal</a>, ou veja a base Previsto.'
+      : 'Nada orçado neste filtro. Escolha outro ano ou mês, ou <a href="#orcamento">preencha o Orçamento</a>.'}</div>`;
+  }
   const kpis = `${fecho([
     { rot: "Receita", val: fmtKpi(rec), det: `média ${fmt(n ? Math.round(rec / n) : 0)}/mês` },
     { rot: "Despesa", val: fmtKpi(desp), det: `consumo e faturas ${fmt(cons)}; investimentos ${fmt(inv)}` },

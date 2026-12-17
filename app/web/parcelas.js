@@ -30,7 +30,7 @@ PAGINAS.parcelas = async (el) => {
   const linhaMes = (rotulo, campo, classe = "") => `<tr class="${classe}"><th>${rotulo}</th>${d.meses.map((m) => `<td class="num">${fmt(m[campo])}</td>`).join("")}</tr>`;
   el.innerHTML = `${cabecalho}
     <h2>Comprometido por mês</h2>
-    <div class="tabela" style="overflow-x:auto"><table>
+    <div class="tabela rola-x"><table>
       <thead><tr><th></th>${d.meses.map((m) => `<th class="num">${mesAno(m.ano, m.mes)}</th>`).join("")}</tr></thead>
       <tbody>${linhaMes("Parcelas", "parcelas")}${linhaMes("Despesas fixas", "fixas")}${linhaMes("Total", "total", "grupo")}</tbody>
     </table></div>

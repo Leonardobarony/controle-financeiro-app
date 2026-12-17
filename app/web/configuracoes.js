@@ -99,7 +99,7 @@ PAGINAS.config = async (el) => {
         $("#btPastaExp", el).onclick = () => api("/api/abrir_pasta", { json: { qual: "exportacao" } });
       } catch (e) { avisar(e.message, true); }
     };
-  });
+  }).catch((er) => avisar(er.message, true));
 };
 
 // ---------- Compras da fatura (clique no cartão do Controle Semanal)

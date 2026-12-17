@@ -61,6 +61,26 @@ function redesenhar(desenhar, seletor) {
   if (volta) document.querySelector(volta)?.focus({ preventScroll: true });
 }
 
+// Abas (role="tab"): as setas, Home e End trocam de aba, como se espera de um grupo de abas.
+document.addEventListener("keydown", (e) => {
+  const aba = e.target.closest?.('[role="tab"]');
+  if (!aba || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  const abas = [...aba.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+  const i = { ArrowLeft: abas.indexOf(aba) - 1, ArrowRight: abas.indexOf(aba) + 1, Home: 0, End: abas.length - 1 }[e.key];
+  const nova = abas[(i + abas.length) % abas.length];
+  e.preventDefault();
+  const nome = nova.textContent;
+  nova.click();
+  // a tela pode se redesenhar depois (busca os dados de novo): espera a aba antiga sair e foca a nova pelo texto
+  let tentativas = 0;
+  const focar = () => {
+    if (nova.isConnected) nova.focus();
+    else [...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent === nome)?.focus();
+    if (++tentativas < 10) setTimeout(() => (document.activeElement?.textContent === nome && document.activeElement.isConnected ? null : focar()), 60);
+  };
+  focar();
+});
+
 // ---------------------------------------------------------------- faixa de fecho
 // A conta da tela feita à vista: termos, operadores e resultado, em uma faixa só. Ao lado, o que não
 // entra na conta. Termo: { rot, val (HTML), det, neg, grupo }. ops tem um sinal entre cada par de termos.
