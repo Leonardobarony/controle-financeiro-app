@@ -16,7 +16,21 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const FORMAS = { boleto: "Boleto", pix: "Pix", debito: "Débito" };
 
-async function api(caminho, { json, arquivo } = {}) {
+// Uma ação por vez: o botão que pediu fica "ocupado" até o servidor responder.
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.('button[aria-busy="true"]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
+async function api(caminho, opcoes = {}) {
+  const foco = document.activeElement;
+  const botao = opcoes.json === undefined && !opcoes.arquivo ? null
+    : foco?.closest?.("button") || foco?.form?.querySelector("[type=submit], button.primario");
+  if (!botao) return pedir(caminho, opcoes);
+  botao.setAttribute("aria-busy", "true");
+  try { return await pedir(caminho, opcoes); } finally { botao.removeAttribute("aria-busy"); }
+}
+
+async function pedir(caminho, { json, arquivo } = {}) {
   const opc = { headers: { "X-Token": window.CF_TOKEN } };
   if (json !== undefined) {
     opc.method = "POST";
@@ -28,7 +42,8 @@ async function api(caminho, { json, arquivo } = {}) {
     opc.headers["X-Arquivo"] = encodeURIComponent(arquivo.name);
     opc.body = await arquivo.arrayBuffer();
   }
-  const r = await fetch(caminho, opc);
+  let r;
+  try { r = await fetch(caminho, opc); } catch { throw new Error("O app não respondeu. Feche e abra de novo."); }
   const dados = await r.json().catch(() => ({ erro: `Erro ${r.status}` }));
   if (r.status === 401 && dados.login && typeof USUARIO !== "undefined" && USUARIO) { sessionStorage.clear(); location.reload(); } // estava logado e a sessão acabou
   if (!r.ok) throw new Error(dados.erro || `Erro ${r.status}`);
@@ -380,21 +395,32 @@ async function abrir() {
   if (!(await window.CF_SESSAO)) return; // sem entrar, só a tela de entrada
   if (window.CF_PRONTO) await window.CF_PRONTO;
   const pag = (location.hash || "#inicio").slice(1).split(/[/?]/)[0];
-  document.querySelectorAll("#menu a").forEach((a) => a.classList.toggle("ativo", a.dataset.pag === pag));
+  document.querySelectorAll("#menu a").forEach((a) => {
+    const aqui = a.dataset.pag === pag;
+    a.classList.toggle("ativo", aqui);
+    if (aqui) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    if (aqui) document.title = `${a.firstChild.nextSibling?.textContent.trim() || a.textContent.trim()} · Controle Financeiro`;
+  });
   const antigo = $("#conteudo");
   const el = antigo.cloneNode(false); // descarta listeners da página anterior
   porAviso(document.body); // se o aviso estiver num diálogo da tela anterior, não vai embora junto
   antigo.replaceWith(el);
   el.dataset.pag = PAGINAS[pag] ? pag : "inicio";
+  el.tabIndex = -1;
+  // só quando muda de tela: trocar o mês na mesma tela não pode tirar o foco do seletor
+  if (antigo.dataset.pag && antigo.dataset.pag !== el.dataset.pag) el.focus({ preventScroll: true });
   el.innerHTML = '<div class="esqueleto" aria-label="Carregando"><i></i><i></i><i></i><i></i><i></i></div>';
   try {
     await (PAGINAS[pag] || PAGINAS.inicio)(el);
   } catch (e) {
-    el.innerHTML = `<div class="painel vazio">Não consegui carregar: ${esc(e.message)}</div>`;
+    el.innerHTML = `<div class="painel vazio erro-carga">Não consegui carregar: ${esc(e.message)}
+      <div class="acoes"><button type="button" id="btTentar">Tentar de novo</button></div></div>`;
+    $("#btTentar", el).onclick = abrir;
   }
   atualizarSelo();
 }
 window.addEventListener("hashchange", abrir);
+$("#pular").onclick = () => $("#conteudo").focus();
 
 // ------------------------------------------------------------ atalhos de teclado
 // Alt+1…5 troca de tela; Ctrl+←/→ volta ou avança o mês (ou ano). Ctrl+N e Ctrl+S ficam no Orçamento.
